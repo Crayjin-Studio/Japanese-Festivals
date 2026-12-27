@@ -1,87 +1,102 @@
 {
   "launch": {
-    "subtitle": "subtitles.japanese_festivals.launch",
     "sounds": [
       {
         "name": "japanese_festivals:launch0",
-        "attenuation_distance": 320
+        "attenuation_distance": 352
       },
       {
         "name": "japanese_festivals:launch1",
-        "attenuation_distance": 320
+        "attenuation_distance": 352
       },
       {
         "name": "japanese_festivals:launch2",
-        "attenuation_distance": 320
+        "attenuation_distance": 352
       }
-    ]
+    ],
+    "subtitle": "subtitles.japanese_festivals.launch"
   },
   "burst": {
-    "subtitle": "subtitles.japanese_festivals.burst",
     "sounds": [
       {
         "name": "japanese_festivals:burst0",
-        "attenuation_distance": 320
+        "attenuation_distance": 352
       },
       {
         "name": "japanese_festivals:burst1",
-        "attenuation_distance": 320
+        "attenuation_distance": 352
       },
       {
         "name": "japanese_festivals:burst2",
-        "attenuation_distance": 320
+        "attenuation_distance": 352
       }
-    ]
+    ],
+    "subtitle": "subtitles.japanese_festivals.burst"
   },
   "distant": {
-    "subtitle": "subtitles.japanese_festivals.burst",
     "sounds": [
       {
         "name": "japanese_festivals:distant0",
-        "attenuation_distance": 320
+        "attenuation_distance": 352
       },
       {
         "name": "japanese_festivals:distant1",
-        "attenuation_distance": 320
+        "attenuation_distance": 352
       },
       {
         "name": "japanese_festivals:distant2",
-        "attenuation_distance": 320
+        "attenuation_distance": 352
+      }
+    ],
+    "subtitle": "subtitles.japanese_festivals.burst"
+  },
+  "facade": {
+    "sounds": [
+      {
+        "name": "japanese_festivals:facade0",
+        "attenuation_distance": 352
+      },
+      {
+        "name": "japanese_festivals:facade1",
+        "attenuation_distance": 352
+      },
+      {
+        "name": "japanese_festivals:facade2",
+        "attenuation_distance": 352
       }
     ]
   },
   "echo": {
-    "subtitle": "subtitles.japanese_festivals.burst",
     "sounds": [
       {
         "name": "japanese_festivals:echo0",
-        "attenuation_distance": 320
+        "attenuation_distance": 352
       },
       {
         "name": "japanese_festivals:echo1",
-        "attenuation_distance": 320
+        "attenuation_distance": 352
       },
       {
         "name": "japanese_festivals:echo2",
-        "attenuation_distance": 320
+        "attenuation_distance": 352
       }
     ]
   },
   "crackle": {
-    "subtitle": "subtitles.japanese_festivals.crackle",
     "sounds": [
       {
         "name": "japanese_festivals:crackle0",
-        "attenuation_distance": 320
+        "attenuation_distance": 352
       },
       {
         "name": "japanese_festivals:crackle1",
-        "attenuation_distance": 320
+        "attenuation_distance": 352
       },
       {
         "name": "japanese_festivals:crackle2",
-        "attenuation_distance": 320
+        "attenuation_distance": 352
       }
-    ]
+    ],
+    "subtitle": "subtitles.japanese_festivals.crackle"
   }
 }

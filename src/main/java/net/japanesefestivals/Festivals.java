@@ -36,8 +36,8 @@ public class Festivals {
     static final DeferredItem<BlockItem> TUBE = ITEMS.registerSimpleBlockItem(MORTAR);
     static final List<DeferredItem<Item>> SHELLS = List.of("shiragiku","peony","willow","nishiki").stream()
         .map(name -> ITEMS.registerSimpleItem(name, new Item.Properties().stacksTo(16))).toList();
-    static final List<DeferredHolder<SoundEvent,SoundEvent>> AUDIO = List.of("launch","burst","crackle","distant","echo").stream()
-        .map(name -> SOUNDS.register(name, () -> SoundEvent.createFixedRangeEvent(ResourceLocation.fromNamespaceAndPath(ID,name), 320))).toList();
+    static final List<DeferredHolder<SoundEvent,SoundEvent>> AUDIO = List.of("launch","burst","crackle","distant","echo","facade").stream()
+        .map(name -> SOUNDS.register(name, () -> SoundEvent.createFixedRangeEvent(ResourceLocation.fromNamespaceAndPath(ID,name), 352))).toList();
     static Consumer<Shot> receive = shot -> {};
 
     public Festivals(IEventBus bus) {
