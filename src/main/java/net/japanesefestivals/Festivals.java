@@ -13,6 +13,8 @@ import net.minecraft.sounds.*;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.*;
@@ -34,9 +36,19 @@ public class Festivals {
     static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, ID);
     static final DeferredBlock<Mortar> MORTAR = BLOCKS.register("mortar", () -> new Mortar());
     static final DeferredItem<BlockItem> TUBE = ITEMS.registerSimpleBlockItem(MORTAR);
+    static final DeferredBlock<FireworkBench> BENCH = BLOCKS.register("firework_bench", () -> new FireworkBench());
+    static final DeferredItem<BlockItem> BENCH_ITEM = ITEMS.registerSimpleBlockItem(BENCH);
+    static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, ID);
+    static final DeferredHolder<MenuType<?>, MenuType<BenchMenu>> BENCH_MENU = MENUS.register("firework_bench",
+        () -> new MenuType<>(BenchMenu::new, FeatureFlags.DEFAULT_FLAGS));
     // Network byte and saved mortar loads use this order. Append new shells at the end.
     enum Shell {
-        SHIRAGIKU, PEONY, WILLOW, NISHIKI, SENRIN, PALM, BEES, SATURN, CHANGING, HEART
+        SHIRAGIKU(DyeColor.WHITE), PEONY(DyeColor.RED), WILLOW(DyeColor.YELLOW), NISHIKI(DyeColor.PURPLE),
+        SENRIN(DyeColor.MAGENTA), PALM(DyeColor.ORANGE), BEES(DyeColor.LIGHT_GRAY), SATURN(DyeColor.LIGHT_BLUE),
+        CHANGING(DyeColor.LIME), HEART(DyeColor.PINK);
+
+        final DyeColor dye;
+        Shell(DyeColor dye) { this.dye=dye; }
     }
     static final List<DeferredItem<Item>> SHELLS = Arrays.stream(Shell.values())
         .map(kind -> kind.name().toLowerCase(Locale.ROOT))
@@ -49,8 +61,10 @@ public class Festivals {
         BLOCKS.register(bus);
         ITEMS.register(bus);
         SOUNDS.register(bus);
+        MENUS.register(bus);
         bus.addListener((BuildCreativeModeTabContentsEvent event) -> {
             if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
+                event.accept(BENCH_ITEM.get());
                 event.accept(TUBE.get());
                 SHELLS.forEach(i -> event.accept(i.get()));
             }

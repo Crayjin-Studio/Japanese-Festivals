@@ -28,12 +28,22 @@ def recipe(name,pattern,items):
  put(d/'recipe'/f'{name}.json',dict(type='minecraft:crafting_shaped',pattern=pattern,key={k:dict(item='minecraft:'+v) for k,v in items.items()},result=dict(id=ident(name))))
 for lang,titles in [('ja_jp',['打ち上げ筒','筒の真上に空間が必要です','花火玉が打ち上がる','花火が開く','火の粉がはぜる']),('en_us',['Festival Mortar','Clear the space above the mortar','Shell launches','Firework blooms','Sparks crackle'])]:
  strings={f'item.{ns}.{n}':('花火玉・'+ja if lang=='ja_jp' else en+' Shell') for n,_,_,ja,en in shells}
+ strings[f'block.{ns}.firework_bench']='花火作業台' if lang=='ja_jp' else 'Firework Bench'
+ for name,_,_,ja,en in shells:
+  strings[f'bench.{ns}.{name}']=ja if lang=='ja_jp' else {'changing':'Color Shift','shiragiku':'White Mum'}.get(name,en)
+ for key,ja,en in [
+  ('phase0','一　星作り','1   Make stars'),('phase1','二　玉詰め','2   Arrange stars'),('phase2','三　玉貼り','3   Wrap shell'),
+  ('step0','星を作る','Make stars'),('step1','玉皮に星を並べる','Arrange in casing'),('step2','紙を貼って仕上げる','Wrap and finish'),
+  ('materials','材料　所持数 / 必要数','Materials   Have / Need'),
+  ('missing','材料が足りません','Missing materials'),('hint','仕上げ時に材料を消費','Consumed on finish'),
+  ('done','花火玉が完成しました','Shell complete')]:
+  strings[f'bench.{ns}.{key}']=ja if lang=='ja_jp' else en
  strings[f'block.{ns}.mortar']=titles[0]
  strings[f'message.{ns}.blocked']=titles[1]
  for key,t in zip(['launch','burst','crackle'],titles[2:]):strings[f'subtitles.{ns}.{key}']=t
  put(a/'lang'/f'{lang}.json',strings)
 for name,dye,c,_,_ in shells:
- recipe(name,[' P ','DGD',' P '],dict(P='paper',G='gunpowder',D=dye+'_dye'))
+
  put(a/'models/item'/f'{name}.json',dict(parent='minecraft:item/generated',textures=dict(layer0=ident('item/'+name))))
  art=['..........22....','.........24.....','.......222......','.....112211.....','...1134444311...','..134445544431..','..144555554431..','.13445565544331.','.12222262222221.','.16666656666661.','.12222262222221.','..133445544331..','..123344443321..','...1123333211...','.....111111.....','................']
  im=Image.new('RGBA',(16,16))
@@ -41,6 +51,33 @@ for name,dye,c,_,_ in shells:
   for x,v in enumerate(row):
    if v!='.':im.putpixel((x,y),tuple(bytes.fromhex(['','281b25','523334','975739','ca8651','f4c587',c][int(v)]))+(255,))
  path=a/'textures/item'/f'{name}.png';path.parent.mkdir(parents=True,exist_ok=True);im.save(path)
+recipe('firework_bench',['PPP','ICI'],dict(P='paper',I='copper_ingot',C='crafting_table'))
+put(d/'loot_table/blocks/firework_bench.json',dict(type='minecraft:block',pools=[dict(rolls=1,entries=[dict(type='minecraft:item',name=ident('firework_bench'))],conditions=[dict(condition='minecraft:survives_explosion')])]))
+put(base/'data/minecraft/tags/block/mineable/axe.json',dict(values=[ident('firework_bench')]))
+put(a/'models/item/firework_bench.json',dict(parent=ident('block/firework_bench')))
+put(a/'blockstates/firework_bench.json',dict(variants={'':dict(model=ident('block/firework_bench'))}))
+put(a/'models/block/firework_bench.json',dict(parent='minecraft:block/cube_bottom_top',textures=dict(
+ top=ident('block/bench_top'),side=ident('block/bench_side'),bottom='minecraft:block/spruce_planks')))
+# Indigo cloth, brass corners, lacquered drawer and a paper pattern on the worktop.
+palette=dict(K='321f21',D='563127',W='824631',L='a7603d',H='ce8953',G='e5ac54',Y='ffda83',
+             N='19203a',B='293453',C='364a66',P='fff1cc',T='d4b27b',R='c64032',O='fd8150')
+def bench_art(name,rows):
+ assert len(rows)==16 and all(len(row)==16 for row in rows)
+ im=Image.new('RGB',(16,16))
+ im.putdata([tuple(bytes.fromhex(palette[c])) for row in rows for c in row])
+ path=a/'textures/block'/('bench_'+name+'.png')
+ path.parent.mkdir(exist_ok=True,parents=True)
+ im.save(path)
+bench_art('top',[
+ 'YGHLLLLHHLLLLHGY','GGWWWWWWWWWWWWGG','LWNBBBBBBBBBBNWL','HWBCBBBBBBBCBBWL',
+ 'LWBBTTTTTTBBPBWH','LWBBTPPRRPPBYBWL','HWBWTPRPPRPBYBWL','LWBWTPRPPRPBLBWH',
+ 'LWBWTPPRRPPBWBWL','LWBBTPPPPPPBWBWL','HWBBTTTTTTTBWBWH','LWBBBBBBBBBCBBWL',
+ 'LWBCGGBCROBCPPWL','HWBNWWBNWWBNTTWH','GGWWWWWWWWWWWWGG','YGHLLLLHHLLLLHGY'])
+bench_art('side',[
+ 'GHLHHLLLHHHLLLHG','WWWDDWWWDDWWDDWW','KKKKKKKKKKKKKKKK','GLWNNNNNNNNNNWLG',
+ 'WDNBBCBBBBBCBNDW','LWNBBBGBBGBBBNWL','LWNBBBGCCGBBBNWL','LWNBGGCYYCGGBNWL',
+ 'HWNBBBGCCGBBBNWH','LWNBBBGBBGBBBNWL','WDNBBBBBBBBBBNDW','GLWKKKKKKKKKKWLG',
+ 'WDKLLLHGGHLLLKDW','LWKWWWWDDWWWWKWL','WDKKKKKKKKKKKKDW','GGWDDDDDDDDDDWGG'])
 recipe('mortar',['I I','I I','SSS'],dict(I='iron_ingot',S='smooth_stone'))
 put(d/'loot_table/blocks/mortar.json',dict(type='minecraft:block',pools=[dict(rolls=1,entries=[dict(type='minecraft:item',name=ident('mortar'))],conditions=[dict(condition='minecraft:survives_explosion')])]))
 put(base/'data/minecraft/tags/block/mineable/pickaxe.json',dict(values=[ident('mortar')]))
