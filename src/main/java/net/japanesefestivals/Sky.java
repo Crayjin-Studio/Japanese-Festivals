@@ -42,10 +42,55 @@ public final class Sky {
         shells.removeIf(b -> b.tick());
     }
 
-    record Star(Vec3 v,double life,int color,double phase) {
+    record Star(Vec3 v,double life,int color,double size,double drag,double ignition,
+                double drift,double persistence,int salt) {
         Vec3 at(Vec3 center,double t) {
-            double drag=(1-Math.exp(-1.45*t))/1.45;
-            return center.add(v.scale(drag)).add(.42*t*t,2.6*drag-3.2*(t-drag),0);
+            double travel=-Math.expm1(-drag*t)/drag;
+            double fall=t-travel;
+            return center.add(v.scale(travel)).add((1.25+drift)*fall,2.6*travel-6.9*fall/drag,drift*.72*fall);
+        }
+
+        // A speck has a fixed release time and velocity, independent of frame rate.
+        private double random(int index) {
+            int x=salt+index*0x9e3779b9;
+            x=(x^(x>>>16))*0x7feb352d;
+            x=(x^(x>>>15))*0x846ca68b;
+            return ((x^(x>>>16))>>>8)*0x1.0p-24;
+        }
+
+        void draw(Vec3 center,double t) {
+            if(t<ignition || t>life+persistence) return;
+            if(t<life) {
+                double fade=Math.min(1,(life-t)/(.31*life));
+                double burn=fade*fade*(3-2*fade)*Math.min(1,(t-ignition)*23);
+                Vec3 head=at(center,t);
+                spark(head,.53*size,color,burn*.98);
+                spark(head,1.32*size,color,burn*.29);
+                spark(head,2.84*size,color,burn*.06);
+            }
+            if(persistence==0) return;
+            double interval=(persistence<.75?.008:.023)/size;
+            int first=Math.max(0,(int)((t-persistence-ignition)/interval));
+            int last=(int)((Math.min(t,life)-ignition)/interval);
+            for(int i=first;i<=last;i++) {
+                int k=i*6;
+                double release=ignition+(i+.85*random(k))*interval;
+                double age=t-release;
+                double lifetime=persistence*(.42+.58*random(k+1));
+                if(age<0 || age>=lifetime || release>=life) continue;
+                double f=age/lifetime;
+                double energy=(1-f)*(1-f*f)*Math.min(1,(life-release)*3);
+                if(energy<.04) continue;
+                // Ejected grains lose momentum faster than the star and drift apart.
+                double coast=-Math.expm1(-4*age)/4;
+                double speed=Math.exp(-drag*release)*(.12+.4*random(k+2));
+                Vec3 pos=at(center,release).add(v.scale(coast*speed)).add(
+                    (random(k+3)-.5)*coast*3+1.8*(age-coast),
+                    (random(k+4)-.5)*coast*3-2.45*(age-coast),
+                    (random(k+5)-.5)*coast*3+drift*age);
+                double radius=size*(.19+.25*random(k+1))*(1-.43*f);
+                spark(pos,radius,f<.35?color:0xffad62,energy*.65);
+            }
         }
     }
 
@@ -72,7 +117,18 @@ public final class Sky {
             for(int i=0;i<count;i++) {
                 double y=1-(2*i+1.)/count, r=Math.sqrt(1-y*y), a=i*2.399963+rotation+rng.nextGaussian()*.043;
                 var v=new Vec3(Math.cos(a)*r,y,Math.sin(a)*r).scale(speed*(1+rng.nextGaussian()*.064));
-                stars.add(new Star(v,life*(.82+rng.nextDouble()*.36),color,rng.nextDouble()*100));
+                // The peony and coloured cores burn as points. Only the outer
+                // stars of chrysanthemums and willows shed incandescent grains.
+                double tail=count!=outerCount || kind==1 ? 0 : switch(kind) {
+                    case 0 -> .6;
+                    case 2 -> 1.62;
+                    default -> .98;
+                };
+                if (kind==3 && rng.nextDouble()<.22) tail=0;
+                double duration=life*(.76+rng.nextDouble()*.39);
+                stars.add(new Star(v,duration,color,.68+rng.nextDouble()*.65,
+                    1.33+rng.nextDouble()*.24,rng.nextDouble()*.105,
+                    rng.nextGaussian()*.68,tail*(.56+.58*rng.nextDouble()),rng.nextInt()));
             }
         }
         final Reports reports = new Reports();
@@ -85,13 +141,13 @@ public final class Sky {
             }
             if (age==64 && kind>=2) reports.emit(2,center,age);
             reports.tick(age);
-            return age>150;
+            return age>185;
         }
         Vec3 rise(double t) {
             return base.lerp(center,t*(1.58-.58*t)).add(Math.sin(t*14)*.09,0,0);
         }
         void render(double age) {
-            if(age<0 || age>7.2) return;
+            if(age<0 || age>9.1) return;
             double t=age-2.6;
             if(age<.16) spark(base,3,GOLD,1-age/.16);
             for(int i=0;i<92;i++) {
@@ -102,31 +158,7 @@ public final class Sky {
             }
             if(t<0) { spark(rise(age/2.6),.92,WHITE,1);return; }
             if(t<.5) spark(center,14+t*22,WHITE,Math.exp(-10*t));
-            // Let the afterglow taper continuously. A soft shoulder replaces the bright
-            // beads along each trail, with each star burning out at its own speed.
-            for (var s : stars) {
-                if (t>=s.life) continue;
-                double remaining = Math.min(1,(s.life-t)/(.42*s.life));
-                double burn = remaining*remaining*(3-2*remaining);
-                burn *= (.78+.19*Math.sin(s.phase))*(.68+.32*Math.exp(-.85*t));
-                Vec3 head=s.at(center,t);
-                int color=t<.09?WHITE:s.color;
-                spark(head,.51,color,burn*.59);
-                spark(head,1.57,color,burn*.185);
-                spark(head,3.8,color,burn*.048);
-                double tail=Math.min(t,(kind==1?.72:kind==0?1.8:2.8)*(.88+.13*Math.cos(s.phase)));
-                int steps=kind==1?10:kind==0?20:26;
-                Vec3 last=head;
-                for(int i=1;i<=steps;i++) {
-                    double f=(double)i/steps, elapsed=tail*(1-Math.pow(1-f,1.7));
-                    Vec3 p=s.at(center,t-elapsed).add(.18*elapsed*elapsed,-.68*elapsed*elapsed,0);
-                    double light=burn*Math.pow(1-f,1.16)*(.88+.12*Math.sin(s.phase+elapsed*7-t*2));
-                    if (light<.016) break;
-                    strip(last,p,.26+.13*f,color,light*.54);
-                    strip(last,p,.94+.24*f,color,light*.14);
-                    last=p;
-                }
-            }
+            for (var star:stars) star.draw(center,t);
         }
     }
 
@@ -135,10 +167,6 @@ public final class Sky {
     static void spark(Vec3 p,double radius,int color,double alpha) {
         var r=right.scale(radius);
         quad(p.subtract(r),p.add(r),up.scale(radius),color,alpha,0,1);
-    }
-    static void strip(Vec3 p,Vec3 q,double width,int color,double alpha) {
-        Vec3 normal=q.subtract(p).cross(p.subtract(eye)).normalize().scale(width);
-        quad(p,q,normal,color,alpha,.49f,.51f);
     }
     static void quad(Vec3 p,Vec3 q,Vec3 w,int rgb,double alpha,float a,float b) {
         if(alpha<.01) return;
