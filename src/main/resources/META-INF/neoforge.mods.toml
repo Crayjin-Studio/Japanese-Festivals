@@ -1,0 +1,21 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+[[mods]]
+modId="japanese_festivals"
+version="${version}"
+displayName="Japanese Festivals"
+authors="jin"
+description="Craft Japanese festival fireworks and light up the night."
+[[dependencies.japanese_festivals]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.268,)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.japanese_festivals]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.22)"
+ordering="NONE"
+side="BOTH"

@@ -1,0 +1,21 @@
+plugins {
+    id "java-library"
+    id "net.neoforged.moddev" version "2.0.141"
+}
+group = "net.japanesefestivals"
+version = mod_version
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+neoForge {
+    version = "21.1.268"
+    mods { japanese_festivals { sourceSet(sourceSets.main) } }
+    runs {
+        client {
+            client()
+            programArguments.addAll("--width","1280","--height","720")
+            if (project.hasProperty("shot")) systemProperty "festival.shot", "true"
+        }
+        server { server(); programArgument "--nogui" }
+    }
+}
+processResources { filesMatching("META-INF/neoforge.mods.toml") { expand(version: project.version) } }
+jar { exclude "**/Showcase*" }

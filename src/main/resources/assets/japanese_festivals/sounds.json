@@ -1,0 +1,53 @@
+{
+  "launch": {
+    "subtitle": "subtitles.japanese_festivals.launch",
+    "sounds": [
+      {
+        "name": "japanese_festivals:launch0",
+        "attenuation_distance": 320
+      },
+      {
+        "name": "japanese_festivals:launch1",
+        "attenuation_distance": 320
+      },
+      {
+        "name": "japanese_festivals:launch2",
+        "attenuation_distance": 320
+      }
+    ]
+  },
+  "burst": {
+    "subtitle": "subtitles.japanese_festivals.burst",
+    "sounds": [
+      {
+        "name": "japanese_festivals:burst0",
+        "attenuation_distance": 320
+      },
+      {
+        "name": "japanese_festivals:burst1",
+        "attenuation_distance": 320
+      },
+      {
+        "name": "japanese_festivals:burst2",
+        "attenuation_distance": 320
+      }
+    ]
+  },
+  "crackle": {
+    "subtitle": "subtitles.japanese_festivals.crackle",
+    "sounds": [
+      {
+        "name": "japanese_festivals:crackle0",
+        "attenuation_distance": 320
+      },
+      {
+        "name": "japanese_festivals:crackle1",
+        "attenuation_distance": 320
+      },
+      {
+        "name": "japanese_festivals:crackle2",
+        "attenuation_distance": 320
+      }
+    ]
+  }
+}

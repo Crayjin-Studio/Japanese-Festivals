@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "load=0": {
+      "model": "japanese_festivals:block/mortar"
+    },
+    "load=1": {
+      "model": "japanese_festivals:block/mortar_loaded"
+    },
+    "load=2": {
+      "model": "japanese_festivals:block/mortar_loaded"
+    },
+    "load=3": {
+      "model": "japanese_festivals:block/mortar_loaded"
+    },
+    "load=4": {
+      "model": "japanese_festivals:block/mortar_loaded"
+    }
+  }
+}
