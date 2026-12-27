@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "B B",
+    "WCW"
+  ],
+  "key": {
+    "B": {
+      "item": "minecraft:brick"
+    },
+    "W": {
+      "item": "minecraft:oak_slab"
+    },
+    "C": {
+      "item": "minecraft:clay_ball"
+    }
+  },
+  "result": {
+    "id": "japanese_festivals:casing_mold"
+  }
+}

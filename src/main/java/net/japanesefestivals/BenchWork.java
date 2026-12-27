@@ -1,6 +1,6 @@
 package net.japanesefestivals;
 
-import java.util.UUID;
+import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -11,132 +11,183 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.*;
+import net.japanesefestivals.FireworkBench.Tool;
+import static net.japanesefestivals.Festivals.*;
 
 final class BenchWork extends BlockEntity {
-    static final Festivals.Shell[] TYPES=Festivals.Shell.values();
-    enum Action {
-        SET(8), ROLL(14), ROLL_AGAIN(14), PICK(9), PLACE(12), PICK_2(9), PLACE_2(12),
-        PICK_3(9), PLACE_3(12), CLOSE(14), WRAP(14), SEAL(14);
+    static final Shell[] TYPES=Shell.values();
+    // Every non-empty state represents inputs already paid for. The same state determines
+    // both the next legal gesture and exactly what can be recovered on removal.
+    enum Stage {
+        EMPTY(null,0,""),
+        TINT(Tool.TRAY,7,"powder"), MIX(Tool.TRAY,8,"roll"), ROLLED(Tool.TRAY,14,"again"), READY(Tool.TRAY,14,"scoop"),
+        SCOOP_ONE(Tool.TRAY,10,"scoop"), SCOOP_TWO(Tool.TRAY,10,"scoop"), SCOOP_THREE(Tool.TRAY,10,"dye"),
+        SHEET(Tool.MOLD,7,"press"), PRESSED(Tool.MOLD,13,"take_case"),
+        CASE(Tool.RACK,7,"stars"), FIRST(Tool.RACK,12,"stars"), SECOND(Tool.RACK,12,"stars"), PACKED(Tool.RACK,12,"take_filled"),
+        OPEN(Tool.WHEEL,8,"close"), JOINED(Tool.WHEEL,14,"paper"), MOUNTED(Tool.WHEEL,7,"paper"),
+        PAPER(Tool.WHEEL,7,"left"), HALF(Tool.WHEEL,14,"right"), FINISHED(Tool.WHEEL,14,"take");
+        final FireworkBench.Tool tool;
         final int ticks;
-        Action(int ticks) { this.ticks=ticks; }
+        final String hint;
+        Stage(FireworkBench.Tool tool,int ticks,String hint) { this.tool=tool; this.ticks=ticks; this.hint=hint; }
     }
-    static final Action[] ACTIONS=Action.values();
-    private static final String[] NEXT={"dye","roll","roll","pick","place","pick","place","pick","place","close","wrap","seal","take"};
+    final FireworkBench.Tool tool;
+    Stage stage=Stage.EMPTY;
     UUID owner;
-    int design, count;
+    int design;
     Direction right=Direction.EAST;
     long start;
 
-    BenchWork(BlockPos pos, BlockState state) { super(Festivals.WORK.get(),pos,state); }
-    Action action() { return ACTIONS[count-1]; }
-
-    private void tell(Player player,String key) {
-        player.displayClientMessage(Component.translatable("bench.japanese_festivals."+key),true);
+    BenchWork(BlockPos pos,BlockState state) {
+        super(WORK.get(),pos,state);
+        tool=((FireworkBench)state.getBlock()).tool;
     }
 
-    private boolean ready(Player p) {
-        return p.hasInfiniteMaterials() || (available(p,DyeItem.byColor(TYPES[design].dye))>=2
-                && available(p,Items.GUNPOWDER)>=1 && available(p,Items.PAPER)>=2);
+    private void tell(Player p,String key) {
+        p.displayClientMessage(Component.translatable("bench.japanese_festivals."+key),true);
     }
 
-    private int available(Player player, Item item) {
-        int total=0;
-        for (ItemStack stack:player.getInventory().items) if (stack.is(item)) total+=stack.getCount();
-        return total;
+    private void change(Player p,Stage next,SoundEvent sound) {
+        owner=p.getUUID();
+        start=level.getGameTime();
+        right=p.getDirection().getClockWise();
+        stage=next;
+        setChanged();
+        level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2);
+        level.playSound(null,worldPosition,sound,SoundSource.BLOCKS,.46f,1.12f);
+        if(next!=Stage.EMPTY) tell(p,next.hint);
     }
 
-    private void consume(Player p, Item item, int left) {
-        for (ItemStack stack:p.getInventory().items) {
-            if (!stack.is(item)) continue;
-            int used=Math.min(left,stack.getCount());
-            stack.shrink(used);
-            left-=used;
-            if (left==0) return;
+    private void put(Player p,int amount,Stage next) {
+        p.getMainHandItem().consume(amount,p);
+        change(p,next,SoundEvents.BUNDLE_INSERT);
+    }
+
+    private void collect(Player p) {
+        var stacks=contents();
+        boolean finished=stage==Stage.FINISHED;
+        change(p,Stage.EMPTY,SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT);
+        for(ItemStack stack:stacks) {
+            if(finished) stack.onCraftedBy(level,p,1);
+            p.getInventory().placeItemBackInInventory(stack,false);
         }
+    }
+
+    private ItemStack portions(int amount) {
+        return STARS.get().ofDesign(design).copyWithCount(amount);
+    }
+
+    List<ItemStack> contents() {
+        ItemStack dye=new ItemStack(DyeItem.byColor(TYPES[design].dye),2);
+        return switch(stage) {
+            case EMPTY,SCOOP_THREE -> List.of();
+            case TINT -> List.of(dye);
+            case MIX,ROLLED,READY -> List.of(dye,new ItemStack(Items.GUNPOWDER));
+            case SCOOP_ONE -> List.of(portions(2));
+            case SCOOP_TWO -> List.of(portions(1));
+            case SHEET -> List.of(new ItemStack(Items.PAPER));
+            case PRESSED,CASE -> List.of(new ItemStack(CASING.get()));
+            case FIRST,SECOND -> List.of(new ItemStack(CASING.get()),portions(stage==Stage.FIRST?1:2));
+            case PACKED,OPEN -> List.of(FILLED.get().ofDesign(design));
+            case MOUNTED,JOINED -> List.of(BARE.get().ofDesign(design));
+            case PAPER,HALF -> List.of(BARE.get().ofDesign(design),new ItemStack(Items.PAPER));
+            case FINISHED -> List.of(new ItemStack(SHELLS.get(design).get()));
+        };
+    }
+
+    private String initialHint() {
+        return switch(tool) {
+            case TRAY -> "dye";
+            case MOLD -> "sheet";
+            case RACK -> "case";
+            case WHEEL -> "mount";
+        };
     }
 
     void use(Player p,BlockHitResult hit) {
-        if (!p.isAlive() || p.isSpectator() || !p.mayBuild() || !p.canInteractWithBlock(worldPosition,0)) return;
-        long now=level.getGameTime();
-        if (count>0 && !p.getUUID().equals(owner)) {
-            if (now-start<1200) { tell(p,"busy"); return; }
-            reset();
-        }
-        if (count>0 && p.isShiftKeyDown() && p.getMainHandItem().isEmpty()) {
-            reset();
-            tell(p,"cancel");
+        if(!p.isAlive() || p.isSpectator() || !p.mayBuild() || !p.canInteractWithBlock(worldPosition,0)) return;
+        if(level.getGameTime()-start<stage.ticks) return;
+        ItemStack hand=p.getMainHandItem();
+        if(stage==Stage.EMPTY || stage==Stage.SCOOP_THREE) {
+            switch(tool) {
+                case TRAY -> {
+                    if(hand.getItem() instanceof DyeItem dye && (hand.getCount()>=2 || p.hasInfiniteMaterials())) {
+                        for(int i=0;i<TYPES.length;i++) if(TYPES[i].dye==dye.getDyeColor()) {
+                            design=i;
+                            put(p,2,Stage.TINT);
+                            return;
+                        }
+                    }
+                }
+                case MOLD -> { if(hand.is(Items.PAPER)) { put(p,1,Stage.SHEET); return; } }
+                case RACK -> { if(hand.is(CASING.get())) { put(p,1,Stage.CASE); return; } }
+                case WHEEL -> {
+                    if(hand.is(FILLED.get()) || hand.is(BARE.get())) {
+                        design=ShellPart.design(hand);
+                        put(p,1,hand.is(FILLED.get())?Stage.OPEN:Stage.MOUNTED);
+                        return;
+                    }
+                }
+            }
+            tell(p,initialHint());
             return;
         }
-        if (!level.isEmptyBlock(worldPosition.above())) { tell(p,"space"); return; }
-        if (count==0) {
-            if (!(p.getMainHandItem().getItem() instanceof DyeItem dye)) { tell(p,"dye"); return; }
-            int index=0;
-            while (index<TYPES.length && TYPES[index].dye!=dye.getDyeColor()) index++;
-            if (index==TYPES.length) { tell(p,"dye"); return; }
-            design=index;
-            if (!ready(p)) { tell(p,"missing"); return; }
-            owner=p.getUUID();
-            right=p.getDirection().getClockWise();
-        } else {
-            if (now-start<action().ticks) return;
-            if (!p.getMainHandItem().isEmpty()) { tell(p,"empty"); return; }
-            double side=hit.getLocation().subtract(worldPosition.getCenter()).dot(Vec3.atLowerCornerOf(right.getNormal()));
-            // The physical left/right division stays fixed even when the player turns.
-            boolean wrongSide=switch(ACTIONS[count-1]) {
-                case SET, ROLL, ROLL_AGAIN, PLACE, PLACE_2 -> side>=0;
-                case PICK, PICK_2, PICK_3 -> side<0;
-                case CLOSE -> side>0;
-                case WRAP -> side<0;
-                case PLACE_3, SEAL -> false;
-            };
-            if (wrongSide) {
-                tell(p,NEXT[count]);
-                return;
-            }
-            if (count==ACTIONS.length) {
-                if (!ready(p)) { tell(p,"missing"); return; }
-                if (!p.hasInfiniteMaterials()) {
-                    consume(p,DyeItem.byColor(TYPES[design].dye),2);
-                    consume(p,Items.GUNPOWDER,1);
-                    consume(p,Items.PAPER,2);
-                }
-                ItemStack result=new ItemStack(Festivals.SHELLS.get(design).get());
-                reset();
-                result.onCraftedBy(level,p,1);
-                p.getInventory().placeItemBackInInventory(result,false);
-                p.inventoryMenu.broadcastChanges();
-                sound(SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT);
-                return;
-            }
+        if(!p.getUUID().equals(owner) && level.getGameTime()-start<1200) { tell(p,"busy"); return; }
+        if(p.isShiftKeyDown() && hand.isEmpty() && stage!=Stage.SCOOP_ONE && stage!=Stage.SCOOP_TWO) {
+            collect(p);
+            return;
         }
-        start=now;
-        count++;
-        changed();
-        sound(switch(action()) {
-            case ROLL,ROLL_AGAIN -> SoundEvents.GRINDSTONE_USE;
-            case WRAP, SEAL -> SoundEvents.BOOK_PAGE_TURN;
-            case CLOSE, SET -> SoundEvents.WOOD_PLACE;
-            default -> SoundEvents.BUNDLE_INSERT;
-        });
-        if (count==1) p.displayClientMessage(Component.translatable("bench.japanese_festivals.start",
-                Festivals.SHELLS.get(design).get().getDescription()),true);
-        else tell(p,NEXT[count]);
-    }
-
-    private void sound(SoundEvent event) {
-        level.playSound(null,worldPosition,event,SoundSource.BLOCKS,.46f,1.12f);
-    }
-
-    private void reset() { owner=null; count=0; changed(); }
-    private void changed() {
-        setChanged();
-        level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2);
+        switch(stage) {
+            case TINT -> { if(hand.is(Items.GUNPOWDER)) { put(p,1,Stage.MIX); return; } }
+            case MIX,ROLLED -> {
+                if(hand.isEmpty()) {
+                    change(p,stage==Stage.MIX?Stage.ROLLED:Stage.READY,SoundEvents.GRINDSTONE_USE);
+                    return;
+                }
+            }
+            case READY,SCOOP_ONE,SCOOP_TWO -> {
+                if(hand.is(SCOOP.get())) {
+                    Stage next=stage==Stage.READY?Stage.SCOOP_ONE:stage==Stage.SCOOP_ONE?Stage.SCOOP_TWO:Stage.SCOOP_THREE;
+                    change(p,next,SoundEvents.BUNDLE_REMOVE_ONE);
+                    p.getInventory().placeItemBackInInventory(portions(1),false);
+                    return;
+                }
+            }
+            case SHEET -> {
+                if(hand.isEmpty()) { change(p,Stage.PRESSED,SoundEvents.WOOD_PLACE); return; }
+            }
+            case CASE,FIRST,SECOND -> {
+                if(hand.is(STARS.get())) {
+                    if(stage!=Stage.CASE && design!=ShellPart.design(hand)) { tell(p,"mismatch"); return; }
+                    design=ShellPart.design(hand);
+                    put(p,1,stage==Stage.CASE?Stage.FIRST:stage==Stage.FIRST?Stage.SECOND:Stage.PACKED);
+                    return;
+                }
+            }
+            case OPEN -> { if(hand.isEmpty()) { change(p,Stage.JOINED,SoundEvents.WOOD_PLACE); return; } }
+            case JOINED,MOUNTED -> {
+                if(hand.isEmpty()) { collect(p); return; }
+                if(hand.is(Items.PAPER)) { put(p,1,Stage.PAPER); return; }
+            }
+            case PAPER,HALF -> {
+                if(hand.is(BRUSH.get())) {
+                    double side=hit.getLocation().subtract(worldPosition.getCenter())
+                            .dot(Vec3.atLowerCornerOf(p.getDirection().getClockWise().getNormal()));
+                    if(stage==Stage.PAPER?side<=0:side>=0) {
+                        change(p,stage==Stage.PAPER?Stage.HALF:Stage.FINISHED,SoundEvents.BOOK_PAGE_TURN);
+                        return;
+                    }
+                }
+            }
+            case PRESSED,PACKED,FINISHED -> { if(hand.isEmpty()) { collect(p); return; } }
+        }
+        tell(p,stage.hint);
     }
 
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider provider) {
         super.saveAdditional(tag,provider);
-        tag.putInt("Actions",count);
-        if (count==0) return;
+        tag.putString("Stage",stage.name());
+        if(stage==Stage.EMPTY) return;
         tag.putUUID("Worker",owner);
         tag.putInt("Design",design);
         tag.putInt("Right",right.get2DDataValue());
@@ -147,17 +198,13 @@ final class BenchWork extends BlockEntity {
         super.loadAdditional(tag,provider);
         owner=tag.hasUUID("Worker")?tag.getUUID("Worker"):null;
         design=tag.getInt("Design");
-        count=tag.getInt("Actions");
-        if (owner==null || count<0 || count>ACTIONS.length || design<0 || design>=TYPES.length) count=0;
+        stage=Stage.EMPTY;
+        if(owner==null || design<0 || design>=TYPES.length) { design=0; return; }
+        for(Stage saved:Stage.values()) if(saved.tool==tool && saved.name().equals(tag.getString("Stage"))) stage=saved;
         right=Direction.from2DDataValue(tag.getInt("Right"));
         start=tag.getLong("Started");
     }
 
-    @Override public CompoundTag getUpdateTag(HolderLookup.Provider provider) {
-        return saveWithoutMetadata(provider);
-    }
-
-    @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
-        return ClientboundBlockEntityDataPacket.create(this);
-    }
+    @Override public CompoundTag getUpdateTag(HolderLookup.Provider provider) { return saveWithoutMetadata(provider); }
+    @Override public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }
 }

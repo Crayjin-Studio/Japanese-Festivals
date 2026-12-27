@@ -26,6 +26,7 @@ import org.joml.Matrix4f;
 import java.util.HashMap;
 import java.util.Map;
 import static java.lang.Math.*;
+import static net.japanesefestivals.BenchWork.Stage.*;
 
 @EventBusSubscriber(modid=Festivals.ID,value=Dist.CLIENT)
 public final class BenchScene implements BlockEntityRenderer<BenchWork> {
@@ -43,7 +44,7 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
         if(!mc.options.keyUse.isDown()) pressed=false;
         workers.entrySet().removeIf(entry->{
             var w=entry.getValue();
-            return w.isRemoved() || w.getLevel()!=mc.level || w.count==0 || !entry.getKey().equals(w.owner)
+            return w.isRemoved() || w.getLevel()!=mc.level || w.stage==EMPTY || !entry.getKey().equals(w.owner)
                     || mc.level.getGameTime()-w.start>40;
         });
     }
@@ -53,20 +54,22 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
         if(!e.isUseItem()) return;
         var mc=Minecraft.getInstance();
         if(mc.hitResult instanceof BlockHitResult hit && mc.level!=null
-                && mc.level.getBlockState(hit.getBlockPos()).is(Festivals.BENCH.get())) {
+                && mc.level.getBlockState(hit.getBlockPos()).getBlock() instanceof FireworkBench) {
             e.setSwingHand(false);
             if(pressed) e.setCanceled(true);
             pressed=true;
         }
     }
 
-    static BenchWork active(Player player) {
+    public static boolean working(Player p) { return active(p)!=null; }
+
+    private static BenchWork active(Player player) {
         BenchWork w=workers.get(player.getUUID());
-        if(w==null || w.count==0 || w.isRemoved() || w.getLevel()!=player.level()
-                || !player.getMainHandItem().isEmpty() || player.isSpectator() || player.isPassenger()
+        if(w==null || w.stage==EMPTY || w.isRemoved() || w.getLevel()!=player.level()
+                || !player.getUUID().equals(w.owner) || player.isSpectator() || player.isPassenger()
                 || player.isSleeping() || player.isSwimming() || player.isFallFlying()) return null;
         Vec3 d=player.position().subtract(w.getBlockPos().getCenter());
-        if(d.horizontalDistanceSqr()>2.25 || abs(d.y+.5)>.55 || player.level().getGameTime()-w.start>w.action().ticks+4)
+        if(d.horizontalDistanceSqr()>2.25 || abs(d.y+1.5)>1.05 || player.level().getGameTime()-w.start>w.stage.ticks+4)
             return null;
         return w;
     }
@@ -86,7 +89,7 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
         BenchMotion m=new BenchMotion(w,partial);
         // Invert the live render transform so FPM's body offset, crouching and yaw are included.
         Matrix4f local=new Matrix4f(pose.last().pose()).invert();
-        Vec3 origin=Vec3.atBottomCenterOf(w.getBlockPos().above()).subtract(camera.getPosition());
+        Vec3 origin=Vec3.atBottomCenterOf(w.getBlockPos()).subtract(camera.getPosition());
         local.translate((float)origin.x,(float)origin.y,(float)origin.z)
              .rotateY((float)atan2(-w.right.getStepZ(),w.right.getStepX())).scale(.0625f);
         aim(model.leftArm,model.leftSleeve,local,m.left,(float)m.reach,1);
@@ -123,11 +126,11 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
     private Matrix4f matrix;
     private float light;
     @Override public void render(BenchWork w,float partial,PoseStack pose,MultiBufferSource source,int packed,int overlay) {
-        if(w.count==0 || !w.getLevel().isEmptyBlock(w.getBlockPos().above())) return;
+        if(w.stage==EMPTY && w.tool!=FireworkBench.Tool.TRAY) return;
         BenchWork previous=workers.get(w.owner);
-        if(w.getLevel().getGameTime()-w.start<40 && (previous==null || previous.start<=w.start))
+        if(w.stage!=EMPTY && w.getLevel().getGameTime()-w.start<40 && (previous==null || previous.start<=w.start))
             workers.put(w.owner,w);
-        matrix=new Matrix4f(pose.last().pose()).translate(.5f,1,.5f)
+        matrix=new Matrix4f(pose.last().pose()).translate(.5f,0,.5f)
                 .rotateY((float)atan2(-w.right.getStepZ(),w.right.getStepX())).scale(.0625f);
         light=.38f+.62f*w.getLevel().getMaxLocalRawBrightness(w.getBlockPos().above())/15f;
         RenderSystem.enableDepthTest();
@@ -135,7 +138,7 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
         try {
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
             mesh=Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
-            animate(w.design,new BenchMotion(w,partial));
+            animate(w,new BenchMotion(w,partial));
             BufferUploader.drawWithShader(mesh.buildOrThrow());
         } finally {
             RenderSystem.enableCull();
@@ -211,55 +214,87 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
         };
     }
 
-    private void animate(int design,BenchMotion m) {
-        double tray=m.tray,z=m.slide,lift=m.lift,shrink=1-m.move,x=m.bowl,y=3.46;
-        if(shrink>.01) {
-            box(tray,.39+lift,z,6.46*shrink,.54,6.46*shrink,DARK);
-            box(tray,.68+lift,z,6*shrink,.08,6*shrink,0x9e5931);
-            for(int sign:new int[]{-1,1}) {
-                box(tray+sign*3.05*shrink,.94+lift,z,.36*shrink,.68,6.46*shrink,WOOD);
-                box(tray,.94+lift,z+sign*3.05*shrink,5.76*shrink,.68,.36*shrink,LIP);
+    private void animate(BenchWork w,BenchMotion m) {
+        switch(w.tool) {
+            case TRAY -> tray(w.design,m);
+            case MOLD -> {
+                if(m.stage==SHEET) box(0,4.24,0,8,.12,8,0xffefcc);
+                else {
+                    bowl(0,4.25,false,0);
+                    if(m.t<1) {
+                        double y=7.2-3.45*m.press;
+                        box(0,y,0,6,.72,6,WOOD);
+                        box(0,y+.85,0,4,1,1.2,DARK);
+                    }
+                }
             }
+            case RACK -> {
+                bowl(0,4.84,false,0);
+                int groups=switch(m.stage) { case FIRST->1; case SECOND->2; case PACKED->3; default->0; };
+                fill(w.design,groups,m.t);
+            }
+            case WHEEL -> turn(w.design,m);
         }
-        box(x,.32,0,3.7,.58,3.7,DARK);
-        box(x,.64,0,3.86,.18,3.86,LIP);
-        double angle=m.wrap*TAU*1.5;
-        bowl(x,y,false,angle);
+    }
+
+    private void tray(int design,BenchMotion m) {
+        double x=m.shake,z=m.slide,y=m.lift+.9;
+        box(x,y,z,11.5,.62,10,DARK);
+        box(x,y+.32,z,11,.1,9.5,0x9e5931);
+        for(int sign:new int[]{-1,1}) {
+            box(x+sign*5.5,y+.65,z,.5,1.14,10,WOOD);
+            box(x,y+.65,z+sign*4.75,10.55,1.14,.5,LIP);
+        }
+        if(m.stage==EMPTY) return;
+        int taken=switch(m.stage) { case SCOOP_ONE->1; case SCOOP_TWO->2; case SCOOP_THREE->3; default->0; };
+        double growth=switch(m.stage) { case TINT,MIX->0; case ROLLED->m.t/2; case READY->.5+m.t/2; default->1; };
+        boolean scooping=taken>0 && m.t<1;
+        if(scooping) {
+            Vec3 v=m.scoop;
+            box(v.x,v.y,v.z,4.4,.24,2.55,LIP);
+            box(v.x,v.y+.24,v.z+1.15,4.4,.46,.25,WOOD);
+            box(v.x,v.y+.32,v.z+2.6,.62,.54,3.1,DARK);
+        }
+        for(int i=0;i<24;i++) {
+            int group=i/8;
+            if(group<taken-1 || (group<taken && !scooping)) continue;
+            double size=.24+.29*growth;
+            Vec3 pt=new Vec3(x*.67+(i%4-1.5)*2.28,y+.4+size,z+(i/4-2.5)*1.42+.15*x*cos(i));
+            if(group<taken) pt=pt.lerp(m.scoop.add(i%4-1.5,.13+size,i/4%2-.5),ease(m.t/.46));
+            bead(pt.x,pt.y,pt.z,size,m.stage==TINT?PALETTE[design]:starColor(design,i));
+        }
+    }
+
+    private void fill(int design,int groups,double t) {
+        for(int i=0;i<groups*8;i++) {
+            double a=(i%16)*TAU/(i<16?16:8),r=i<16?2.34:1.34;
+            Vec3 target=new Vec3(r*cos(a),i<16?4.66:3.03,r*sin(a));
+            Vec3 from=new Vec3(2.8+(i%4-1.5)*.65,7.1,i/4%2-.5);
+            Vec3 v=i/8==groups-1?from.lerp(target,ease((t-.04*(i%8))/.66)):target;
+            bead(v.x,v.y,v.z,.43,starColor(design,i));
+        }
+    }
+
+    private void turn(int design,BenchMotion m) {
+        double y=5.1,angle=m.wrap*TAU*1.5;
+        bowl(0,y,false,angle);
         if(m.close<1) {
-            for(int i=0;i<24;i++) {
-                int group=i/8, pick=3+group*2;
-                double a=(i%16)*TAU/(i<16?16:8),r=i<16?2.34:1.34;
-                double size=.155+.275*ease(m.roll*1.42-i*.014);
-                Vec3 target=new Vec3(x+r*cos(a),i<16?3.28:1.65,r*sin(a));
-                Vec3 pos=new Vec3(tray+(i%4-1.5)*1.21-m.shake*.32,.74+size+lift,
-                        z+(i/4-2.5)*.91+.13*m.shake*cos(m.roll*TAU*5+i));
-                Vec3 carried=m.scoop.add((i%4-1.5)*.85,size+.1,(i/4%2-.5)*.85);
-                if(m.step==pick) pos=pos.lerp(carried,ease(m.t/.4));
-                if(m.step==pick+1) pos=carried.lerp(target,ease((m.t-.48)/.32));
-                if(m.step>pick+1) pos=target;
-                bead(pos.x,pos.y,pos.z,size,starColor(design,i));
-            }
-            if(m.step>=3 && m.step<=8 && (m.step%2==1 || m.t<.85)) {
-                Vec3 v=m.scoop;
-                box(v.x,v.y,v.z,3.74,.19,1.96,LIP);
-                box(v.x,v.y+.17,v.z+.92,3.74,.29,.18,WOOD);
-                box(v.x-.65,v.y+.21,v.z+1.85,.48,.43,2.1,WOOD);
-            }
-            if(m.step>=9 || m.move==1)
-                bowl(-4.68*(1-m.close),.1+(y-.1)*m.close+3.5*sin(m.close*PI),true,0);
+            fill(design,3,1);
+            bowl(-5*(1-m.close),2.1+3*m.close+3.5*sin(m.close*PI),true,0);
             return;
         }
         bowl(0,y,true,angle);
+        if(m.stage==PAPER || m.stage==HALF) box(4.5,2.16,0,2.38,.18,6,0xffefd4);
         for(int i=0;i<12;i++) {
-            double lo=(i-6)*PI/12;
-            double f=ease(m.wrap*12-i);
+            double lo=(i-6)*PI/12,f=ease(m.wrap*12-i);
             if(f==0) continue;
             int paper=i==5||i==6?PALETTE[design]:i%2==0?0xffd597:0xf1b975;
             band(0,y,0,3.17,lo,lo+f*PI/12,angle,24,paper,false);
         }
-        if(m.step>=10 && m.t<1) {
+        if((m.stage==HALF || m.stage==FINISHED) && m.t<1) {
             Vec3 v=m.right;
-            box(v.x-.86,v.y-.4,.7,1.56,.45,1.95,0xfff2c9);
+            box(v.x-1.38,v.y-.16,1.32,1.35,.57,1.74,0xffedc5);
+            box(v.x-.35,v.y,1.6,1.54,.48,1.28,WOOD);
         }
         double finish=ease((m.wrap-.90)/.10);
         if(finish>0) {

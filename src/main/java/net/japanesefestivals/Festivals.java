@@ -35,11 +35,24 @@ public class Festivals {
     static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, ID);
     static final DeferredBlock<Mortar> MORTAR = BLOCKS.register("mortar", () -> new Mortar());
     static final DeferredItem<BlockItem> TUBE = ITEMS.registerSimpleBlockItem(MORTAR);
-    static final DeferredBlock<FireworkBench> BENCH = BLOCKS.register("firework_bench", () -> new FireworkBench());
+    static final DeferredBlock<Block> BENCH = BLOCKS.register("firework_bench",
+        () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.CRAFTING_TABLE)));
     static final DeferredItem<BlockItem> BENCH_ITEM = ITEMS.registerSimpleBlockItem(BENCH);
+    static final DeferredBlock<FireworkBench> TRAY = BLOCKS.register("star_tray", () -> new FireworkBench(FireworkBench.Tool.TRAY));
+    static final DeferredBlock<FireworkBench> MOLD = BLOCKS.register("casing_mold", () -> new FireworkBench(FireworkBench.Tool.MOLD));
+    static final DeferredBlock<FireworkBench> RACK = BLOCKS.register("packing_stand", () -> new FireworkBench(FireworkBench.Tool.RACK));
+    static final DeferredBlock<FireworkBench> WHEEL = BLOCKS.register("wrapping_wheel", () -> new FireworkBench(FireworkBench.Tool.WHEEL));
+    static final List<DeferredItem<BlockItem>> TOOLS = List.of(TRAY,MOLD,RACK,WHEEL).stream()
+            .map(block -> ITEMS.registerSimpleBlockItem(block)).toList();
+    static final DeferredItem<Item> SCOOP = ITEMS.registerSimpleItem("star_scoop",new Item.Properties().stacksTo(1));
+    static final DeferredItem<Item> BRUSH = ITEMS.registerSimpleItem("paste_brush",new Item.Properties().stacksTo(1));
+    static final DeferredItem<Item> CASING = ITEMS.registerSimpleItem("paper_casing",new Item.Properties());
+    static final DeferredItem<ShellPart> STARS = ITEMS.register("star_portion", ShellPart::new);
+    static final DeferredItem<ShellPart> FILLED = ITEMS.register("filled_casing", ShellPart::new);
+    static final DeferredItem<ShellPart> BARE = ITEMS.register("bare_shell", ShellPart::new);
     static final DeferredRegister<BlockEntityType<?>> ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ID);
     static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BenchWork>> WORK = ENTITIES.register("firework_bench",
-        () -> BlockEntityType.Builder.of(BenchWork::new, BENCH.get()).build(null));
+        () -> BlockEntityType.Builder.of(BenchWork::new, TRAY.get(), MOLD.get(), RACK.get(), WHEEL.get()).build(null));
     // Network byte and saved mortar loads use this order. Append new shells at the end.
     enum Shell {
         SHIRAGIKU(DyeColor.WHITE), PEONY(DyeColor.RED), WILLOW(DyeColor.YELLOW), NISHIKI(DyeColor.PURPLE),
@@ -64,6 +77,12 @@ public class Festivals {
         bus.addListener((BuildCreativeModeTabContentsEvent event) -> {
             if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
                 event.accept(BENCH_ITEM.get());
+                TOOLS.forEach(tool -> event.accept(tool.get()));
+                event.accept(SCOOP.get());
+                event.accept(BRUSH.get());
+                event.accept(CASING.get());
+                for (var part:List.of(STARS,FILLED,BARE))
+                    for(int i=0;i<SHELLS.size();i++) event.accept(part.get().ofDesign(i));
                 event.accept(TUBE.get());
                 SHELLS.forEach(i -> event.accept(i.get()));
             }

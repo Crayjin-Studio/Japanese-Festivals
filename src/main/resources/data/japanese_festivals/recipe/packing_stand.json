@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S S",
+    "WFW"
+  ],
+  "key": {
+    "S": {
+      "item": "minecraft:stick"
+    },
+    "W": {
+      "item": "minecraft:oak_slab"
+    },
+    "F": {
+      "item": "minecraft:blue_wool"
+    }
+  },
+  "result": {
+    "id": "japanese_festivals:packing_stand"
+  }
+}

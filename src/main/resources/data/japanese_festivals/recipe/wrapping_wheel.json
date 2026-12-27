@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "WWW",
+    " C ",
+    "SSS"
+  ],
+  "key": {
+    "W": {
+      "item": "minecraft:oak_slab"
+    },
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "S": {
+      "item": "minecraft:stone_slab"
+    }
+  },
+  "result": {
+    "id": "japanese_festivals:wrapping_wheel"
+  }
+}
