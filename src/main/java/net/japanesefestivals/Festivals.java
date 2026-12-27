@@ -34,7 +34,12 @@ public class Festivals {
     static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, ID);
     static final DeferredBlock<Mortar> MORTAR = BLOCKS.register("mortar", () -> new Mortar());
     static final DeferredItem<BlockItem> TUBE = ITEMS.registerSimpleBlockItem(MORTAR);
-    static final List<DeferredItem<Item>> SHELLS = List.of("shiragiku","peony","willow","nishiki").stream()
+    // Network byte and saved mortar loads use this order. Append new shells at the end.
+    enum Shell {
+        SHIRAGIKU, PEONY, WILLOW, NISHIKI, SENRIN, PALM, BEES, SATURN, CHANGING, HEART
+    }
+    static final List<DeferredItem<Item>> SHELLS = Arrays.stream(Shell.values())
+        .map(kind -> kind.name().toLowerCase(Locale.ROOT))
         .map(name -> ITEMS.registerSimpleItem(name, new Item.Properties().stacksTo(16))).toList();
     static final List<DeferredHolder<SoundEvent,SoundEvent>> AUDIO = List.of("launch","burst","crackle","distant","echo","facade").stream()
         .map(name -> SOUNDS.register(name, () -> SoundEvent.createFixedRangeEvent(ResourceLocation.fromNamespaceAndPath(ID,name), 352))).toList();
@@ -63,7 +68,7 @@ public class Festivals {
     }
 
     static class Mortar extends Block {
-        static final IntegerProperty LOAD = IntegerProperty.create("load",0,4);
+        static final IntegerProperty LOAD = IntegerProperty.create("load",0,SHELLS.size());
         static final VoxelShape BODY = Shapes.or(box(1,0,1,15,3,15),box(4,3,4,12,16,12));
         Mortar() {
             super(Properties.of().strength(2).sound(SoundType.METAL).noOcclusion());

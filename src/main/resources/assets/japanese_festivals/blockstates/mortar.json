@@ -14,6 +14,24 @@
     },
     "load=4": {
       "model": "japanese_festivals:block/mortar_loaded"
+    },
+    "load=5": {
+      "model": "japanese_festivals:block/mortar_loaded"
+    },
+    "load=6": {
+      "model": "japanese_festivals:block/mortar_loaded"
+    },
+    "load=7": {
+      "model": "japanese_festivals:block/mortar_loaded"
+    },
+    "load=8": {
+      "model": "japanese_festivals:block/mortar_loaded"
+    },
+    "load=9": {
+      "model": "japanese_festivals:block/mortar_loaded"
+    },
+    "load=10": {
+      "model": "japanese_festivals:block/mortar_loaded"
     }
   }
 }

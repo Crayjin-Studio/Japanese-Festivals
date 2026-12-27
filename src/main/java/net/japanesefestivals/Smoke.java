@@ -7,6 +7,7 @@ import java.util.Random;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import static net.japanesefestivals.Sky.*;
+import static net.japanesefestivals.Festivals.Shell.*;
 
 /** Client-side smoke from a single break. Coordinates and light positions are in world space. */
 final class Smoke {
@@ -60,9 +61,26 @@ final class Smoke {
             double flash = 3.15*Math.exp(-7*age);
             if (flash>.005) lights.add(new Light(b.center,0,flash,0xffd3a5));
             double power = 1.06*Math.exp(-1.08*age)*Math.min(1,age*12);
-            lights.add(new Light(b.center,(b.kind==2?19:23)*expansion,power,b.hue));
-            if (b.kind==1 || b.kind==3)
-                lights.add(new Light(b.center,10*expansion,power*.65,b.kind==1?0x72ffb0:0xac88ff));
+            if (b.kind==SENRIN) {
+                // Sample a few local lights to limit the cost of simultaneous volleys.
+                for (int i=0;i<b.florets.size();i+=4) {
+                    var flower=b.florets.get(i);
+                    double t=age-flower.delay();
+                    if (t>=0 && t<1.45)
+                        lights.add(new Light(flower.origin(),3,.92*Math.exp(-2.4*t),flower.color()));
+                }
+                continue;
+            }
+            int hue=b.kind==CHANGING?tint(b.hue,0x54ffad,age):b.hue;
+            lights.add(new Light(b.center,(b.kind==WILLOW?19:23)*expansion,power,b.kind==SATURN?GOLD:hue));
+            int core=switch(b.kind) {
+                case PEONY -> 0x72ffb0;
+                case NISHIKI -> 0xac88ff;
+                case CHANGING -> tint(0x54ffad,b.hue,age);
+                case SATURN -> b.hue;
+                default -> 0;
+            };
+            if (core!=0) lights.add(new Light(b.center,10*expansion,power*.65,core));
         }
 
         // The density sprite has opaque alpha. Multiply the background by its transmission,
