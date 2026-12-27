@@ -30,9 +30,12 @@ public final class Sky {
         if (world!=MC.level) {
             shells.clear();
             Smoke.clear();
+            SparkShow.clear();
             world=MC.level;
             Festivals.receive=shot -> {
-                if (MC.level!=null && shot.kind()>=0 && shot.kind()<Festivals.SHELLS.size()) {
+                if(MC.level==null) return;
+                if(shot.kind()<0) SparkShow.start(shot);
+                else if(Caliber.valid(shot.kind())) {
                     if (shells.size()>=48) shells.removeFirst();
                     shells.add(new Bloom(shot));
                 }
@@ -41,6 +44,7 @@ public final class Sky {
         if (MC.level==null || MC.isPaused()) return;
         ticks++;
         Smoke.tick();
+        SparkShow.tick();
         shells.removeIf(b -> b.tick());
     }
 
@@ -119,7 +123,8 @@ public final class Sky {
     }
 
     static class Bloom {
-        final long start=ticks;
+        final long start;
+        final Caliber caliber;
         final Vec3 base,center;
         final Shell kind;
         final int hue, outerCount;
@@ -136,17 +141,23 @@ public final class Sky {
         final List<Star> stars=new ArrayList<>();
         Bloom(Festivals.Shot shot) {
             base=Vec3.atBottomCenterOf(shot.pos().above());
-            kind=Shell.values()[shot.kind()];
+            start=ticks+shot.delay();
+            caliber=Caliber.of(shot.kind());
+            reports=new Reports(caliber.scale);
+            kind=Shell.values()[shot.kind()%32];
             seed=shot.seed();
             Random rng=new Random(shot.seed());
-            center=base.add(rng.nextDouble()*2-1,60,rng.nextDouble()*2-1);
+            center=base.add(shot.dx()+rng.nextDouble()*2-1,caliber.height,shot.dz()+rng.nextDouble()*2-1);
             hue=switch(kind) {
                 case PEONY -> 0xff4251;
                 case WILLOW, PALM -> GOLD;
                 case NISHIKI -> 0xff9d49;
                 case SATURN -> 0x56cdff;
                 case CHANGING -> 0xff3861;
-                case HEART -> 0xff4184;
+                case HEART,BUTTERFLY -> 0xff4184;
+                case DRAGON -> 0x69ffd7;
+                case GIANT_SPARKLER,CAT,SUNFLOWER,SMILE,DOUBLE_CORE,TRIPLE_CORE,QUAD_CORE,RISING_FLOWERS -> GOLD;
+                case SILVER_FALLS -> 0xc9e4ff;
                 default -> WHITE;
             };
             switch(kind) {
@@ -159,7 +170,8 @@ public final class Sky {
                     sphere(rng,256,35,hue,0x54ffad,2.62,.45);
                     sphere(rng,98,17,0x54ffad,hue,2.48,.21);
                 }
-                default -> {
+                default -> new Patterns(this,rng).build();
+                case SHIRAGIKU,PEONY,WILLOW,NISHIKI -> {
                     boolean longBurn=kind==WILLOW || kind==NISHIKI;
                     double tail=switch(kind) {
                         case SHIRAGIKU -> .6;
@@ -176,6 +188,19 @@ public final class Sky {
             }
             outerCount=stars.size();
             sphere(rng,48,9,WHITE,WHITE,.38,0);
+            if(caliber.scale!=1) {
+                stars.replaceAll(this::scaled);
+                florets.replaceAll(f->{
+                    var petals=new ArrayList<>(f.petals);
+                    petals.replaceAll(this::scaled);
+                    var origin=f.delay<0?f.origin:center.lerp(f.origin,caliber.scale);
+                    return new Floret(origin,f.delay,f.color,petals);
+                });
+            }
+        }
+        private Star scaled(Star s) {
+            return new Star(s.v.scale(caliber.scale),s.life,s.color,s.size*Math.sqrt(caliber.scale),
+                s.drag,s.ignition,s.drift,s.persistence,s.salt,s.endColor,s.spin);
         }
 
         static Vec3 direction(int i,int count,double a) {
@@ -268,35 +293,44 @@ public final class Sky {
                     1.38,.08,.23,0,rng.nextInt(),hue,null));
             }
         }
-        final Reports reports = new Reports();
+        final Reports reports;
         boolean tick() {
             int age=(int)(ticks-start)-1;
             if (age==0) reports.emit(0,base,age);
-            if (age==52) {
+            if (age==caliber.riseTicks) {
                 reports.emit(1,center,age);
                 Smoke.burst(this);
             }
-            if ((age==64 && (kind==WILLOW || kind==NISHIKI)) || (age==69 && kind==SENRIN)) reports.emit(2,center,age);
+            if ((age==caliber.riseTicks+12 && (kind==WILLOW || kind==NISHIKI)) || (age==caliber.riseTicks+17 && kind==SENRIN)) reports.emit(2,center,age);
+            if(kind==THUNDER && age>=caliber.riseTicks) {
+                for(var f:florets) if(age-caliber.riseTicks==Math.round(f.delay*20))
+                    reports.emit(2,f.origin,age);
+            }
+            if(kind==RISING_FLOWERS && age<caliber.riseTicks)
+                for(var f:florets) if(age-caliber.riseTicks==Math.round(f.delay*20)) reports.emit(2,f.origin,age);
             reports.tick(age);
-            return age>185;
+            return age>caliber.riseTicks+143;
         }
         Vec3 rise(double t) {
-            return base.lerp(center,t*(1.58-.58*t)).add(Math.sin(t*14)*.09,0,0);
+            double r=kind==DRAGON?Math.sin(Math.PI*t)*3.8:0;
+            return base.lerp(center,t*(1.58-.58*t)).add(Math.sin(t*14)*.09+r*Math.cos(32*t),0,r*Math.sin(32*t));
         }
         void render(double age) {
-            if(age<0 || age>9.1) return;
-            double t=age-2.6;
+            double flight=caliber.riseTicks/20.;
+            if(age<0 || age>flight+7) return;
+            double t=age-flight;
             if(age<.16) spark(base,3,GOLD,1-age/.16);
             for(int i=0;i<92;i++) {
                 double a=age-i*.012;
-                if(a<0 || a>2.6) continue;
+                if(a<0 || a>flight) continue;
                 double f=1-i/92.;
-                spark(rise(a/2.6).add(.09*Math.sin(41*a),-.009*i,.06*Math.cos(61*a)),.42*f+.12,GOLD,.56*f*f);
+                spark(rise(a/flight).add(.09*Math.sin(41*a),-.009*i,.06*Math.cos(61*a)),.42*f+.12,GOLD,.56*f*f);
             }
-            if(t<0) { spark(rise(age/2.6),.92,WHITE,1);return; }
-            if(t<.5) spark(center,14+t*22,WHITE,Math.exp(-10*t));
+            for(var flower:florets) flower.draw(t);
+            if(t<0) { spark(rise(age/flight),.92,WHITE,1);return; }
+            if(t<.5) spark(center,caliber.scale*(14+t*22),WHITE,Math.exp(-10*t));
             for (var star:stars) star.draw(center,t);
-            for (var flower:florets) flower.draw(t);
+
         }
     }
 
@@ -320,7 +354,7 @@ public final class Sky {
     }
     @SubscribeEvent
     public static void draw(RenderLevelStageEvent e) {
-        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_WEATHER || (shells.isEmpty() && Smoke.empty())) return;
+        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_WEATHER || (shells.isEmpty() && Smoke.empty() && SparkShow.empty())) return;
         eye=e.getCamera().getPosition();
         right=new Vec3(new Vector3f(1,0,0).rotate(e.getCamera().rotation()));
         up=new Vec3(new Vector3f(0,1,0).rotate(e.getCamera().rotation()));
@@ -335,6 +369,7 @@ public final class Sky {
             RenderSystem.setShaderTexture(0,GLOW);
             begin();
             for (var shell:shells) shell.render((ticks-shell.start+partial)/20.);
+            SparkShow.draw(partial);
             flush();
         } finally {
             RenderSystem.enableCull();

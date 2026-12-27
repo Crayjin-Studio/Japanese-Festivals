@@ -57,16 +57,37 @@ public class Festivals {
     enum Shell {
         SHIRAGIKU(DyeColor.WHITE), PEONY(DyeColor.RED), WILLOW(DyeColor.YELLOW), NISHIKI(DyeColor.PURPLE),
         SENRIN(DyeColor.MAGENTA), PALM(DyeColor.ORANGE), BEES(DyeColor.LIGHT_GRAY), SATURN(DyeColor.LIGHT_BLUE),
-        CHANGING(DyeColor.LIME), HEART(DyeColor.PINK);
+        CHANGING(DyeColor.LIME), HEART(DyeColor.PINK),
+        DOUBLE_CORE(DyeColor.WHITE),
+        TRIPLE_CORE(DyeColor.RED),
+        QUAD_CORE(DyeColor.YELLOW),
+        KALEIDOSCOPE(DyeColor.PURPLE),
+        WANDERERS(DyeColor.MAGENTA),
+        THUNDER(DyeColor.ORANGE),
+        SILVER_FALLS(DyeColor.LIGHT_GRAY),
+        SUNFLOWER(DyeColor.LIGHT_BLUE),
+        BUTTERFLY(DyeColor.LIME),
+        CAT(DyeColor.PINK),
+        SMILE(DyeColor.BLUE),
+        GIANT_SPARKLER(DyeColor.BROWN),
+        DRAGON(DyeColor.GREEN),
+        RISING_FLOWERS(DyeColor.CYAN);
 
         final DyeColor dye;
         Shell(DyeColor dye) { this.dye=dye; }
     }
     static final List<DeferredItem<Item>> SHELLS = Arrays.stream(Shell.values())
         .map(kind -> kind.name().toLowerCase(Locale.ROOT))
-        .map(name -> ITEMS.registerSimpleItem(name, new Item.Properties().stacksTo(16))).toList();
+        .map(name -> ITEMS.<Item>register(name, () -> new Caliber.SizedItem(16))).toList();
     static final List<DeferredHolder<SoundEvent,SoundEvent>> AUDIO = List.of("launch","burst","crackle","distant","echo","facade").stream()
         .map(name -> SOUNDS.register(name, () -> SoundEvent.createFixedRangeEvent(ResourceLocation.fromNamespaceAndPath(ID,name), 352))).toList();
+    static final DeferredItem<Caliber.Gauge> GAUGE=ITEMS.register("gauge",Caliber.Gauge::new);
+    static final DeferredBlock<Salvo> SALVO=BLOCKS.register("starmine",Salvo::new);
+    static final DeferredItem<BlockItem> SALVO_ITEM=ITEMS.registerSimpleBlockItem(SALVO);
+    static final DeferredHolder<BlockEntityType<?>,BlockEntityType<Salvo.Magazine>> MAGAZINE=ENTITIES.register("starmine",
+        () -> BlockEntityType.Builder.of(Salvo.Magazine::new,SALVO.get()).build(null));
+    static final List<DeferredItem<Novelty>> NOVELTIES=Arrays.stream(Novelty.Type.values())
+        .map(type->ITEMS.register(type.name().toLowerCase(Locale.ROOT),()->new Novelty(type))).toList();
     static Consumer<Shot> receive = shot -> {};
 
     public Festivals(IEventBus bus) {
@@ -84,23 +105,27 @@ public class Festivals {
                 for (var part:List.of(STARS,FILLED,BARE))
                     for(int i=0;i<SHELLS.size();i++) event.accept(part.get().ofDesign(i));
                 event.accept(TUBE.get());
-                SHELLS.forEach(i -> event.accept(i.get()));
+                event.accept(GAUGE.get());
+                event.accept(SALVO_ITEM.get());
+                NOVELTIES.forEach(item->event.accept(item.get()));
+                for(var size:Caliber.ORDER) for(int i=0;i<SHELLS.size();i++) event.accept(Caliber.shell(i+32*size.ordinal()));
             }
         });
-        bus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("1").playToClient(Shot.TYPE, Shot.CODEC,
+        bus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("2").playToClient(Shot.TYPE, Shot.CODEC,
             (shot, context) -> context.enqueueWork(() -> receive.accept(shot))));
     }
 
-    record Shot(BlockPos pos, int kind, long seed) implements CustomPacketPayload {
+    record Shot(BlockPos pos, int kind, long seed,int delay,int dx,int dz,int axis) implements CustomPacketPayload {
+        Shot(BlockPos pos,int kind,long seed) { this(pos,kind,seed,0,0,0,0); }
         static final Type<Shot> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(ID,"shot"));
         static final StreamCodec<RegistryFriendlyByteBuf,Shot> CODEC = StreamCodec.of(
-            (buf,s) -> buf.writeBlockPos(s.pos).writeByte(s.kind).writeLong(s.seed),
-            buf -> new Shot(buf.readBlockPos(),buf.readByte(),buf.readLong()));
+            (buf,s) -> buf.writeBlockPos(s.pos).writeShort(s.kind).writeLong(s.seed).writeShort(s.delay).writeShort(s.dx).writeShort(s.dz).writeByte(s.axis),
+            buf -> new Shot(buf.readBlockPos(),buf.readShort(),buf.readLong(),buf.readShort(),buf.readShort(),buf.readShort(),buf.readByte()));
         public Type<Shot> type() { return TYPE; }
     }
 
     static class Mortar extends Block {
-        static final IntegerProperty LOAD = IntegerProperty.create("load",0,SHELLS.size());
+        static final IntegerProperty LOAD = IntegerProperty.create("load",0,32*6+SHELLS.size());
         static final VoxelShape BODY = Shapes.or(box(1,0,1,15,3,15),box(4,3,4,12,16,12));
         Mortar() {
             super(Properties.of().strength(2).sound(SoundType.METAL).noOcclusion());
@@ -115,7 +140,7 @@ public class Festivals {
                 if (!stack.is(SHELLS.get(i).get())) continue;
                 if (state.getValue(LOAD)!=0) return ItemInteractionResult.FAIL;
                 if (!level.isClientSide) {
-                    level.setBlockAndUpdate(pos,state.setValue(LOAD,i+1));
+                    level.setBlockAndUpdate(pos,state.setValue(LOAD,Caliber.code(i,stack)+1));
                     stack.consume(1,player);
                     level.playSound(null,pos,SoundEvents.CROSSBOW_LOADING_END.value(),SoundSource.BLOCKS,1,.7f);
                 }
@@ -135,15 +160,15 @@ public class Festivals {
         }
         static boolean fire(ServerLevel l,BlockPos p,BlockState s) {
             int load=s.getValue(LOAD);
-            if (load==0 || !l.canSeeSky(p.above())) return false;
-            for(int i=1;i<=62;i++) if (!l.isEmptyBlock(p.above(i))) return false;
+            if (!Caliber.valid(load-1) || !l.canSeeSky(p.above())) return false;
+            for(int i=1;i<=Caliber.of(load-1).height+2;i++) if (!l.isEmptyBlock(p.above(i))) return false;
             l.setBlockAndUpdate(p,s.setValue(LOAD,0));
             PacketDistributor.sendToPlayersNear(l,null,p.getX(),p.getY(),p.getZ(),320,new Shot(p,load-1,l.random.nextLong()));
             return true;
         }
         protected void onRemove(BlockState s,Level l,BlockPos p,BlockState next,boolean moving) {
-            if (!next.is(this) && !l.isClientSide && s.getValue(LOAD)>0)
-                popResource(l,p,new ItemStack(SHELLS.get(s.getValue(LOAD)-1).get()));
+            if (!next.is(this) && !l.isClientSide && Caliber.valid(s.getValue(LOAD)-1))
+                popResource(l,p,Caliber.shell(s.getValue(LOAD)-1));
             super.onRemove(s,l,p,next,moving);
         }
     }

@@ -68,7 +68,10 @@ final class BenchWork extends BlockEntity {
         boolean finished=stage==Stage.FINISHED;
         change(p,Stage.EMPTY,SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT);
         for(ItemStack stack:stacks) {
-            if(finished) stack.onCraftedBy(level,p,1);
+            if(finished) {
+                if(p.getOffhandItem().is(GAUGE.get())) Caliber.read(p.getOffhandItem()).apply(stack);
+                stack.onCraftedBy(level,p,1);
+            }
             p.getInventory().placeItemBackInInventory(stack,false);
         }
     }
@@ -112,7 +115,8 @@ final class BenchWork extends BlockEntity {
             switch(tool) {
                 case TRAY -> {
                     if(hand.getItem() instanceof DyeItem dye && (hand.getCount()>=2 || p.hasInfiniteMaterials())) {
-                        for(int i=0;i<TYPES.length;i++) if(TYPES[i].dye==dye.getDyeColor()) {
+                        boolean alternate=p.getOffhandItem().is(Items.PAPER);
+                        for(int i=0;i<TYPES.length;i++) if(TYPES[i].dye==dye.getDyeColor() && (i>=10)==alternate) {
                             design=i;
                             put(p,2,Stage.TINT);
                             return;

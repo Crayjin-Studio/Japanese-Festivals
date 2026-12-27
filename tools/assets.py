@@ -23,9 +23,37 @@ shells=[
  ('saturn','light_blue','4adaff','土星','Saturn'),
  ('changing','lime','90e84c','変芯変化菊','Color-Changing Chrysanthemum'),
  ('heart','pink','ff95b5','ハート','Heart'),
+ ('double_core', 'white', 'f5b96a', '八重芯菊', 'Double Core Chrysanthemum'),
+ ('triple_core', 'red', 'ff6743', '三重芯菊', 'Triple Core Chrysanthemum'),
+ ('quad_core', 'yellow', 'ffdd80', '四重芯菊', 'Quadruple Core Chrysanthemum'),
+ ('kaleidoscope', 'purple', 'a16cff', '万華鏡', 'Kaleidoscope'),
+ ('wanderers', 'magenta', 'ff55ad', '飛遊星', 'Flying Stars'),
+ ('thunder', 'orange', 'ffdbbc', '花雷', 'Thunder Flowers'),
+ ('silver_falls', 'light_gray', 'cdeaff', '銀滝', 'Silver Cascade'),
+ ('sunflower', 'light_blue', 'ffac24', 'ひまわり', 'Sunflower'),
+ ('butterfly', 'lime', '78ffad', '蝶々', 'Butterfly'),
+ ('cat', 'pink', 'ff9982', '猫', 'Cat'),
+ ('smile', 'blue', 'fff355', 'スマイル', 'Smile'),
+ ('giant_sparkler', 'brown', 'ff8141', '線香花火風大玉', 'Giant Sparkler'),
+ ('dragon', 'green', '73ff92', '昇り竜', 'Ascending Dragon'),
+ ('rising_flowers', 'cyan', '62fff3', '昇り小花付き菊', 'Rising Florets'),
 ]
 def recipe(name,pattern,items):
  put(d/'recipe'/f'{name}.json',dict(type='minecraft:crafting_shaped',pattern=pattern,key={k:dict(item='minecraft:'+v) for k,v in items.items()},result=dict(id=ident(name))))
+# Items, English and Japanese labels, and vanilla crafting ingredients.
+supplies=[
+ ('gauge','玉尺','Shell Gauge','clock','iron_nugget'),
+ ('niagara','ナイアガラの滝','Niagara Curtain','chain','yellow_dye'),
+ ('letters','文字仕掛け・祭','Festival Kanji','paper','yellow_dye'),
+ ('picture','絵仕掛け・金魚','Goldfish Picture','paper','red_dye'),
+ ('wheel','回転花火','Pinwheel','iron_nugget','red_dye'),
+ ('fountain','噴水花火','Fountain','copper_ingot','yellow_dye'),
+ ('arch','火の粉のアーチ','Spark Arch','chain','orange_dye'),
+ ('jet','噴出花火','Ground Volcano','clay_ball','lime_dye'),
+ ('mouse','ねずみ花火','Ground Spinner','string','blue_dye'),
+ ('senko','線香花火','Senko Hanabi','stick','orange_dye'),
+ ('susuki','手持ちススキ花火','Silver Grass Sparkler','stick','white_dye'),
+ ('rainbow','変色花火','Color Fountain Wand','stick','magenta_dye')]
 for lang,titles in [('ja_jp',['打ち上げ筒','筒の真上に空間が必要です','花火玉が打ち上がる','花火が開く','火の粉がはぜる']),('en_us',['Festival Mortar','Clear the space above the mortar','Shell launches','Firework blooms','Sparks crackle'])]:
  strings={f'item.{ns}.{n}':('花火玉・'+ja if lang=='ja_jp' else en+' Shell') for n,_,_,ja,en in shells}
  strings[f'block.{ns}.firework_bench']='花火作業台' if lang=='ja_jp' else 'Firework Bench'
@@ -44,7 +72,7 @@ for lang,titles in [('ja_jp',['打ち上げ筒','筒の真上に空間が必要�
   ('item','bare_shell','貼り前の花火玉（%s）','Unwrapped Shell (%s)')]:
   strings[f'{category}.{ns}.{name}']=ja if lang=='ja_jp' else en
  for key,ja,en in [
-  ('dye','同じ色の染料を2個持って盆に入れる','Add 2 matching dyes to the tray'),
+  ('dye','同じ染料を2個入れる。逆の手に紙で別柄','Add 2 matching dyes to the tray'),
   ('powder','火薬を1個入れる','Add 1 gunpowder'),
   ('roll','空いた手で盆を揺する','Shake the tray with an empty hand'),
   ('again','もう一度盆を揺する','Shake the tray again'),
@@ -61,9 +89,17 @@ for lang,titles in [('ja_jp',['打ち上げ筒','筒の真上に空間が必要�
   ('paper','紙を1枚置く　空いた手で取り出す','Add 1 paper or collect with an empty hand'),
   ('left','貼り刷毛で左側をなでる','Brush the left side'),
   ('right','貼り刷毛で右側をなでる','Brush the right side'),
-  ('take','空いた手で完成品を取る','Collect the shell with an empty hand'),
+  ('take','空いた手で完成品を取る。逆の手に玉尺で号数指定','Collect the shell with an empty hand'),
   ('busy','別の人が作業中です','In use by another player')]:
   strings[f'bench.{ns}.{key}']=ja if lang=='ja_jp' else en
+ jp=lang=='ja_jp'
+ strings[f'block.{ns}.starmine']='スターマイン台' if jp else 'Starmine Battery'
+ for name,ja,en,_,_ in supplies:strings[f'item.{ns}.{name}']=ja if jp else en
+ for prefix,ja,en in [
+  ('size',['5号','3号','7号','尺玉','二尺玉','三尺玉','四尺玉'],['No. 5','No. 3','No. 7','1 Shaku','2 Shaku','3 Shaku','4 Shaku']),
+  ('salvo',['連続発射','ワイド展開','扇状発射','左右交互','一斉開花','フィナーレ'],['Sequence','Wide','Fan','Alternating','Synchronized','Finale']),
+  ('stage',['牡丹','松葉','柳','散り菊'],['Peony','Pine Needles','Willow','Scattered Chrysanthemum'])]:
+  for i,label in enumerate(ja if jp else en):strings[f'{prefix}.{ns}.{i}']=label
  strings[f'block.{ns}.mortar']=titles[0]
  strings[f'message.{ns}.blocked']=titles[1]
  for key,t in zip(['launch','burst','crackle'],titles[2:]):strings[f'subtitles.{ns}.{key}']=t
@@ -72,6 +108,7 @@ for name,dye,c,_,_ in shells:
 
  put(a/'models/item'/f'{name}.json',dict(parent='minecraft:item/generated',textures=dict(layer0=ident('item/'+name))))
  art=['..........22....','.........24.....','.......222......','.....112211.....','...1134444311...','..134445544431..','..144555554431..','.13445565544331.','.12222262222221.','.16666656666661.','.12222262222221.','..133445544331..','..123344443321..','...1123333211...','.....111111.....','................']
+ if name not in [s[0] for s in shells[:10]]: art[6]='.14455565544331.';art[10]='.12222262222221.'
  im=Image.new('RGBA',(16,16))
  for y,row in enumerate(art):
   for x,v in enumerate(row):
@@ -111,7 +148,7 @@ def sprite(name,rows):
   for x,c in enumerate(row):
    if c!='.':im.putpixel((x,y),tuple(bytes.fromhex(palette[c]))+(255,))
  im.save(a/'textures/item'/f'{name}.png')
- parent='handheld' if name in ('paste_brush','star_scoop') else 'generated'
+ parent='handheld' if name in ('paste_brush','star_scoop','senko','susuki','rainbow') else 'generated'
  put(a/'models/item'/f'{name}.json',dict(parent='minecraft:item/'+parent,textures=dict(layer0=ident('item/'+name))))
 sprite('star_scoop',[
  '..........KK','........KKYYK','......KKYHLLYK','.....KYHHWDDHGK','.....KGWWDDDWHK',
@@ -184,7 +221,7 @@ for name in stations:
 recipe('mortar',['I I','I I','SSS'],dict(I='iron_ingot',S='smooth_stone'))
 put(d/'loot_table/blocks/mortar.json',dict(type='minecraft:block',pools=[dict(rolls=1,entries=[dict(type='minecraft:item',name=ident('mortar'))],conditions=[dict(condition='minecraft:survives_explosion')])]))
 put(a/'models/item/mortar.json',dict(parent=ident('block/mortar')))
-put(a/'blockstates/mortar.json',dict(variants={f'load={i}':dict(model=ident('block/mortar'+('_loaded' if i else ''))) for i in range(len(shells)+1)}))
+put(a/'blockstates/mortar.json',dict(variants={f'load={i}':dict(model=ident('block/mortar'+('_loaded' if i else ''))) for i in range(32*6+len(shells)+1)}))
 for loaded in [False,True]:
  parts=[]
  def box(lo,hi,t):
@@ -196,6 +233,69 @@ for loaded in [False,True]:
  for y in [4,10]:box([3.8,y,3.8],[12.2,y+1,12.2],'band')
  if loaded:box([5,12,5],[11,15,11],'shell')
  put(a/'models/block'/('mortar_loaded.json' if loaded else 'mortar.json'),dict(parent='minecraft:block/block',textures={k:'minecraft:block/'+v for k,v in dict(particle='polished_blackstone',tube='polished_blackstone',base='spruce_planks',band='gold_block',shell='red_terracotta').items()},elements=parts))
+for idx,(name,_,_,core,dye) in enumerate(supplies):
+ if idx==0:recipe(name,[' I ','ICI',' I '],dict(C=core,I=dye))
+ else:recipe(name,['DC','PG'],dict(D=dye,C=core,P='paper',G='gunpowder'))
+ rows=[list('.'*16) for _ in range(16)]
+ def pixel(x,y,c):
+  if x in range(16) and y in range(16):rows[y][x]=c
+ if name in ('senko','susuki','rainbow'):
+  for i in range(12):
+   x,y=i+2,14-i
+   pixel(x+1,y,'D');pixel(x,y,'T' if i<6 else 'P')
+   if i>=5 and name!='senko':
+    for k in [-1,0,1]:
+     pixel(x+k,y+k,('CBROYG'[i%6] if name=='rainbow' else 'PTY'[i%3]) if k!=-1 else 'K')
+  for x,y in [(10,1),(14,1),(15,4),(9,3)]:pixel(x,y,'Y')
+  pixel(13,3,'O');pixel(12,3,'R')
+ elif name in ('letters','picture','niagara'):
+  for x in range(1,15):
+   for y in range(3,13):
+    c='K' if x in [1,14] or y in [3,12] else 'G' if y in [4,11] else 'N'
+    if name=='niagara' and 4<y<12:c='PGY'[x%3] if x%2 and y<10+x%4 else 'N'
+    pixel(x,y,c)
+  if name=='letters':
+   for y,line in enumerate(['.##.###','##...#.','..###..','.#####.','..#.#..','.#.#.#.']):
+    for x,v in enumerate(line):
+     if v=='#':pixel(4+x,5+y,'P')
+  if name=='picture':
+   for y,line in enumerate(['..##.....','.####...#','##.###.##','########.','.####..##','..##....#']):
+    for x,v in enumerate(line):
+     if v=='#':pixel(3+x,5+y,'O' if y<3 else 'R')
+ elif name in ('wheel','mouse','gauge'):
+  import math
+  for y in range(16):
+   for x in range(16):
+    r=math.hypot(x-7.5,y-7.5)
+    if r<6.8:
+     section=(math.atan2(x-7.5,y-7.5)*3+r*.5)%math.pi
+     c='K' if r>5.9 else 'Y' if r<1.6 else ('RP' if name=='wheel' else 'BC')[int(section>1.45)]
+     if name=='gauge' and r<5.9:c='G' if r>4.1 else 'P' if r>3.35 else '.'
+     pixel(x,y,c)
+  for n in range(6):pixel(10+n,5-n,'T')
+ else:
+  for x in range(2,14):
+   for y in range(2,15):
+    if y>12 or (y>8 and abs(x-7.5)<(y-7)*.79):
+     pixel(x,y,'K' if y==14 else 'G' if y==11 else 'C' if name=='fountain' else 'R' if name=='jet' else 'W')
+    elif (x+y+idx)%4==0 and abs(x-7.5)<10-y:pixel(x,y,'OYP'[y%3])
+  if name=='arch':
+   for x in range(1,15):pixel(x,round((x-7.5)**2*.18)+1,'Y')
+ sprite(name,[''.join(row) for row in rows])
+recipe('starmine',['III','RCR','SSS'],dict(I='iron_ingot',R='redstone',C='copper_ingot',S='smooth_stone'))
+put(d/'loot_table/blocks/starmine.json',dict(type='minecraft:block',pools=[dict(rolls=1,entries=[dict(type='minecraft:item',name=ident('starmine'))],conditions=[dict(condition='minecraft:survives_explosion')])]))
+put(a/'models/item/starmine.json',dict(parent=ident('block/starmine')))
+put(a/'blockstates/starmine.json',dict(variants={'':dict(model=ident('block/starmine'))}))
+parts=[]
+box([0,0,0],[16,9,16],'base')
+box([0,4,0],[16,6,16],'band')
+for x in range(4):
+ for z in range(3):
+  i,k=x*4+.25,z*5+1
+  box([i,9,k],[i+3.5,13,k+3.5],'tube')
+  box([i,13,k],[i+3.5,14,k+3.5],'band')
+  box([i+.4,14,k+.4],[i+3.1,14.1,k+3.1],'tube')
+put(a/'models/block/starmine.json',dict(parent='minecraft:block/block',textures={k:'minecraft:block/'+v for k,v in dict(particle='spruce_planks',tube='black_concrete',base='spruce_planks',band='copper_block').items()},elements=parts))
 import sys
 if '--items-only' in sys.argv:
  sys.exit(0)

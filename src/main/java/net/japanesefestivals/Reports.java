@@ -18,6 +18,12 @@ final class Reports {
     private record Arrival(int tick, Vec3 point, int sample, float gain) {}
     private final List<Arrival> pending = new ArrayList<>();
 
+    private final float pitch,echo;
+    Reports(double scale) {
+        pitch=(float)Math.pow(scale,-.24);
+        echo=(float)Math.pow(scale,.35);
+    }
+
     static int travel(double length) {
         return (int)Math.round(length * 20 / 343);
     }
@@ -58,7 +64,7 @@ final class Reports {
         }
         // Bound the combined returns between tall buildings.
         float scale = (float)Math.min(1,.94/Math.max(sum,.01)) * (sample==BURST ? 1f : .32f);
-        for (Arrival r : returns) pending.add(new Arrival(r.tick,r.point,r.sample,r.gain*scale));
+        for (Arrival r : returns) pending.add(new Arrival(r.tick,r.point,r.sample,r.gain*scale*echo));
     }
 
     private static final int[] HEIGHTS={4,39};
@@ -115,7 +121,7 @@ final class Reports {
             if (age < a.tick) return false;
             Vec3 p = a.point;
             level.playLocalSound(p.x,p.y,p.z,Festivals.AUDIO.get(a.sample).get(),SoundSource.BLOCKS,
-                    a.gain,.98f+level.random.nextFloat()*.04f,false);
+                    a.gain,(a.sample==CRACKLE?1:pitch)*(.98f+level.random.nextFloat()*.04f),false);
             return true;
         });
     }

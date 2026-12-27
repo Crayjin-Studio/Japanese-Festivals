@@ -61,6 +61,11 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
         }
     }
 
+    public static boolean holdingSpark(Player p,net.minecraft.world.entity.HumanoidArm arm) {
+        return p.isUsingItem() && p.getUseItem().getItem() instanceof Novelty &&
+            (arm==p.getMainArm())==(p.getUsedItemHand()==net.minecraft.world.InteractionHand.MAIN_HAND);
+    }
+
     public static boolean working(Player p) { return active(p)!=null; }
 
     private static BenchWork active(Player player) {
@@ -77,15 +82,27 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
     @SubscribeEvent
     public static void hand(RenderHandEvent e) {
         var p=Minecraft.getInstance().player;
-        if(p!=null && FirstPersonAPI.isEnabled() && active(p)!=null) e.setCanceled(true);
+        if(p!=null && ((FirstPersonAPI.isEnabled() && active(p)!=null)
+            || (p.isUsingItem() && p.getUseItem().getItem() instanceof Novelty && e.getHand()==p.getUsedItemHand())))
+            e.setCanceled(true);
     }
 
     public static void poseArms(Player player,PlayerModel<?> model,
                                 PoseStack pose,float partial) {
         BenchWork w=active(player);
-        if(w==null) return;
+        boolean stick=player.isUsingItem() && player.getUseItem().getItem() instanceof Novelty;
+        if(w==null && !stick) return;
         var camera=Minecraft.getInstance().gameRenderer.getMainCamera();
         if(player==camera.getEntity() && !camera.isDetached() && !FirstPersonAPI.isRenderingPlayer()) return;
+        if(stick) {
+            boolean main=player.getUsedItemHand()==net.minecraft.world.InteractionHand.MAIN_HAND;
+            boolean right=holdingSpark(player,net.minecraft.world.entity.HumanoidArm.RIGHT);
+            var target=SparkShow.grip(player,main,partial).subtract(camera.getPosition());
+            var matrix=new Matrix4f(pose.last().pose()).invert().translate((float)target.x,(float)target.y,(float)target.z);
+            if(right) aim(model.rightArm,model.rightSleeve,matrix,Vec3.ZERO,1,-1);
+            else aim(model.leftArm,model.leftSleeve,matrix,Vec3.ZERO,1,1);
+            return;
+        }
         BenchMotion m=new BenchMotion(w,partial);
         // Invert the live render transform so FPM's body offset, crouching and yaw are included.
         Matrix4f local=new Matrix4f(pose.last().pose()).invert();
@@ -118,7 +135,7 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
 
     @SubscribeEvent
     public static void after(RenderPlayerEvent.Post e) {
-        if(active(e.getEntity())==null) return;
+        if(active(e.getEntity())==null && !(e.getEntity().getUseItem().getItem() instanceof Novelty)) return;
         var model=e.getRenderer().getModel();
         model.leftArm.yScale=model.rightArm.yScale=model.leftSleeve.yScale=model.rightSleeve.yScale=1;
     }
@@ -148,7 +165,8 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
     private BufferBuilder mesh;
     private static final int WOOD=0xb56939, DARK=0x613126, LIP=0xffbf6c;
     private static final int[] PALETTE={0xfffaf1,0xff4557,0xffbd42,0xbf81ff,0xff6aba,0xff9030,
-            0xd3e7ff,0x64d7ff,0x76f795,0xff6695};
+            0xd3e7ff,0x64d7ff,0x76f795,0xff6695,
+            0xf5b96a,0xff6743,0xffdd80,0xa16cff,0xff55ad,0xffdbbc,0xcdeaff,0xffac24,0x78ffad,0xff9982,0xfff355,0xff8141,0x73ff92,0x62fff3};
 
     private void vertex(double x,double y,double z,int rgb,float shade) {
         float f=shade*light;

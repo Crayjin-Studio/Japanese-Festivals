@@ -28,17 +28,17 @@ final class Smoke {
 
     private Smoke(Bloom shell) {
         center = shell.center;
-        born = shell.start + 52;
+        born = shell.start + shell.caliber.riseTicks;
         Random rng = new Random(shell.seed ^ 0x73cc107aL);
         // The residue from the casing stays near the break. Smaller streaks follow the stars.
-        for (int i=0; i<42; i++) {
+        for (int i=0; i<42*Math.sqrt(shell.caliber.scale); i++) {
             Vec3 direction = shell.stars.get(rng.nextInt(shell.outerCount)).v().normalize();
             double radius = i<7 ? 2+rng.nextDouble()*6 : 9+rng.nextDouble()*12;
             double size = i<7 ? 6.3 : 4.6;
             for(int j=0;j<4;j++) {
-                double spread = radius*(1-j*.084);
+                double spread = radius*shell.caliber.scale*(1-j*.084);
                 Vec3 offset = direction.scale(spread).add(rng.nextGaussian(),rng.nextGaussian(),rng.nextGaussian());
-                puffs.add(new Puff(offset,size*(.7+.6*rng.nextDouble()),rng.nextDouble()*6.28,
+                puffs.add(new Puff(offset,size*Math.pow(shell.caliber.scale,.77)*(.7+.6*rng.nextDouble()),rng.nextDouble()*6.28,
                         rng.nextGaussian()*.14, .29+rng.nextDouble()*.84));
             }
         }
@@ -55,7 +55,7 @@ final class Smoke {
         if (clouds.isEmpty()) return;
         List<Light> lights = new ArrayList<>();
         for (var b : shells) {
-            double age = (now-b.start-52)/20;
+            double age = (now-b.start-b.caliber.riseTicks)/20;
             if (age<0 || age>4) continue;
             double expansion = 1-Math.exp(-1.45*age);
             double flash = 3.15*Math.exp(-7*age);
@@ -72,7 +72,7 @@ final class Smoke {
                 continue;
             }
             int hue=b.kind==CHANGING?tint(b.hue,0x54ffad,age):b.hue;
-            lights.add(new Light(b.center,(b.kind==WILLOW?19:23)*expansion,power,b.kind==SATURN?GOLD:hue));
+            lights.add(new Light(b.center,(b.kind==WILLOW?19:23)*expansion*b.caliber.scale,power,b.kind==SATURN?GOLD:hue));
             int core=switch(b.kind) {
                 case PEONY -> 0x72ffb0;
                 case NISHIKI -> 0xac88ff;
@@ -80,7 +80,7 @@ final class Smoke {
                 case SATURN -> b.hue;
                 default -> 0;
             };
-            if (core!=0) lights.add(new Light(b.center,10*expansion,power*.65,core));
+            if (core!=0) lights.add(new Light(b.center,10*expansion*b.caliber.scale,power*.65,core));
         }
 
         // The density sprite has opaque alpha. Multiply the background by its transmission,
