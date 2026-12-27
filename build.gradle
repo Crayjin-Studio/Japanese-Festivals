@@ -19,3 +19,10 @@ neoForge {
 }
 processResources { filesMatching("META-INF/neoforge.mods.toml") { expand(version: project.version) } }
 jar { exclude "**/Showcase*" }
+
+// FirstPersonAPI is used only by the physical client. Do not bundle third-party mods.
+repositories { maven { url = "https://api.modrinth.com/maven"; content { includeGroup "maven.modrinth" } } }
+dependencies {
+    def localFpm = file("run/mods/firstperson-neoforge-2.8.0-mc1.21.1.jar")
+    compileOnly(localFpm.exists() ? files(localFpm) : "maven.modrinth:first-person-model:UnFqHSAN")
+}

@@ -32,13 +32,20 @@ for lang,titles in [('ja_jp',['打ち上げ筒','筒の真上に空間が必要�
  for name,_,_,ja,en in shells:
   strings[f'bench.{ns}.{name}']=ja if lang=='ja_jp' else {'changing':'Color Shift','shiragiku':'White Mum'}.get(name,en)
  for key,ja,en in [
-  ('phase0','一　星作り','1   Make stars'),('phase1','二　玉詰め','2   Arrange stars'),('phase2','三　玉貼り','3   Wrap shell'),
-  ('step0','星を作る','Make stars'),('step1','玉皮に星を並べる','Arrange in casing'),('step2','紙を貼って仕上げる','Wrap and finish'),
-  ('working0','盆で星を転がしています','Rolling stars...'),('working1','星を並べています','Placing stars...'),
-  ('working2','紙を貼っています','Wrapping shell...'),('drag','ドラッグで回転','Drag to rotate'),
-  ('materials','材料　所持数 / 必要数','Materials   Have / Need'),
-  ('missing','材料が足りません','Missing materials'),('hint','仕上げ時に材料を消費','Consumed on finish'),
-  ('received','仕上げ完了','Finished'),('done','花火玉が完成しました','Shell complete')]:
+  ('dye','作りたい花火の染料を手に持ってください','Hold a supported dye to select a shell'),
+  ('start','%s　空いた手で左の盆を揺する','%s   Empty your hand and shake the left tray'),
+  ('roll','もう一度、左の盆を揺する','Shake the left tray again'),
+  ('pick','左の盆から星をすくう','Scoop stars from the left tray'),
+  ('place','右の玉皮に星を移す','Place stars in the right casing'),
+  ('close','玉皮を合わせる','Join the halves'),
+  ('wrap','左側から紙を貼る','Apply paper on the left'),
+  ('seal','右側を押さえて仕上げる','Press the right side to finish'),
+  ('take','完成した花火玉を取る','Collect the finished shell'),
+  ('busy','別の人が作業中です','Bench in use'),
+  ('space','作業台の上を空けてください','Clear the space above the bench'),
+  ('empty','メインハンドを空けてください','Use an empty main hand'),
+  ('missing','同色の染料2個・火薬1個・紙2枚が必要です','Need 2 matching dyes, 1 gunpowder and 2 paper'),
+  ('cancel','作業を取り消しました','Work cancelled')]:
   strings[f'bench.{ns}.{key}']=ja if lang=='ja_jp' else en
  strings[f'block.{ns}.mortar']=titles[0]
  strings[f'message.{ns}.blocked']=titles[1]

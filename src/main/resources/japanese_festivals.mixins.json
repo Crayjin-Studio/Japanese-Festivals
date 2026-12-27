@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "net.japanesefestivals.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["BenchArmsMixin"],
+  "injectors": {"defaultRequire": 1}
+}

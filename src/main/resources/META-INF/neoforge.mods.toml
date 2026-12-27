@@ -19,3 +19,11 @@ type="required"
 versionRange="[1.21.1,1.22)"
 ordering="NONE"
 side="BOTH"
+[[dependencies.japanese_festivals]]
+modId="firstperson"
+type="required"
+versionRange="[2.8.0,)"
+ordering="AFTER"
+side="CLIENT"
+[[mixins]]
+config="japanese_festivals.mixins.json"

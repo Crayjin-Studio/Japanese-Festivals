@@ -13,8 +13,7 @@ import net.minecraft.sounds.*;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
-import net.minecraft.world.inventory.MenuType;
-import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.*;
@@ -38,9 +37,9 @@ public class Festivals {
     static final DeferredItem<BlockItem> TUBE = ITEMS.registerSimpleBlockItem(MORTAR);
     static final DeferredBlock<FireworkBench> BENCH = BLOCKS.register("firework_bench", () -> new FireworkBench());
     static final DeferredItem<BlockItem> BENCH_ITEM = ITEMS.registerSimpleBlockItem(BENCH);
-    static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, ID);
-    static final DeferredHolder<MenuType<?>, MenuType<BenchMenu>> BENCH_MENU = MENUS.register("firework_bench",
-        () -> new MenuType<>(BenchMenu::new, FeatureFlags.DEFAULT_FLAGS));
+    static final DeferredRegister<BlockEntityType<?>> ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ID);
+    static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BenchWork>> WORK = ENTITIES.register("firework_bench",
+        () -> BlockEntityType.Builder.of(BenchWork::new, BENCH.get()).build(null));
     // Network byte and saved mortar loads use this order. Append new shells at the end.
     enum Shell {
         SHIRAGIKU(DyeColor.WHITE), PEONY(DyeColor.RED), WILLOW(DyeColor.YELLOW), NISHIKI(DyeColor.PURPLE),
@@ -61,7 +60,7 @@ public class Festivals {
         BLOCKS.register(bus);
         ITEMS.register(bus);
         SOUNDS.register(bus);
-        MENUS.register(bus);
+        ENTITIES.register(bus);
         bus.addListener((BuildCreativeModeTabContentsEvent event) -> {
             if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
                 event.accept(BENCH_ITEM.get());
