@@ -45,39 +45,8 @@ for loaded in [False,True]:
  for y in [4,10]:box([3.8,y,3.8],[12.2,y+1,12.2],'band')
  if loaded:box([5,12,5],[11,15,11],'shell')
  put(a/'models/block'/('mortar_loaded.json' if loaded else 'mortar.json'),dict(parent='minecraft:block/block',textures={k:'minecraft:block/'+v for k,v in dict(particle='polished_blackstone',tube='polished_blackstone',base='spruce_planks',band='gold_block',shell='red_terracotta').items()},elements=parts))
-# Layered pressure transient, air noise, sparse secondary reports and diffuse echoes.
-rng=np.random.default_rng(121)
-sr=44100
-events={}
-for key,duration in [('launch',3.3),('burst',6),('crackle',3.6)]:
- events[key]=dict(subtitle='subtitles.'+ns+'.'+key,sounds=[])
- for num in range(3):
-  t=np.arange(int(sr*duration))/sr
-  dry=np.zeros(len(t))
-  def noise(lo,hi):
-   x=sosfilt(butter(2,[lo,hi],fs=sr,btype='bandpass',output='sos'),rng.standard_normal(len(t)))
-   return x/x.std()
-  if key=='crackle':
-   for i in range(330):
-    at=int(sr*rng.beta(1.4,2.8)*2.7)
-    dry[at:at+1800]+=rng.uniform(.1,1)**2*rng.normal(size=1800)*np.exp(-np.arange(1800)/rng.uniform(30,380))
-   dry=sosfilt(butter(2,[440,8800],fs=sr,btype='bandpass',output='sos'),dry)
-  else:
-   b=key=='burst'
-   dry+=(1-np.exp(-t*1800))*(np.exp(-t*95)*(1-t*95)*6+noise(45,135)*np.exp(-t*(5 if b else 12))*.95+noise(150,850)*np.exp(-t*14)*.58+noise(900,7500)*np.exp(-t*62)*.73)
-   if not b:dry+=noise(380,3400)*.16*(1-np.exp(-t*7))*np.exp(-t*1.7)
-   else:dry+=noise(35,190)*.27*np.exp(-t*1.55)*(1-np.exp(-t*5))
-  mix=dry.copy()
-  for i,delay in enumerate(sorted(rng.uniform(.052,1.95,85))):
-   n=int(delay*sr)
-   echo=sosfilt(butter(1,3400/(1+delay*5),fs=sr,output='sos'),dry[:len(t)-n])
-   mix[n:]+=echo*rng.uniform(.05,.24)*np.exp(-delay*1.8)
-  mix=np.tanh(mix*2/max(abs(mix)))*np.clip((duration-t)*5,0,1)
-  name=key+str(num)
-  path=a/'sounds'/f'{name}.ogg';path.parent.mkdir(exist_ok=True)
-  subprocess.run(['ffmpeg','-loglevel','error','-y','-f','f32le','-ar',str(sr),'-ac','1','-i','-','-c:a','libvorbis','-q:a','6',str(path)],input=mix.astype('<f4').tobytes(),check=True)
-  events[key]['sounds'].append(dict(name=ident(name),attenuation_distance=320))
-put(a/'sounds.json',events)
+from acoustics import generate
+generate(a,ns)
 glow=Image.new('RGBA',(16,16))
 for y in range(16):
  for x in range(16):

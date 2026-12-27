@@ -6,7 +6,7 @@ import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundSource;
+
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -70,19 +70,13 @@ public final class Sky {
                 stars.add(new Star(v,life*(.82+rng.nextDouble()*.36),color,rng.nextDouble()*100));
             }
         }
-        void sound(int index,Vec3 pos,int age,int offset) {
-            double distance=MC.gameRenderer.getMainCamera().getPosition().distanceTo(pos);
-            if (age==offset) delay[index]=offset+(int)Math.round(distance*20/343);
-            if (age==delay[index])
-                MC.level.playLocalSound(pos.x,pos.y,pos.z,Festivals.AUDIO.get(index).get(),SoundSource.BLOCKS,
-                    index==1?2f:index==0?1f:.65f,.94f+MC.level.random.nextFloat()*.12f,false);
-        }
-        final int[] delay={-1,-1,-1};
+        final Reports reports = new Reports();
         boolean tick() {
             int age=(int)(ticks-start)-1;
-            sound(0,base,age,0);
-            sound(1,center,age,52);
-            if(kind>=2) sound(2,center,age,64);
+            if (age==0) reports.emit(0,base,age);
+            if (age==52) reports.emit(1,center,age);
+            if (age==64 && kind>=2) reports.emit(2,center,age);
+            reports.tick(age);
             return age>150;
         }
         Vec3 rise(double t) {

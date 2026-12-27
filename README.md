@@ -2,7 +2,7 @@
 
 日本の夜空に打ち上げる花火を作る、Japanese Hot Springs シリーズの独立したMODです。Minecraft Java 1.21.1、NeoForge 21.1.268 以降、Java 21 向け。クライアントとサーバーの両方に導入してください。Japanese Hot Springs や Create は不要です。
 
-[0.1.0 JAR](dist/japanese-festivals-0.1.0.jar) ・ [SHA-256](dist/SHA256SUMS)
+[0.1.1 JAR](dist/japanese-festivals-0.1.1.jar) ・ [SHA-256](dist/SHA256SUMS)
 
 ![夜空に開く白菊、芯入牡丹と錦冠菊](docs/fireworks.png)
 
@@ -36,3 +36,9 @@
 - `./gradlew build` でビルドします。
 - `./gradlew runClient -Pshot` で撮影専用ワールドを作り、3台の筒から4種類を打ち上げて撮影します。撮影コードは配布版に含みません。
 - `python3 tools/assets.py` で画像・音声・レシピを再生成できます。Pillow、NumPy、SciPy、FFmpeg が必要です。
+
+## 花火の音
+
+開花音は距離が125ブロックを超えると高音を抑えた音に切り替わります。発射、開花、火の粉の音はそれぞれ秒速343ブロックで届きます。低音の感じ方はスピーカーやヘッドホンによって変わります。
+
+開花時に観客の周りを8方向、水平距離92ブロックまで調べます。建物の壁や山肌などの遮る面があると、花火から壁を経て観客に届く距離に応じて、最大4方向から反射音が返ります。1回の反射を近似したもので、壁による遮音や多重反射は計算しません。
