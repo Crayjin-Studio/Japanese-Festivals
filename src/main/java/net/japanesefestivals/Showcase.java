@@ -40,15 +40,22 @@ public class Showcase {
         if(level.getRecipeManager().byKey(item.getId()).isPresent() || !menu.clickMenuButton(player,k))
             throw new IllegalStateException("Unexpected recipe or selection "+k);
         int first=menu.action();
+        long now=level.getGameTime();
         if(menu.clickMenuButton(player,first+2) || !menu.clickMenuButton(player,first)
-                || menu.clickMenuButton(player,first) || !menu.clickMenuButton(player,first+1))
+                || menu.clickMenuButton(player,first) || menu.clickMenuButton(player,first+1))
             throw new IllegalStateException("Step order "+k);
+        menu.updateWork(now+BenchMenu.duration(0));
+        if(!menu.clickMenuButton(player,first+1)) throw new IllegalStateException("Fill "+k);
+        menu.updateWork(now+BenchMenu.duration(1));
         var paper=inv.removeItem(0,2);
         if(menu.clickMenuButton(player,first+2) || inv.getItem(1).isEmpty())
             throw new IllegalStateException("Missing materials "+k);
         inv.setItem(0,paper);
         if(!menu.clickMenuButton(player,first+2) || menu.clickMenuButton(player,first+2))
             throw new IllegalStateException("Finish failed "+k);
+        menu.updateWork(now+BenchMenu.duration(2)-1);
+        if(inv.getItem(0).getCount()!=2) throw new IllegalStateException("Early consumption "+k);
+        menu.updateWork(now+BenchMenu.duration(2));
         var result=inv.removeItem(0,1);
         if(!result.is(item.get()) || !inv.isEmpty()) throw new IllegalStateException("Incorrect output "+k);
         System.out.println("Bench OK "+k);
@@ -82,11 +89,14 @@ public class Showcase {
         });
         if(mc.player.containerMenu instanceof BenchMenu bench) {
             if(t==55) mc.gameMode.handleInventoryButtonClick(bench.containerId,7);
-            if(t==69 || t==83 || t==97) mc.gameMode.handleInventoryButtonClick(bench.containerId,bench.action());
-            if(t==65 || t==79 || t==93 || t==105)
+            if(t==69 || t==110 || t==169) mc.gameMode.handleInventoryButtonClick(bench.containerId,bench.action());
+            if(t>=60 && t<=232)
                 Screenshot.grab(mc.gameDirectory,"craft"+t+".png",mc.getMainRenderTarget(),System.out::println);
-            if(t==108) mc.player.closeContainer();
+            if(t==233) mc.player.closeContainer();
         }
+        if(t==240) Screenshot.grab(mc.gameDirectory,"bench-finished.png",mc.getMainRenderTarget(),System.out::println);
+        if(t<246) return;
+        int t=Showcase.t-134;
         if(t==112) {
             mc.getSingleplayerServer().execute(()->{
                 var inv=mc.getSingleplayerServer().overworld().players().getFirst().getInventory();

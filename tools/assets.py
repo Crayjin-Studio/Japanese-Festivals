@@ -34,9 +34,11 @@ for lang,titles in [('ja_jp',['打ち上げ筒','筒の真上に空間が必要�
  for key,ja,en in [
   ('phase0','一　星作り','1   Make stars'),('phase1','二　玉詰め','2   Arrange stars'),('phase2','三　玉貼り','3   Wrap shell'),
   ('step0','星を作る','Make stars'),('step1','玉皮に星を並べる','Arrange in casing'),('step2','紙を貼って仕上げる','Wrap and finish'),
+  ('working0','盆で星を転がしています','Rolling stars...'),('working1','星を並べています','Placing stars...'),
+  ('working2','紙を貼っています','Wrapping shell...'),('drag','ドラッグで回転','Drag to rotate'),
   ('materials','材料　所持数 / 必要数','Materials   Have / Need'),
   ('missing','材料が足りません','Missing materials'),('hint','仕上げ時に材料を消費','Consumed on finish'),
-  ('done','花火玉が完成しました','Shell complete')]:
+  ('received','仕上げ完了','Finished'),('done','花火玉が完成しました','Shell complete')]:
   strings[f'bench.{ns}.{key}']=ja if lang=='ja_jp' else en
  strings[f'block.{ns}.mortar']=titles[0]
  strings[f'message.{ns}.blocked']=titles[1]

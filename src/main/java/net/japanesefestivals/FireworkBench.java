@@ -17,6 +17,13 @@ final class FireworkBench extends Block {
     }
 
     @Override
+    protected boolean triggerEvent(BlockState state, Level level, BlockPos pos, int id, int value) {
+        if (id<0 || id>=BenchMenu.TYPES.length*BenchMenu.STEPS) return false;
+        if (level.isClientSide) BenchScene.event(level,pos,id,value);
+        return true;
+    }
+
+    @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide) {
             player.openMenu(new SimpleMenuProvider((id, inv, p) ->

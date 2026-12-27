@@ -17,6 +17,25 @@ public final class BenchScreen extends AbstractContainerScreen<BenchMenu> {
     private static final int[] COLORS={0xfffaf1,0xff4557,0xffbd42,0xbf81ff,0xff6aba,0xff9030,
             0xd3e7ff,0x64d7ff,0x76f795,0xff6695};
     private Button advance;
+    private float yaw=-.22f,pitch=.66f;
+    private boolean rotating;
+    @Override public boolean mouseClicked(double x,double y,int button) {
+        if(button==0 && isHovering(143,25,150,90,x,y)) {
+            rotating=true;
+            return true;
+        }
+        return super.mouseClicked(x,y,button);
+    }
+    @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy) {
+        if(!rotating) return super.mouseDragged(x,y,button,dx,dy);
+        yaw+=(float)dx*.027f;
+        pitch=Math.clamp(pitch+(float)dy*.018f,.22f,1.32f);
+        return true;
+    }
+    @Override public boolean mouseReleased(double x,double y,int button) {
+        rotating=false;
+        return super.mouseReleased(x,y,button);
+    }
     private int lastStage, lastDesign, completed;
 
     @SubscribeEvent
@@ -35,6 +54,7 @@ public final class BenchScreen extends AbstractContainerScreen<BenchMenu> {
     }
 
     private void send(int button) {
+        if (menu.busy()) return;
         minecraft.gameMode.handleInventoryButtonClick(menu.containerId,button);
     }
 
@@ -66,8 +86,8 @@ public final class BenchScreen extends AbstractContainerScreen<BenchMenu> {
     }
 
     @Override public void render(GuiGraphics g,int mx,int my,float delta) {
-        advance.active=menu.ready();
-        advance.setMessage(label("step"+menu.stage()));
+        advance.active=menu.ready() && !menu.busy();
+        advance.setMessage(label((menu.busy()?"working":"step")+menu.stage()));
         super.render(g,mx,my,delta);
         for (int i=0;i<3;i++) {
             if (isHovering(143+i*51,143,48,21,mx,my))
@@ -76,7 +96,7 @@ public final class BenchScreen extends AbstractContainerScreen<BenchMenu> {
     }
 
     @Override protected void containerTick() {
-        if (lastDesign!=menu.design()) completed=0;
+        if (lastDesign!=menu.design() || menu.busy()) completed=0;
         else if (lastStage==2 && menu.stage()==0) completed=36;
         else if (completed>0) completed--;
         lastStage=menu.stage();
@@ -93,49 +113,23 @@ public final class BenchScreen extends AbstractContainerScreen<BenchMenu> {
         g.fill(x+8,y+25,x+133,y+207,0xffba9364);
         g.drawString(font,title,x+11,y+10,GOLD,false);
         int cx=x+218;
-        g.drawCenteredString(font,label("phase"+menu.stage()),cx,y+10,PAPER);
+        g.drawCenteredString(font,label(completed>0 && !menu.busy()?"done":"phase"+menu.stage()),cx,y+10,PAPER);
         g.fillGradient(x+143,y+25,x+293,y+115,0xff090f22,0xff293459);
         g.renderOutline(x+143,y+25,150,90,0xff916849);
         int type=menu.design();
-        int color=0xff000000|COLORS[type];
-        if(menu.stage()==0) flower(g,cx,y+69,type,color);
-        else if(menu.stage()==1) {
-            // Stars in a sorting tray.
-            g.fill(cx-45,y+43,cx+45,y+98,0xffb47337);
-            g.fill(cx-42,y+46,cx+42,y+95,0xff56312b);
-            for(int row=0;row<4;row++) for(int col=0;col<7;col++)
-                bead(g,cx-34+col*11+row%2*3,y+54+row*11,color);
+        boolean done=completed>0 && menu.stage()==0 && !menu.busy();
+        double progress=menu.busy()?Math.min(1,(menu.elapsed()-1+delta)/BenchMenu.duration(menu.stage())):0;
+        if(!done && !menu.busy() && menu.stage()==0 && isHovering(9,26,123,180,mx,my) && !rotating) {
+            int sample=Math.clamp((my-y-26)/18,0,COLORS.length-1);
+            flower(g,cx,y+69,sample,0xff000000|COLORS[sample]);
         } else {
-            // Decorative cross section of the shell before wrapping.
-            disk(g,cx,y+69,36,0xffbd8745);
-            disk(g,cx,y+69,34,PAPER);
-            disk(g,cx,y+69,31,0xff4c3034);
-            for(int i=0;i<18;i++) {
-                double a=Math.TAU*i/18;
-                int c=switch(BenchMenu.TYPES[type]) {
-                    case SATURN, NISHIKI -> GOLD;
-                    case SENRIN -> 0xff000000|COLORS[i%COLORS.length];
-                    default -> color;
-                };
-                bead(g,cx+(int)Math.round(25*Math.sin(a)),y+69+(int)Math.round(25*Math.cos(a)),c);
-            }
-            switch(BenchMenu.TYPES[type]) {
-                case PEONY, NISHIKI, SATURN, CHANGING -> {
-                    int core=switch(BenchMenu.TYPES[type]) {
-                        case PEONY -> 0xff61ff84;
-                        case CHANGING -> 0xffff4651;
-                        default -> color;
-                    };
-                    for(int i=0;i<8;i++) bead(g,cx+(int)Math.round(13*Math.sin(Math.TAU*i/8)),
-                            y+69+(int)Math.round(13*Math.cos(Math.TAU*i/8)),core);
-                }
-                default -> {}
-            }
-            g.renderItem(Festivals.SHELLS.get(type).get().getDefaultInstance(),cx-8,y+61);
+            BenchScene.preview(g,cx,y+70,type,done?2:menu.stage(),done?1:progress,yaw,pitch);
         }
         for(int i=0;i<3;i++) {
             int left=x+143+i*51;
-            g.fill(left,y+119,left+48,y+122,i<=menu.stage()?GOLD:0xff535a70);
+            g.fill(left,y+119,left+48,y+122,0xff535a70);
+            if(i<menu.stage() || done) g.fill(left,y+119,left+48,y+122,GOLD);
+            else if(i==menu.stage()) g.fill(left,y+119,left+Math.max(2,(int)(48*progress)),y+122,GOLD);
             g.fill(left,y+143,left+48,y+164,0xff10162a);
             g.renderItem(new ItemStack(menu.ingredient(i)),left+2,y+145);
             int count=menu.available(i);
@@ -144,24 +138,8 @@ public final class BenchScreen extends AbstractContainerScreen<BenchMenu> {
             g.drawString(font,qty,left+18,y+149,count<BenchMenu.needed(i) && !menu.ready()?0xffff8881:PAPER,false);
         }
         g.drawCenteredString(font,label("materials"),cx,y+129,GOLD);
-        boolean done=completed>0 && menu.stage()==0;
-        g.drawCenteredString(font,label(done?"done":menu.ready()?"hint":"missing"),cx,y+169,
+        g.drawCenteredString(font,label(done?"received":menu.busy()?"drag":menu.ready()?"hint":"missing"),cx,y+169,
                 done?0xff98edbc:menu.ready()?PAPER:0xffff8881);
-    }
-
-    private static void disk(GuiGraphics g,int x,int y,int radius,int color) {
-        for(int h=-radius;h<=radius;h++) {
-            int w=(int)Math.round(Math.sqrt(radius*radius-h*h));
-            g.fill(x-w,y+h,x+w+1,y+h+1,color);
-        }
-    }
-
-    private static void bead(GuiGraphics g,int x,int y,int color) {
-        g.fill(x-4,y-2,x+4,y+3,INK);
-        g.fill(x-2,y-4,x+3,y+4,INK);
-        g.fill(x-3,y-2,x+3,y+2,color);
-        g.fill(x-2,y-3,x+2,y+3,color);
-        g.fill(x-2,y-2,x,y,0xffffffff);
     }
 
     // Tiny pattern samples for the design book, in GUI pixels.

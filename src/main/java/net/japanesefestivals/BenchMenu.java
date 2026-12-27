@@ -15,7 +15,17 @@ final class BenchMenu extends AbstractContainerMenu {
     private final ContainerLevelAccess access;
     private final Inventory inventory;
     // Selection, work stage and the available counts for dye, powder and paper.
-    private final SimpleContainerData data = new SimpleContainerData(5);
+    private final SimpleContainerData data = new SimpleContainerData(6);
+    private long started;
+    static int duration(int step) {
+        return switch (step) {
+            case 0 -> 32;
+            case 1 -> 48;
+            default -> 44;
+        };
+    }
+    int elapsed() { return data.get(5); }
+    boolean busy() { return elapsed()!=0; }
 
     BenchMenu(int id, Inventory inv) {
         this(id, inv, ContainerLevelAccess.NULL);
@@ -57,7 +67,10 @@ final class BenchMenu extends AbstractContainerMenu {
     }
 
     @Override public void broadcastChanges() {
-        refresh();
+        if (!inventory.player.level().isClientSide) {
+            refresh();
+            updateWork(inventory.player.level().getGameTime());
+        }
         super.broadcastChanges();
     }
 
@@ -68,9 +81,10 @@ final class BenchMenu extends AbstractContainerMenu {
     }
 
     @Override public boolean clickMenuButton(Player player, int button) {
-        if (player != inventory.player || player.level().isClientSide || player.isSpectator() || !stillValid(player)) return false;
+        if (busy() || player != inventory.player || player.level().isClientSide || player.isSpectator() || !stillValid(player)) return false;
         if (button>=0 && button<TYPES.length) {
             if (button!=design()) {
+                if (stage()!=0) cancel();
                 data.set(0, button);
                 data.set(1, 0);
                 refresh();
@@ -81,6 +95,45 @@ final class BenchMenu extends AbstractContainerMenu {
         refresh();
         if (!ready()) return false;
         int step = stage();
+        started = player.level().getGameTime();
+        data.set(5,1);
+        access.execute((world,pos) -> {
+            world.blockEvent(pos,Festivals.BENCH.get(),design()*STEPS+step,1);
+            world.playSound(null,pos,switch (step) {
+                case 0 -> SoundEvents.GRINDSTONE_USE;
+                case 1 -> SoundEvents.BUNDLE_INSERT;
+                default -> SoundEvents.BOOK_PAGE_TURN;
+            }, SoundSource.BLOCKS, .52f, 1.2f);
+        });
+        return true;
+    }
+
+    @Override public void removed(Player player) {
+        if (!player.level().isClientSide && (busy() || stage()!=0)) cancel();
+        super.removed(player);
+    }
+
+    private void cancel() {
+        data.set(5,0);
+        access.execute((world,pos) -> world.blockEvent(pos,Festivals.BENCH.get(),design()*STEPS+stage(),0));
+    }
+
+    // Server game time prevents additional clicks or inventory broadcasts from speeding up a step.
+    void updateWork(long now) {
+        if (!busy()) return;
+        Player player=inventory.player;
+        int step=stage();
+        long age=now-started;
+        if (age<duration(step)) {
+            data.set(5,1+(int)Math.max(0,age));
+            return;
+        }
+        refresh();
+        if (!stillValid(player) || !player.isAlive() || player.isSpectator() || !ready()) {
+            cancel();
+            return;
+        }
+        data.set(5,0);
         if (step==STEPS-1) {
             // Nothing leaves the inventory until the wrapping is complete.
             if (!player.hasInfiniteMaterials()) {
@@ -104,12 +157,8 @@ final class BenchMenu extends AbstractContainerMenu {
             refresh();
         }
         data.set(1, (step+1)%STEPS);
-        access.execute((world,pos) -> world.playSound(null, pos, switch (step) {
-            case 0 -> SoundEvents.GRINDSTONE_USE;
-            case 1 -> SoundEvents.BUNDLE_INSERT;
-            default -> SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT;
-        }, SoundSource.BLOCKS, .52f, 1.2f));
-        return true;
+        if (step==STEPS-1) access.execute((world,pos) -> world.playSound(null,pos,
+                SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT,SoundSource.BLOCKS,.6f,1.1f));
     }
 
     @Override public ItemStack quickMoveStack(Player player,int index) { return ItemStack.EMPTY; }
