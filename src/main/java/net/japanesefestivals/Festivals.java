@@ -42,8 +42,11 @@ public class Festivals {
     static final DeferredBlock<FireworkBench> MOLD = BLOCKS.register("casing_mold", () -> new FireworkBench(FireworkBench.Tool.MOLD));
     static final DeferredBlock<FireworkBench> RACK = BLOCKS.register("packing_stand", () -> new FireworkBench(FireworkBench.Tool.RACK));
     static final DeferredBlock<FireworkBench> WHEEL = BLOCKS.register("wrapping_wheel", () -> new FireworkBench(FireworkBench.Tool.WHEEL));
-    static final List<DeferredItem<BlockItem>> TOOLS = List.of(TRAY,MOLD,RACK,WHEEL).stream()
-            .map(block -> ITEMS.registerSimpleBlockItem(block)).toList();
+    // Keep old block IDs readable, but only the packing stand has a placeable item.
+    static final DeferredItem<HandTool> TRAY_ITEM=ITEMS.register("star_tray",()->new HandTool(FireworkBench.Tool.TRAY));
+    static final DeferredItem<HandTool> MOLD_ITEM=ITEMS.register("casing_mold",()->new HandTool(FireworkBench.Tool.MOLD));
+    static final DeferredItem<HandTool> WHEEL_ITEM=ITEMS.register("wrapping_wheel",()->new HandTool(FireworkBench.Tool.WHEEL));
+    static final DeferredItem<BlockItem> RACK_ITEM=ITEMS.registerSimpleBlockItem(RACK);
     static final DeferredItem<Item> SCOOP = ITEMS.registerSimpleItem("star_scoop",new Item.Properties().stacksTo(1));
     static final DeferredItem<Item> BRUSH = ITEMS.registerSimpleItem("paste_brush",new Item.Properties().stacksTo(1));
     static final DeferredItem<Item> CASING = ITEMS.registerSimpleItem("paper_casing",new Item.Properties());
@@ -98,7 +101,7 @@ public class Festivals {
         bus.addListener((BuildCreativeModeTabContentsEvent event) -> {
             if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
                 event.accept(BENCH_ITEM.get());
-                TOOLS.forEach(tool -> event.accept(tool.get()));
+                List.of(TRAY_ITEM,MOLD_ITEM,RACK_ITEM,WHEEL_ITEM).forEach(tool -> event.accept(tool.get()));
                 event.accept(SCOOP.get());
                 event.accept(BRUSH.get());
                 event.accept(CASING.get());

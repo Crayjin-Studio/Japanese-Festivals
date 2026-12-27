@@ -13,6 +13,10 @@ import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.japanesefestivals.FireworkBench.Tool;
 import dev.tr7zw.firstperson.api.FirstPersonAPI;
 import java.util.UUID;
 import static net.japanesefestivals.BenchMotion.ease;
@@ -53,7 +57,11 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
     public static void click(InputEvent.InteractionKeyMappingTriggered e) {
         if(!e.isUseItem()) return;
         var mc=Minecraft.getInstance();
-        if(mc.hitResult instanceof BlockHitResult hit && mc.level!=null
+        if(mc.player!=null && mc.player.getItemInHand(e.getHand()).getItem() instanceof HandTool) {
+            e.setSwingHand(false);
+            if(pressed) e.setCanceled(true);
+            pressed=true;
+        } else if(mc.hitResult instanceof BlockHitResult hit && mc.level!=null
                 && mc.level.getBlockState(hit.getBlockPos()).getBlock() instanceof FireworkBench) {
             e.setSwingHand(false);
             if(pressed) e.setCanceled(true);
@@ -66,7 +74,49 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
             (arm==p.getMainArm())==(p.getUsedItemHand()==net.minecraft.world.InteractionHand.MAIN_HAND);
     }
 
-    public static boolean working(Player p) { return active(p)!=null; }
+    private static HandTool held(Player p) {
+        if(p.isSpectator() || p.isSleeping() || p.isSwimming() || p.isFallFlying() || p.isUsingItem()
+                || active(p)!=null) return null;
+        return p.getOffhandItem().getItem() instanceof HandTool tool ? tool:null;
+    }
+
+    public static boolean hideItem(Player p,boolean main) {
+        if(active(p)!=null) return main;
+        var tool=held(p);
+        return tool!=null && (!main || tool.read(p.getOffhandItem()).busy(p.level().getGameTime()));
+    }
+
+    // Work and hands share one frame, even as the player turns or switches dominant hand.
+    private static Matrix4f frame(Player p,Tool tool,float partial) {
+        Vec3 origin=p.getEyePosition(partial).subtract(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
+        boolean mirror=p.getMainArm()==HumanoidArm.LEFT;
+        float yaw=(float)toRadians(180-p.getViewYRot(partial));
+        float pitch=(float)toRadians(-clamp(p.getViewXRot(partial),-50,55));
+        return new Matrix4f().translation((float)origin.x,(float)origin.y,(float)origin.z)
+            .rotateY(yaw).rotateX(pitch).translate(mirror?.08f:-.08f,-.206f,-.76f)
+            .rotateX(.48f).scale(mirror?-.043f:.043f,.043f,.043f)
+            .translate(0,tool==Tool.TRAY?-1:tool==Tool.MOLD?-3:-4,0);
+    }
+
+    private static BenchMotion motion(Player p,HandTool.Progress progress,float partial) {
+        return new BenchMotion(progress.stage(),p.level().getGameTime()-progress.started()+partial);
+    }
+
+    @SubscribeEvent
+    public static void renderTools(RenderLevelStageEvent e) {
+        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
+        var mc=Minecraft.getInstance();
+        float partial=e.getPartialTick().getGameTimeDeltaPartialTick(false);
+        for(Player p:mc.level.players()) {
+            HandTool item=held(p);
+            if(item==null || p.distanceToSqr(e.getCamera().getPosition())>48*48 || p.isInvisibleTo(mc.player)) continue;
+            var progress=item.read(p.getOffhandItem());
+            var scene=new BenchScene();
+            scene.matrix=frame(p,item.tool,partial);
+            scene.light=.65f+.35f*p.level().getMaxLocalRawBrightness(p.blockPosition())/15f;
+            scene.drawTool(item.tool,progress.design(),motion(p,progress,partial),true);
+        }
+    }
 
     private static BenchWork active(Player player) {
         BenchWork w=workers.get(player.getUUID());
@@ -82,7 +132,7 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
     @SubscribeEvent
     public static void hand(RenderHandEvent e) {
         var p=Minecraft.getInstance().player;
-        if(p!=null && ((FirstPersonAPI.isEnabled() && active(p)!=null)
+        if(p!=null && (hideItem(p,e.getHand()==InteractionHand.MAIN_HAND) || (FirstPersonAPI.isEnabled() && active(p)!=null)
             || (p.isUsingItem() && p.getUseItem().getItem() instanceof Novelty && e.getHand()==p.getUsedItemHand())))
             e.setCanceled(true);
     }
@@ -91,7 +141,8 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
                                 PoseStack pose,float partial) {
         BenchWork w=active(player);
         boolean stick=player.isUsingItem() && player.getUseItem().getItem() instanceof Novelty;
-        if(w==null && !stick) return;
+        HandTool tool=held(player);
+        if(w==null && !stick && tool==null) return;
         var camera=Minecraft.getInstance().gameRenderer.getMainCamera();
         if(player==camera.getEntity() && !camera.isDetached() && !FirstPersonAPI.isRenderingPlayer()) return;
         if(stick) {
@@ -101,6 +152,28 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
             var matrix=new Matrix4f(pose.last().pose()).invert().translate((float)target.x,(float)target.y,(float)target.z);
             if(right) aim(model.rightArm,model.rightSleeve,matrix,Vec3.ZERO,1,-1);
             else aim(model.leftArm,model.leftSleeve,matrix,Vec3.ZERO,1,1);
+            return;
+        }
+        if(tool!=null) {
+            var progress=tool.read(player.getOffhandItem());
+            var motion=motion(player,progress,partial);
+            var local=new Matrix4f(pose.last().pose()).invert().mul(frame(player,tool.tool,partial));
+            boolean mirror=player.getMainArm()==HumanoidArm.LEFT;
+            Vec3 grip=switch(tool.tool) {
+                case TRAY -> new Vec3(-5.5+motion.shake,1.3+motion.lift,motion.slide+2);
+                case MOLD -> new Vec3(-3.9,2.4,1.5);
+                default -> new Vec3(-3.3,2.2,1.5);
+            };
+            Vec3 left=tool.tool==Tool.MOLD?grip:grip.lerp(motion.left,motion.reach);
+            // Place the grip just outside the rim so the near wrist leaves the work visible.
+            left=left.add(-1.8,-.45,-.65);
+            if(mirror) {
+                aim(model.rightArm,model.rightSleeve,local,left,1,-1);
+                aim(model.leftArm,model.leftSleeve,local,motion.right,(float)motion.reach,1);
+            } else {
+                aim(model.leftArm,model.leftSleeve,local,left,1,1);
+                aim(model.rightArm,model.rightSleeve,local,motion.right,(float)motion.reach,-1);
+            }
             return;
         }
         BenchMotion m=new BenchMotion(w,partial);
@@ -135,7 +208,7 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
 
     @SubscribeEvent
     public static void after(RenderPlayerEvent.Post e) {
-        if(active(e.getEntity())==null && !(e.getEntity().getUseItem().getItem() instanceof Novelty)) return;
+        if(held(e.getEntity())==null && active(e.getEntity())==null && !(e.getEntity().getUseItem().getItem() instanceof Novelty)) return;
         var model=e.getRenderer().getModel();
         model.leftArm.yScale=model.rightArm.yScale=model.leftSleeve.yScale=model.rightSleeve.yScale=1;
     }
@@ -143,19 +216,35 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
     private Matrix4f matrix;
     private float light;
     @Override public void render(BenchWork w,float partial,PoseStack pose,MultiBufferSource source,int packed,int overlay) {
-        if(w.stage==EMPTY && w.tool!=FireworkBench.Tool.TRAY) return;
+        if(w.tool!=Tool.RACK || w.stage==EMPTY) return;
         BenchWork previous=workers.get(w.owner);
         if(w.stage!=EMPTY && w.getLevel().getGameTime()-w.start<40 && (previous==null || previous.start<=w.start))
             workers.put(w.owner,w);
         matrix=new Matrix4f(pose.last().pose()).translate(.5f,0,.5f)
                 .rotateY((float)atan2(-w.right.getStepZ(),w.right.getStepX())).scale(.0625f);
         light=.38f+.62f*w.getLevel().getMaxLocalRawBrightness(w.getBlockPos().above())/15f;
+        drawTool(w.tool,w.design,new BenchMotion(w,partial),false);
+    }
+
+    private void drawTool(Tool tool,int design,BenchMotion m,boolean handheld) {
         RenderSystem.enableDepthTest();
         RenderSystem.disableCull();
         try {
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
             mesh=Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
-            animate(w,new BenchMotion(w,partial));
+            if(handheld && tool!=Tool.TRAY) {
+                int rim=tool==Tool.MOLD?0xb06646:0xb77740;
+                double height=tool==Tool.MOLD?3.9:2;
+                for(int i=0;i<20;i++) {
+                    double a=i*TAU/20;
+                    double x=3.55*cos(a),z=3.55*sin(a);
+                    box(x,height*.5,z,1.18,height,1.18,rim);
+                    box(x,height,z,1.23,.32,1.23,LIP);
+                    box(x,.36,z,1.26,.52,1.26,DARK);
+                }
+                box(0,.4,0,6,.68,6,DARK);
+            }
+            if(m.stage!=EMPTY || tool==Tool.TRAY) animate(tool,design,m);
             BufferUploader.drawWithShader(mesh.buildOrThrow());
         } finally {
             RenderSystem.enableCull();
@@ -232,9 +321,9 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
         };
     }
 
-    private void animate(BenchWork w,BenchMotion m) {
-        switch(w.tool) {
-            case TRAY -> tray(w.design,m);
+    private void animate(Tool tool,int design,BenchMotion m) {
+        switch(tool) {
+            case TRAY -> tray(design,m);
             case MOLD -> {
                 if(m.stage==SHEET) box(0,4.24,0,8,.12,8,0xffefcc);
                 else {
@@ -249,9 +338,9 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
             case RACK -> {
                 bowl(0,4.84,false,0);
                 int groups=switch(m.stage) { case FIRST->1; case SECOND->2; case PACKED->3; default->0; };
-                fill(w.design,groups,m.t);
+                fill(design,groups,m.t);
             }
-            case WHEEL -> turn(w.design,m);
+            case WHEEL -> turn(design,m);
         }
     }
 
@@ -312,7 +401,7 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
         if((m.stage==HALF || m.stage==FINISHED) && m.t<1) {
             Vec3 v=m.right;
             box(v.x-1.38,v.y-.16,1.32,1.35,.57,1.74,0xffedc5);
-            box(v.x-.35,v.y,1.6,1.54,.48,1.28,WOOD);
+            box(v.x+.95,v.y,1.6,4.14,.48,1.28,WOOD);
         }
         double finish=ease((m.wrap-.90)/.10);
         if(finish>0) {

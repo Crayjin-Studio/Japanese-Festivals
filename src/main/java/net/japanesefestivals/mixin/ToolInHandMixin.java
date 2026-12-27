@@ -17,6 +17,6 @@ abstract class ToolInHandMixin {
     @Inject(method="renderArmWithItem",at=@At("HEAD"),cancellable=true)
     private void japaneseFestivals$hideSprite(LivingEntity entity,ItemStack stack,ItemDisplayContext context,
             HumanoidArm arm,PoseStack pose,MultiBufferSource source,int light,CallbackInfo ci) {
-        if(entity instanceof Player p && (BenchScene.holdingSpark(p,arm) || (arm==p.getMainArm() && BenchScene.working(p)))) ci.cancel();
+        if(entity instanceof Player p && (BenchScene.holdingSpark(p,arm) || BenchScene.hideItem(p,arm==p.getMainArm()))) ci.cancel();
     }
 }

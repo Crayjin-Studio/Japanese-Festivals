@@ -23,14 +23,12 @@ public class Showcase {
     static int wait,t;
     static final BlockPos TABLE=new BlockPos(0,-59,71);
 
-    static final BlockPos[] STATIONS={TABLE.west(),TABLE,TABLE.east(),TABLE.east(2)};
     static final int[] SLOTS={0,1,5,5,3,3,3, 2,5,5, 1,0,0,0,5, 0,5,2,4,4,5};
     static int station(int i) { return i<7?0:i<10?1:i<15?2:3; }
 
     static void stock(ServerPlayer player,int k) {
         var inv=player.getInventory();
         inv.clearContent();
-        if(k>=10) player.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(Items.PAPER));
         inv.setItem(0,new ItemStack(DyeItem.byColor(BenchWork.TYPES[k].dye),2));
         inv.setItem(1,new ItemStack(Items.GUNPOWDER));
         inv.setItem(2,new ItemStack(Items.PAPER,2));
@@ -62,54 +60,94 @@ public class Showcase {
         System.out.println("Removal OK");
     }
 
+    static void equip(ServerPlayer p,int station) {
+        var item=switch(station) {
+            case 0 -> Festivals.TRAY_ITEM.get();
+            case 1 -> Festivals.MOLD_ITEM.get();
+            case 3 -> Festivals.WHEEL_ITEM.get();
+            default -> Items.AIR;
+        };
+        p.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(item));
+    }
+
+    static void legacy(ServerLevel level,ServerPlayer p) {
+        var pos=TABLE.west();
+        level.setBlockAndUpdate(pos,Festivals.MOLD.get().defaultBlockState());
+        var w=(BenchWork)level.getBlockEntity(pos);
+        w.stage=BenchWork.Stage.SHEET;
+        w.owner=p.getUUID();
+        w.use(p,new BlockHitResult(pos.getCenter(),Direction.UP,pos,false));
+        int tools=0,paper=0;
+        for(var entity:level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,new net.minecraft.world.phys.AABB(pos))) {
+            var item=entity.getItem();
+            if(item.is(Festivals.MOLD_ITEM.get())) tools+=item.getCount();
+            if(item.is(Items.PAPER)) paper+=item.getCount();
+            entity.discard();
+        }
+        if(tools!=1 || paper!=1 || !level.isEmptyBlock(pos)) throw new IllegalStateException("Legacy recovery "+tools+"/"+paper);
+        System.out.println("Legacy OK");
+    }
+
+    static void advance(ItemStack tool) {
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+            tool,t->t.putLong("Started",t.getLong("Started")-24));
+    }
+
     static ItemStack craft(ServerPlayer player,ServerLevel level,int k) {
         if(k==3) checkRemoval(player,level);
         stock(player,k);
         var inv=player.getInventory();
-        player.setYRot(180);
         for(int i=0;i<SLOTS.length;i++) {
-            var pos=STATIONS[station(i)];
-            var w=(BenchWork)level.getBlockEntity(pos);
+            if(i==0 || station(i)!=station(i-1)) equip(player,station(i));
             inv.selected=SLOTS[i];
-            var hit=new BlockHitResult(pos.getCenter().add(i==18?-.22:.22,0,0),Direction.UP,pos,false);
-            w.start-=22;
-            if(i==12) {
-                var stars=inv.getItem(0);
-                inv.setItem(0,Festivals.STARS.get().ofDesign((k+1)%10));
+            if(station(i)==2) {
+                var w=(BenchWork)level.getBlockEntity(TABLE);
+                var hit=new BlockHitResult(TABLE.getCenter(),Direction.UP,TABLE,false);
+                w.start-=22;
+                if(i==12) {
+                    var stars=inv.getItem(0);
+                    inv.setItem(0,Festivals.STARS.get().ofDesign((k+1)%24));
+                    w.use(player,hit);
+                    if(w.stage!=BenchWork.Stage.FIRST || inv.getItem(0).isEmpty()) throw new IllegalStateException("Mixed designs");
+                    inv.setItem(0,stars);
+                }
+                var before=w.stage;
                 w.use(player,hit);
-                if(w.stage!=BenchWork.Stage.FIRST || inv.getItem(0).isEmpty()) throw new IllegalStateException("Mixed designs");
-                inv.setItem(0,stars);
+                if(before==w.stage) throw new IllegalStateException("Packing step "+i);
+                if(i==12) {
+                    var restored=new BenchWork(TABLE,w.getBlockState());
+                    restored.loadWithComponents(w.saveWithoutMetadata(level.registryAccess()),level.registryAccess());
+                    if(restored.stage!=w.stage || restored.design!=k || restored.contents().size()!=2)
+                        throw new IllegalStateException("Recovery failed");
+                }
+                continue;
             }
+            var stack=player.getOffhandItem();
+            var item=(HandTool)stack.getItem();
+            advance(stack);
             if(i==17) {
                 inv.selected=5;
-                w.use(player,hit);
+                stack.use(level,player,InteractionHand.OFF_HAND);
                 if(!inv.getItem(0).is(Festivals.BARE.get()) || ShellPart.design(inv.getItem(0))!=k)
                     throw new IllegalStateException("Unwrapped shell did not preserve design");
                 inv.selected=0;
-                w.use(player,hit);
-                if(w.stage!=BenchWork.Stage.MOUNTED) throw new IllegalStateException("Remount failed");
+                stack.use(level,player,InteractionHand.OFF_HAND);
+                if(item.read(stack).stage()!=BenchWork.Stage.MOUNTED) throw new IllegalStateException("Remount failed");
                 inv.selected=2;
-                w.start-=22;
+                advance(stack);
             }
-            if(i==18) {
-                w.use(player,new BlockHitResult(pos.getCenter().add(.25,0,0),Direction.UP,pos,false));
-                if(w.stage!=BenchWork.Stage.PAPER) throw new IllegalStateException("Wrong brush side");
-            }
-            var before=w.stage;
-            w.use(player,hit);
-            if(before==w.stage) throw new IllegalStateException("Step "+i+" blocked at "+before+" holding "+inv.getSelected());
-            if(i==4 || i==12 || i==18) {
-                var saved=w.saveWithoutMetadata(level.registryAccess());
-                var restored=new BenchWork(pos,w.getBlockState());
-                restored.loadWithComponents(saved,level.registryAccess());
-                if(restored.stage!=w.stage || restored.design!=k || restored.contents().size()!=(i==4?1:2))
-                    throw new IllegalStateException("Recovery failed");
-                if(i==4 && restored.contents().getFirst().getCount()!=2) throw new IllegalStateException("Wrong remaining portions");
-            }
-            if(i==3 || i==4) {
-                var step=w.stage;
-                w.use(player,hit);
-                if(w.stage!=step) throw new IllegalStateException("Skipped gesture");
+            player.setShiftKeyDown(i==0 && k>=10);
+            var before=item.read(stack);
+            stack.use(level,player,InteractionHand.OFF_HAND);
+            player.setShiftKeyDown(false);
+            var after=item.read(stack);
+            if(after.stage()==before.stage()) throw new IllegalStateException("Step "+i+" blocked at "+before+" holding "+inv.getSelected());
+            if(i==3 || i==4 || i==18) {
+                stack.use(level,player,InteractionHand.OFF_HAND);
+                if(!after.equals(item.read(stack))) throw new IllegalStateException("Skipped gesture");
+                var copy=ItemStack.parse(level.registryAccess(),stack.save(level.registryAccess())).orElseThrow();
+                if(!after.equals(item.read(copy)) || after.design()!=k) throw new IllegalStateException("Hand tool save");
+                player.setItemInHand(InteractionHand.OFF_HAND,copy);
             }
         }
         player.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
@@ -148,8 +186,7 @@ public class Showcase {
                     "setblock -2 -59 68 minecraft:lantern","setblock 3 -59 68 minecraft:lantern",
                     "setblock 0 -59 68 minecraft:potted_bamboo","setblock 2 -59 68 minecraft:barrel",
                     "setblock -4 -59 68 minecraft:barrel",
-                    "setblock -1 -59 71 japanese_festivals:star_tray","setblock 0 -59 71 japanese_festivals:casing_mold",
-                    "setblock 1 -59 71 japanese_festivals:packing_stand","setblock 2 -59 71 japanese_festivals:wrapping_wheel","fill -45 -61 -5 45 -61 7 minecraft:stone"})
+                    "setblock 0 -59 71 japanese_festivals:packing_stand","fill -45 -61 -5 45 -61 7 minecraft:stone"})
                 mc.player.connection.sendCommand(command);
         }
         if(t==40 && Boolean.getBoolean("festival.hands")) {
@@ -163,47 +200,71 @@ public class Showcase {
         }
         if(t==42) Screenshot.grab(mc.gameDirectory,"bench.png",mc.getMainRenderTarget(),System.out::println);
         if(t==45) {
-            mc.player.connection.sendCommand("tp @p -0.5 -60 72.34 180 29");
+            mc.player.connection.sendCommand("tp @p -1.5 -60 74.5 180 4");
             mc.getSingleplayerServer().execute(()->{
                 var player=mc.getSingleplayerServer().overworld().players().getFirst();
                 stock(player,7);
+                player.getInventory().setItem(6,new ItemStack(Festivals.TRAY_ITEM.get()));
+                var gauge=new ItemStack(Festivals.GAUGE.get());
+                Caliber.TEN.apply(gauge);
+                player.getInventory().setItem(7,gauge);
                 player.inventoryMenu.broadcastChanges();
             });
         }
+        if(t==49) mc.player.getInventory().selected=6;
+        if(t==52) mc.options.keyUse.setDown(true);
+        if(t==54) mc.options.keyUse.setDown(false);
         int[] times={62,78,94,113,132,147,162, 194,207,226, 256,270,287,304,321, 351,366,385,399,418,440};
         for(int i=0;i<times.length;i++) {
             int until=times[i]-t;
-            var pos=STATIONS[station(i)];
-            if(until==14 && (i==7 || i==10 || i==15))
-                mc.player.connection.sendCommand("tp @p "+(pos.getX()+.5)+" -60 72.34 180 29");
-            if(until==4) mc.player.getInventory().selected=SLOTS[i];
-            if(until>0 && until<=6) {
-                float aimYaw=i==18?168:i==19?192:180;
-                mc.player.setYRot(mc.player.getYRot()+(aimYaw-mc.player.getYRot())/until);
+            if(until==14 && (i==7 || i==10 || i==15)) {
+                int which=station(i);
+                mc.getSingleplayerServer().execute(()->{
+                    var player=mc.getSingleplayerServer().overworld().players().getFirst();
+                    equip(player,which);
+                    player.inventoryMenu.broadcastChanges();
+                });
+                mc.player.connection.sendCommand(which==2?"tp @p 0.5 -60 72.34 180 29":"tp @p 1.5 -60 74.5 180 5");
             }
-            if(until==0) {
-                if(mc.hitResult instanceof BlockHitResult actual && actual.getBlockPos().equals(pos))
-                    mc.gameMode.useItemOn(mc.player,InteractionHand.MAIN_HAND,actual);
-                else System.out.println("Ray miss "+i+" "+mc.hitResult);
-            }
+            if(until==4) mc.player.getInventory().selected=i==20?7:SLOTS[i];
+            if(until==1) mc.options.keyUse.setDown(true);
+            if(until==-1) mc.options.keyUse.setDown(false);
         }
-        if(t>=55 && t<=446 && t%6==0)
-            Screenshot.grab(mc.gameDirectory,"tools"+t+".png",mc.getMainRenderTarget(),System.out::println);
+        String shot=switch(t) {
+            case 120 -> "design";
+            case 216 -> "mold";
+            case 316 -> "fill";
+            case 424 -> "wrap";
+            case 436 -> "finished";
+            default -> null;
+        };
+        if(shot!=null) Screenshot.grab(mc.gameDirectory,"bench-"+shot+".png",mc.getMainRenderTarget(),System.out::println);
         if(t<460) return;
-        int t=Showcase.t-348;
-        if(t==112) {
+        int showTick=t-348;
+        if(showTick==112) {
             mc.getSingleplayerServer().execute(()->{
                 var inv=mc.getSingleplayerServer().overworld().players().getFirst().getInventory();
-                if(!inv.getItem(0).is(Festivals.SHELLS.get(7).get())) throw new IllegalStateException("Manual craft failed");
+                if(!inv.getItem(0).is(Festivals.SHELLS.get(7).get()) || Caliber.read(inv.getItem(0))!=Caliber.TEN)
+                    throw new IllegalStateException("Manual craft failed: "+inv.items+" / "+inv.offhand);
                 System.out.println("Manual craft OK");
             });
             mc.player.connection.sendCommand("time set midnight");
             mc.player.connection.sendCommand("tp @p 0.5 -60 73 180 -35");
         }
-        int offset=t-510;
+        if(Boolean.getBoolean("festival.workshop")) {
+            if(showTick==120) mc.getSingleplayerServer().execute(()->{
+                var level=mc.getSingleplayerServer().overworld();
+                legacy(level,level.players().getFirst());
+                for(int k=0;k<Festivals.SHELLS.size();k++) craft(level.players().getFirst(),level,k);
+                System.out.println("Workshop OK");
+            });
+            if(showTick>=160) mc.stop();
+            return;
+        }
+        int offset=showTick-510;
         int pair=offset/185, frame=offset%185;
-        if(t==130 || t==135 || t==143 || t==295 || (offset>=0 && pair<10 && frame<2)) {
-            int k=offset>=0?4+pair*2+frame:t==295?2:t==130?3:t==135?0:1;
+        if(showTick==130 || showTick==135 || showTick==143 || showTick==295 || (offset>=0 && pair<10 && frame<2)) {
+            int k=offset>=0?4+pair*2+frame:showTick==295?2:showTick==130?3:showTick==135?0:1;
             mc.getSingleplayerServer().execute(()->{
                 var level=mc.getSingleplayerServer().overworld();
                 var pos=new BlockPos(k>=4?(k%2==0?-28:28):k==3?43:k==0?-43:0,-60,k==1?6:0);
@@ -224,10 +285,10 @@ public class Showcase {
                 System.out.println("Launch OK "+k);
             });
         }
-        if(t==211 || t==224 || t==240 || t==290 || t==335 || t==352 || t==365 || t==394 || t==470) Screenshot.grab(mc.gameDirectory,"show"+t+".png",mc.getMainRenderTarget(),System.out::println);
+        if(showTick==211 || showTick==224 || showTick==240 || showTick==290 || showTick==335 || showTick==352 || showTick==365 || showTick==394 || showTick==470) Screenshot.grab(mc.gameDirectory,"show"+showTick+".png",mc.getMainRenderTarget(),System.out::println);
         if(offset>=0 && pair<10 && (frame==67 || frame==78 || frame==84 || frame==91 || frame==102 || frame==114))
             Screenshot.grab(mc.gameDirectory,"pair"+pair+"-"+frame+".png",mc.getMainRenderTarget(),System.out::println);
-        int u=t-2360;
+        int u=showTick-2360;
         if(u==0) mc.player.connection.sendCommand("tp @p 0.5 -60 105 180 -29");
         if(u==10 || u==194 || u==481 || u==747 || u==1020) {
             mc.getSingleplayerServer().execute(()->{

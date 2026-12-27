@@ -1,3 +1,6 @@
 {
-  "parent": "japanese_festivals:block/wrapping_wheel"
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "japanese_festivals:item/wrapping_wheel"
+  }
 }

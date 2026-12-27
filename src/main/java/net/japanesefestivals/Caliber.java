@@ -47,6 +47,9 @@ enum Caliber {
         Gauge() { super(1); }
         @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand) {
             var stack=player.getItemInHand(hand);
+            if(hand==InteractionHand.MAIN_HAND && player.getOffhandItem().getItem() instanceof HandTool tool
+                    && tool.read(player.getOffhandItem()).stage()==BenchWork.Stage.FINISHED)
+                return InteractionResultHolder.pass(stack);
             if(!level.isClientSide) {
                 int i=java.util.List.of(ORDER).indexOf(read(stack));
                 ORDER[Math.floorMod(i+(player.isShiftKeyDown()?-1:1),ORDER.length)].apply(stack);

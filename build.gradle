@@ -15,6 +15,7 @@ neoForge {
             if (project.hasProperty("shot")) systemProperty "festival.shot", "true"
             if (project.hasProperty("followup")) systemProperty "festival.followup", "true"
             if (project.hasProperty("hands")) systemProperty "festival.hands", "true"
+            if (project.hasProperty("workshop")) systemProperty "festival.workshop", "true"
         }
         server { server(); programArgument "--nogui" }
     }

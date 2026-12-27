@@ -12,9 +12,12 @@ final class BenchMotion {
     static double ease(double x) { x=clamp(x,0,1); return x*x*(3-2*x); }
 
     BenchMotion(BenchWork work,float partial) {
-        stage=work.stage;
-        double age=work.getLevel().getGameTime()-work.start+partial;
-        t=stage==EMPTY?1:clamp(age/stage.ticks,0,1);
+        this(work.stage,work.getLevel().getGameTime()-work.start+partial);
+    }
+
+    BenchMotion(BenchWork.Stage stage,double age) {
+        this.stage=stage;
+        t=stage==EMPTY || age<0?1:clamp(age/stage.ticks,0,1);
         reach=ease(age/3)*ease((stage.ticks+4-age)/5);
         double wave=sin(PI*t);
         boolean rolling=stage==ROLLED || stage==READY;
@@ -34,8 +37,7 @@ final class BenchMotion {
             }
             case SCOOP_ONE,SCOOP_TWO,SCOOP_THREE -> r=scoop.add(1.1,.38,3.25);
             case PRESSED -> {
-                l=new Vec3(-2.3,7.25-press*3.45,1.38);
-                r=new Vec3(2.3,7.25-press*3.45,1.38);
+                r=new Vec3(1.72,7.55-press*3.45,.95);
             }
             case FIRST,SECOND,PACKED -> r=new Vec3(4.8-3.65*wave,6.7-1.22*wave,1.2);
             case JOINED -> {

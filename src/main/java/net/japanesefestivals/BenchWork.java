@@ -65,32 +65,23 @@ final class BenchWork extends BlockEntity {
 
     private void collect(Player p) {
         var stacks=contents();
-        boolean finished=stage==Stage.FINISHED;
         change(p,Stage.EMPTY,SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT);
-        for(ItemStack stack:stacks) {
-            if(finished) {
-                if(p.getOffhandItem().is(GAUGE.get())) Caliber.read(p.getOffhandItem()).apply(stack);
-                stack.onCraftedBy(level,p,1);
-            }
-            p.getInventory().placeItemBackInInventory(stack,false);
-        }
+        stacks.forEach(stack->p.getInventory().placeItemBackInInventory(stack,false));
     }
 
-    private ItemStack portions(int amount) {
-        return STARS.get().ofDesign(design).copyWithCount(amount);
-    }
+    List<ItemStack> contents() { return contents(stage,design); }
 
-    List<ItemStack> contents() {
+    static List<ItemStack> contents(Stage stage,int design) {
         ItemStack dye=new ItemStack(DyeItem.byColor(TYPES[design].dye),2);
         return switch(stage) {
             case EMPTY,SCOOP_THREE -> List.of();
             case TINT -> List.of(dye);
             case MIX,ROLLED,READY -> List.of(dye,new ItemStack(Items.GUNPOWDER));
-            case SCOOP_ONE -> List.of(portions(2));
-            case SCOOP_TWO -> List.of(portions(1));
+            case SCOOP_ONE -> List.of(STARS.get().ofDesign(design).copyWithCount(2));
+            case SCOOP_TWO -> List.of(STARS.get().ofDesign(design));
             case SHEET -> List.of(new ItemStack(Items.PAPER));
             case PRESSED,CASE -> List.of(new ItemStack(CASING.get()));
-            case FIRST,SECOND -> List.of(new ItemStack(CASING.get()),portions(stage==Stage.FIRST?1:2));
+            case FIRST,SECOND -> List.of(new ItemStack(CASING.get()),STARS.get().ofDesign(design).copyWithCount(stage==Stage.FIRST?1:2));
             case PACKED,OPEN -> List.of(FILLED.get().ofDesign(design));
             case MOUNTED,JOINED -> List.of(BARE.get().ofDesign(design));
             case PAPER,HALF -> List.of(BARE.get().ofDesign(design),new ItemStack(Items.PAPER));
@@ -98,92 +89,30 @@ final class BenchWork extends BlockEntity {
         };
     }
 
-    private String initialHint() {
-        return switch(tool) {
-            case TRAY -> "dye";
-            case MOLD -> "sheet";
-            case RACK -> "case";
-            case WHEEL -> "mount";
-        };
-    }
-
     void use(Player p,BlockHitResult hit) {
         if(!p.isAlive() || p.isSpectator() || !p.mayBuild() || !p.canInteractWithBlock(worldPosition,0)) return;
+        if(tool!=Tool.RACK) {
+            // Old worlds: dismantle the obsolete base and recover all paid inputs via onRemove.
+            level.destroyBlock(worldPosition,true,p);
+            return;
+        }
         if(level.getGameTime()-start<stage.ticks) return;
         ItemStack hand=p.getMainHandItem();
-        if(stage==Stage.EMPTY || stage==Stage.SCOOP_THREE) {
-            switch(tool) {
-                case TRAY -> {
-                    if(hand.getItem() instanceof DyeItem dye && (hand.getCount()>=2 || p.hasInfiniteMaterials())) {
-                        boolean alternate=p.getOffhandItem().is(Items.PAPER);
-                        for(int i=0;i<TYPES.length;i++) if(TYPES[i].dye==dye.getDyeColor() && (i>=10)==alternate) {
-                            design=i;
-                            put(p,2,Stage.TINT);
-                            return;
-                        }
-                    }
-                }
-                case MOLD -> { if(hand.is(Items.PAPER)) { put(p,1,Stage.SHEET); return; } }
-                case RACK -> { if(hand.is(CASING.get())) { put(p,1,Stage.CASE); return; } }
-                case WHEEL -> {
-                    if(hand.is(FILLED.get()) || hand.is(BARE.get())) {
-                        design=ShellPart.design(hand);
-                        put(p,1,hand.is(FILLED.get())?Stage.OPEN:Stage.MOUNTED);
-                        return;
-                    }
-                }
-            }
-            tell(p,initialHint());
+        if(stage==Stage.EMPTY) {
+            if(hand.is(CASING.get())) put(p,1,Stage.CASE);
+            else tell(p,"case");
             return;
         }
         if(!p.getUUID().equals(owner) && level.getGameTime()-start<1200) { tell(p,"busy"); return; }
-        if(p.isShiftKeyDown() && hand.isEmpty() && stage!=Stage.SCOOP_ONE && stage!=Stage.SCOOP_TWO) {
+        if(hand.isEmpty() && (p.isShiftKeyDown() || stage==Stage.PACKED)) {
             collect(p);
             return;
         }
-        switch(stage) {
-            case TINT -> { if(hand.is(Items.GUNPOWDER)) { put(p,1,Stage.MIX); return; } }
-            case MIX,ROLLED -> {
-                if(hand.isEmpty()) {
-                    change(p,stage==Stage.MIX?Stage.ROLLED:Stage.READY,SoundEvents.GRINDSTONE_USE);
-                    return;
-                }
-            }
-            case READY,SCOOP_ONE,SCOOP_TWO -> {
-                if(hand.is(SCOOP.get())) {
-                    Stage next=stage==Stage.READY?Stage.SCOOP_ONE:stage==Stage.SCOOP_ONE?Stage.SCOOP_TWO:Stage.SCOOP_THREE;
-                    change(p,next,SoundEvents.BUNDLE_REMOVE_ONE);
-                    p.getInventory().placeItemBackInInventory(portions(1),false);
-                    return;
-                }
-            }
-            case SHEET -> {
-                if(hand.isEmpty()) { change(p,Stage.PRESSED,SoundEvents.WOOD_PLACE); return; }
-            }
-            case CASE,FIRST,SECOND -> {
-                if(hand.is(STARS.get())) {
-                    if(stage!=Stage.CASE && design!=ShellPart.design(hand)) { tell(p,"mismatch"); return; }
-                    design=ShellPart.design(hand);
-                    put(p,1,stage==Stage.CASE?Stage.FIRST:stage==Stage.FIRST?Stage.SECOND:Stage.PACKED);
-                    return;
-                }
-            }
-            case OPEN -> { if(hand.isEmpty()) { change(p,Stage.JOINED,SoundEvents.WOOD_PLACE); return; } }
-            case JOINED,MOUNTED -> {
-                if(hand.isEmpty()) { collect(p); return; }
-                if(hand.is(Items.PAPER)) { put(p,1,Stage.PAPER); return; }
-            }
-            case PAPER,HALF -> {
-                if(hand.is(BRUSH.get())) {
-                    double side=hit.getLocation().subtract(worldPosition.getCenter())
-                            .dot(Vec3.atLowerCornerOf(p.getDirection().getClockWise().getNormal()));
-                    if(stage==Stage.PAPER?side<=0:side>=0) {
-                        change(p,stage==Stage.PAPER?Stage.HALF:Stage.FINISHED,SoundEvents.BOOK_PAGE_TURN);
-                        return;
-                    }
-                }
-            }
-            case PRESSED,PACKED,FINISHED -> { if(hand.isEmpty()) { collect(p); return; } }
+        if((stage==Stage.CASE || stage==Stage.FIRST || stage==Stage.SECOND) && hand.is(STARS.get())) {
+            if(stage!=Stage.CASE && design!=ShellPart.design(hand)) { tell(p,"mismatch"); return; }
+            design=ShellPart.design(hand);
+            put(p,1,stage==Stage.CASE?Stage.FIRST:stage==Stage.FIRST?Stage.SECOND:Stage.PACKED);
+            return;
         }
         tell(p,stage.hint);
     }

@@ -60,6 +60,9 @@ for lang,titles in [('ja_jp',['打ち上げ筒','筒の真上に空間が必要�
  for name,_,_,ja,en in shells:
   strings[f'bench.{ns}.{name}']=ja if lang=='ja_jp' else {'changing':'Color Shift','shiragiku':'White Mum'}.get(name,en)
  for category,name,ja,en in [
+  ('item','star_tray','星掛け盆','Star Tray'),
+  ('item','casing_mold','玉皮の型','Casing Mold'),
+  ('item','wrapping_wheel','玉貼り具','Wrapping Ring'),
   ('block','star_tray','星掛け盆','Star Tray'),
   ('block','casing_mold','玉皮の型','Casing Mold'),
   ('block','packing_stand','玉詰め台','Packing Stand'),
@@ -72,7 +75,8 @@ for lang,titles in [('ja_jp',['打ち上げ筒','筒の真上に空間が必要�
   ('item','bare_shell','貼り前の花火玉（%s）','Unwrapped Shell (%s)')]:
   strings[f'{category}.{ns}.{name}']=ja if lang=='ja_jp' else en
  for key,ja,en in [
-  ('dye','同じ染料を2個入れる。逆の手に紙で別柄','Add 2 matching dyes to the tray'),
+  ('offhand','右クリックでオフハンドに装備。材料はメインハンドに','Right-click to equip offhand. Use materials in your main hand.'),
+  ('dye','同じ染料を2個入れる。スニークで別柄','Add 2 matching dyes. Sneak for alternate designs.'),
   ('powder','火薬を1個入れる','Add 1 gunpowder'),
   ('roll','空いた手で盆を揺する','Shake the tray with an empty hand'),
   ('again','もう一度盆を揺する','Shake the tray again'),
@@ -84,12 +88,12 @@ for lang,titles in [('ja_jp',['打ち上げ筒','筒の真上に空間が必要�
   ('stars','星の小分けを1つ入れる','Add a portion of stars'),
   ('mismatch','同じ種類の星を使ってください','Use the same design for all three portions'),
   ('take_filled','空いた手で星入り玉皮を取る','Pick up the filled casing with an empty hand'),
-  ('mount','星入り玉皮か貼り前の花火玉を置く','Place a filled casing or unwrapped shell'),
+  ('mount','星入り玉皮か貼り前の花火玉をはめる','Place a filled casing or unwrapped shell'),
   ('close','空いた手で玉皮を合わせる','Join the halves with an empty hand'),
   ('paper','紙を1枚置く　空いた手で取り出す','Add 1 paper or collect with an empty hand'),
-  ('left','貼り刷毛で左側をなでる','Brush the left side'),
-  ('right','貼り刷毛で右側をなでる','Brush the right side'),
-  ('take','空いた手で完成品を取る。逆の手に玉尺で号数指定','Collect the shell with an empty hand'),
+  ('left','貼り刷毛で前半を貼る','Brush the first half'),
+  ('right','貼り刷毛で残りを貼る','Brush the second half'),
+  ('take','空いた手で5号、玉尺を持って指定の号数で受け取る','Collect with an empty hand (No. 5) or a gauge'),
   ('busy','別の人が作業中です','In use by another player')]:
   strings[f'bench.{ns}.{key}']=ja if lang=='ja_jp' else en
  jp=lang=='ja_jp'
@@ -169,7 +173,7 @@ sprite('filled_casing',['','......KKK','...KKKYGWKKK','..KPOWKGKCBNK','.KYORKCBN
  '.KTKKRGGOKKKGK',rim[4]]+shell)
 sprite('bare_shell',['','......KKK','....KKGHHKK','...KYYYGHHWK','..KYPYYGGHLWK',
  '..KYYGHHHHLWK','.KYGGHHLLLLLWK','.KWWWWDDDDDDDK','.KHHHLLLLLWWDK']+shell[1:])
-# Small freestanding tools. The in-world renderer adds moving parts above these bases.
+# Keep legacy block models and loot for recovery in existing worlds.
 stations=['star_tray','casing_mold','packing_stand','wrapping_wheel']
 recipe('star_tray',['S S','WWW'],dict(S='stick',W='oak_slab'))
 recipe('casing_mold',['B B','WCW'],dict(B='brick',W='oak_slab',C='clay_ball'))
@@ -182,7 +186,7 @@ def model_part(lo,hi,t):
  return {'from':lo,'to':hi,'faces':{side:dict(texture='#'+t) for side in 'north south east west up down'.split()}}
 for name in stations:
  put(a/'blockstates'/f'{name}.json',dict(variants={'':dict(model=ident('block/'+name))}))
- put(a/'models/item'/f'{name}.json',dict(parent=ident('block/'+name)))
+ if name=='packing_stand':put(a/'models/item'/f'{name}.json',dict(parent=ident('block/'+name)))
  put(d/'loot_table/blocks'/f'{name}.json',dict(type='minecraft:block',pools=[dict(rolls=1,entries=[dict(type='minecraft:item',name=ident(name))],conditions=[dict(condition='minecraft:survives_explosion')])]))
  parts=[]
  def part(x,y,z,w,h,l,texture):
@@ -213,11 +217,16 @@ for name in stations:
   for x in [1,14]:part(x,.75,6,1,.5,4,'trim')
  tex=dict(particle='spruce_planks',wood='stripped_oak_log',dark='dark_oak_planks',blue='blue_wool',clay='terracotta',trim='copper_block')
  put(a/'models/block'/f'{name}.json',dict(parent='minecraft:block/block',textures={k:'minecraft:block/'+v for k,v in tex.items()},elements=parts))
- if name=='star_tray':
-  part(2,.55,3,12,.65,10,'dark')
-  for x in [2,13]:part(x,1.2,3,1,1.1,10,'wood')
-  for z in [3,12]:part(3,1.2,z,10,1.1,1,'wood')
-  put(a/'models/item/star_tray.json',dict(parent=ident('block/star_tray'),elements=parts))
+# Hand tools have their own inventory silhouettes, independent of the legacy block bases.
+sprite('star_tray',['','','','.....KKKKKKK','....KPPPPPPPK','...KYGGGGGGGTK',
+ '..KYHLWWWWWLHTK','.KYHLWWWWWWWLHTK','KTTGGGGGGGGGGTTK',
+ 'KDDYHHHHHHHHYDDK','.KDGYLLLLLLYGDK','..KKDDDDDDDDKK'])
+sprite('casing_mold',['','','....KKKKKKKK','..KKPPGGGGGGKK','.KYGLLDDDDLLGTK',
+ '.KGWDKKKKKKDWGK','.KHLKDWWWWDKLHK','.KOLWLLLLLLWLOK',
+ '.KWHOGGGGGGOHWK','.KDWWWLLLLWWWDK','..KDDWWWWWWDDK','...KKDDDDDDKK','.....KKKKKK'])
+sprite('wrapping_wheel',['','','....KKKKKKKK','..KKYYYYGGGGKK','.KYGLLDDDDLLGGK',
+ '.KHLKK....KKLHK','.KGK........KGK','.KHK........KHK','.KHLKK....KKLHK',
+ '.KWLGGKKKKGGLWK','..KWLHYPPYHLWK','...KDWRRRRWDK','....KKDDDDKK'])
 recipe('mortar',['I I','I I','SSS'],dict(I='iron_ingot',S='smooth_stone'))
 put(d/'loot_table/blocks/mortar.json',dict(type='minecraft:block',pools=[dict(rolls=1,entries=[dict(type='minecraft:item',name=ident('mortar'))],conditions=[dict(condition='minecraft:survives_explosion')])]))
 put(a/'models/item/mortar.json',dict(parent=ident('block/mortar')))
