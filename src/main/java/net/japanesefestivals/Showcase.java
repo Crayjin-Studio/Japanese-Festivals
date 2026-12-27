@@ -52,7 +52,7 @@ public class Showcase {
                 System.out.println("Launch OK "+k);
             });
         }
-        if(t==211 || t==224 || t==240 || t==394) Screenshot.grab(mc.gameDirectory,"show"+t+".png",mc.getMainRenderTarget(),System.out::println);
-        if(t>=425) mc.stop();
+        if(t==211 || t==224 || t==240 || t==290 || t==335 || t==352 || t==365 || t==394 || t==470) Screenshot.grab(mc.gameDirectory,"show"+t+".png",mc.getMainRenderTarget(),System.out::println);
+        if(t>=490) mc.stop();
     }
 }

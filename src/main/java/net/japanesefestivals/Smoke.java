@@ -1,0 +1,134 @@
+package net.japanesefestivals;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
+import static net.japanesefestivals.Sky.*;
+
+/** Client-side smoke from a single break. Coordinates and light positions are in world space. */
+final class Smoke {
+    private static final ResourceLocation DENSITY = ResourceLocation.fromNamespaceAndPath(Festivals.ID,"textures/smoke.png");
+    private static final List<Smoke> clouds = new ArrayList<>();
+    private static final int LIMIT = 48;
+    private static final double LIFETIME = 13;
+    private final Vec3 center;
+    private final long born;
+    private final List<Puff> puffs = new ArrayList<>();
+
+    private record Puff(Vec3 offset, double size, double angle, double spin, double buoyancy) {}
+
+    static void burst(Bloom shell) {
+        if (clouds.size()>=LIMIT) clouds.removeFirst();
+        clouds.add(new Smoke(shell));
+    }
+
+    private Smoke(Bloom shell) {
+        center = shell.center;
+        born = shell.start + 52;
+        Random rng = new Random(shell.seed ^ 0x73cc107aL);
+        // The residue from the casing stays near the break. Smaller streaks follow the stars.
+        for (int i=0; i<42; i++) {
+            Vec3 direction = shell.stars.get(rng.nextInt(shell.outerCount)).v().normalize();
+            double radius = i<7 ? 2+rng.nextDouble()*6 : 9+rng.nextDouble()*12;
+            double size = i<7 ? 6.3 : 4.6;
+            for(int j=0;j<4;j++) {
+                double spread = radius*(1-j*.084);
+                Vec3 offset = direction.scale(spread).add(rng.nextGaussian(),rng.nextGaussian(),rng.nextGaussian());
+                puffs.add(new Puff(offset,size*(.7+.6*rng.nextDouble()),rng.nextDouble()*6.28,
+                        rng.nextGaussian()*.14, .29+rng.nextDouble()*.84));
+            }
+        }
+
+    }
+
+    static void clear() { clouds.clear(); }
+    static void tick() { clouds.removeIf(c -> ticks-c.born > LIFETIME*20); }
+    static boolean empty() { return clouds.isEmpty(); }
+
+    private record Light(Vec3 origin, double radius, double power, int rgb) {}
+
+    static void draw(double now, float partial) {
+        if (clouds.isEmpty()) return;
+        List<Light> lights = new ArrayList<>();
+        for (var b : shells) {
+            double age = (now-b.start-52)/20;
+            if (age<0 || age>4) continue;
+            double expansion = 1-Math.exp(-1.45*age);
+            double flash = 3.15*Math.exp(-7*age);
+            if (flash>.005) lights.add(new Light(b.center,0,flash,0xffd3a5));
+            double power = 1.06*Math.exp(-1.08*age)*Math.min(1,age*12);
+            lights.add(new Light(b.center,(b.kind==2?19:23)*expansion,power,b.hue));
+            if (b.kind==1 || b.kind==3)
+                lights.add(new Light(b.center,10*expansion,power*.65,b.kind==1?0x72ffb0:0xac88ff));
+        }
+
+        // The density sprite has opaque alpha. Multiply the background by its transmission,
+        // then add the scattered light. Both passes use the same depth test.
+        RenderSystem.setShaderTexture(0,DENSITY);
+        double daylight = MC.level.getSkyDarken(partial);
+        double time = (MC.level.getGameTime()+partial)/20.;
+        double weather = 1 + .55*MC.level.getRainLevel(partial);
+        List<Billow> visible = new ArrayList<>();
+        for (var cloud:clouds)
+            cloud.collect(visible, lights, (now-cloud.born)/20, time, weather, daylight);
+        if (visible.isEmpty()) return;
+        for (boolean shade : new boolean[]{true,false}) {
+            if (shade) RenderSystem.blendFunc(0,769); // ZERO, ONE_MINUS_SRC_COLOR
+            else RenderSystem.blendFunc(770,1); // SRC_ALPHA, ONE
+            begin();
+            for (var b : visible) {
+                if (shade) quad(b.p,b.q,b.w,0xffffff,b.opacity,0,1);
+                else {
+                    // Keep vertex alpha above the cutout threshold, even on faint wisps.
+                    int alpha = Math.min(255,(int)(b.opacity*2550));
+                    texturedQuad(b.p,b.q,b.w,alpha<<24 | b.rgb,0,1);
+                }
+            }
+            flush();
+        }
+    }
+
+    private record Billow(Vec3 p,Vec3 q,Vec3 w,double opacity,int rgb) {}
+
+    private void collect(List<Billow> visible, List<Light> lights,double t,double time,double weather,double day) {
+        if (t<=0 || t>=LIFETIME) return;
+        // Integrate the same slow gusts for every cloud, even when fired several seconds apart.
+        double dx = (2.8*t+6*(Math.sin(time*.17)-Math.sin((time-t)*.17)))*weather;
+        double dz = 9*(Math.cos((time-t)*.105)-Math.cos(time*.105))*weather;
+        double spread = 1-Math.exp(-1.65*t);
+        double opacity = .165 * Math.min(1,t*2.3) * Math.pow(1-t/LIFETIME,1.25) / (1+.095*t);
+        // Transfer density from the small eddies to their neighbours as they disperse.
+        double disperse = Math.clamp((t-5)/2,0,1);
+        int stride = t>7 ? 2 : 1;
+        for(int i=0;i<puffs.size();i+=stride) {
+            double density=opacity*(i%2==0 ? 1+disperse : 1-disperse);
+            if (density<.011) continue;
+            Puff puff=puffs.get(i);
+            Vec3 offset=puff.offset.scale(spread);
+            double shear = t*(.07*offset.y + .05*offset.x + .7*Math.sin(puff.angle));
+            Vec3 pos=center.add(offset).add(dx+shear+t*.23*Math.sin(puff.angle+t*.4),
+                puff.buoyancy*t+.9*spread, dz+t*.12*Math.cos(puff.angle+t*.6));
+            double radius=puff.size*(.31+.66*spread+.09*t);
+            double angle=puff.angle+puff.spin*t;
+            var u=right.scale(radius*Math.cos(angle)).add(up.scale(radius*Math.sin(angle)));
+            var v=up.scale(radius*Math.cos(angle)).subtract(right.scale(radius*Math.sin(angle)));
+            double ambient = .17+.39*day;
+            double red=ambient*.86,green=ambient*.9,blue=ambient;
+            for (var light:lights) {
+                double d=Math.abs(pos.distanceTo(light.origin)-light.radius);
+                double power=light.power/(1+d*d/155);
+                red+=power*(light.rgb>>16&255)/255;
+                green+=power*(light.rgb>>8&255)/255;
+                blue+=power*(light.rgb&255)/255;
+            }
+            // Compress intense light equally across channels so the flash keeps its tint.
+            double scale=25.5/(1+.88*Math.max(red,Math.max(green,blue)));
+            int rgb=(int)(red*scale)<<16 | (int)(green*scale)<<8 | (int)(blue*scale);
+            visible.add(new Billow(pos.subtract(u),pos.add(u),v,density,rgb));
+        }
+    }
+
+}

@@ -53,3 +53,6 @@ for y in range(16):
   r=((x-7.5)**2+(y-7.5)**2)/64
   glow.putpixel((x,y),(int(255*max(0,1-r)**4),)*3+(255,))
 glow.save(a/'textures/glow.png')
+
+import smoke
+smoke.generate(a)
