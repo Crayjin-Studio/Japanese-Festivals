@@ -48,22 +48,25 @@ def generate(root, ns):
     def save(key,num,x,peak):
         name=key+str(num)
         event=events.setdefault(key,dict(sounds=[]))
-        if key not in ('echo','facade'):
-            event['subtitle']=f'subtitles.{ns}.'+('burst' if key=='distant' else key)
-        event['sounds'].append(dict(name=f'{ns}:{name}',attenuation_distance=352))
+        if key not in ('echo','facade','reverb'):
+            event['subtitle']=f'subtitles.{ns}.'+('burst' if key=='distant' else key.split('_')[0])
+        event['sounds'].append(dict(name=f'{ns}:{name}',attenuation_distance=432))
         x=band(x,25,13000)
         x[:48]*=np.linspace(0,1,48)
         x[-4800:]*=np.linspace(1,0,4800)
         x=peak*x/max(abs(x))
         subprocess.run(['ffmpeg','-loglevel','error','-y','-f','f32le','-ar',str(SR),'-ac','1','-i','-',
-                        '-c:a','libvorbis','-q:a','6',str(folder/(name+'.ogg'))],input=x.astype('<f4').tobytes(),check=True)
+                        '-fflags','+bitexact','-c:a','libvorbis','-q:a','6',str(folder/(name+'.ogg'))],input=x.astype('<f4').tobytes(),check=True)
 
     for i in range(3):
         launch=np.zeros(2*SR)
         layer(launch,texture('lift',rng.uniform(.84,1.1),.86),1)
         layer(launch,texture('deep',1.12,.85),.24,.009)
         launch=np.tanh(launch*.88)
-        save('launch',i,launch+.08*diffuse(launch,1.25,2000),.75)
+        lift=launch+.08*diffuse(launch,1.25,2000)
+        save('launch',i,lift,.75)
+        for suffix,hz in [('mid',3250),('far',1200),('inside',510),('water',185)]:
+            save('launch_'+suffix,i,air(lift,hz),.73)
 
         boom=np.zeros(4*SR)
         layer(boom,texture('front',rng.uniform(.92,1.14),.92),.84)
@@ -80,10 +83,21 @@ def generate(root, ns):
         boom=.78*boom+.32*air(np.tanh(pressure*1.7),105)
         boom+=.048*diffuse(boom,2.1,1300)
         save('burst',i,boom,.84)
+        # Bake the spectra, not a second simultaneous voice of a different take.
+        save('burst_mid',i,air(boom,4250),.83)
+        save('burst_soft',i,air(boom,2100),.81)
+        save('burst_inside',i,air(boom,490)+.13*air(diffuse(boom,.52,720),580),.78)
+        save('burst_water',i,air(air(boom,215),190),.74)
         save('distant',i,air(boom,890)+.075*diffuse(boom,2.3,900),.8)
         # Short, bright wall returns vs. scattered, rolled-off hillside returns.
         save('facade',i,air(boom,2600)*.7+.09*diffuse(boom,.68,2100),.76)
         save('echo',i,air(boom,680)*.19+.39*diffuse(boom,3.5,1100),.74)
+
+    # Scattered returns, without another hard attack at each bounce.
+    rng=np.random.default_rng(1182)
+    for i in range(3):
+        tail=texture('body',1.28,.78)
+        save('reverb',i,air(diffuse(tail,1.84,640),540),.54)
 
     rng=np.random.default_rng(296)
     for i in range(3):
@@ -97,6 +111,30 @@ def generate(root, ns):
                 layer(sparks,pop,rng.uniform(.18,.9)**2,start+rng.exponential(.05))
         sparks=band(sparks,530,7800)
         save('crackle',i,sparks+.12*diffuse(sparks,1.6,3300),.46)
+        save('crackle_mid',i,air(sparks,2800),.4)
+        save('crackle_far',i,air(sparks,1150),.35)
+        save('crackle_inside',i,air(sparks,550),.29)
+        save('crackle_water',i,air(sparks,220),.2)
+
+    # Short impacts in a loose frame, driven in uneven groups by the decaying wave.
+    rng=np.random.default_rng(491)
+    for i in range(3):
+        glass=np.zeros(round(.72*SR))
+        paper=np.zeros_like(glass)
+        t=np.arange(round(.13*SR))/SR
+        for onset in (.003,.096,.218,.36):
+            for j in range(rng.integers(2,5)):
+                delay=onset+.014*j+rng.uniform(0,.009)
+                amp=np.exp(-delay*6)*rng.uniform(.44,1.)
+                grain=rng.normal(size=len(t))
+                frame=band(grain,140,570)*np.exp(-t*54)
+                tap=band(grain,1600,5100)*np.exp(-t*280)
+                pane=band(grain,775+i*80,920+i*80)*np.exp(-t*28)
+                layer(glass,frame+tap*.38+pane*1.4,amp,delay)
+                rustle=band(grain,380,2350)*np.exp(-t*27)*(1-np.exp(-t*270))
+                layer(paper,frame+rustle*.62,amp,delay)
+        save('glass',i,glass,.61)
+        save('shoji',i,paper,.59)
     (root/'sounds.json').write_text(json.dumps(events,indent=2)+'\n')
 
 if __name__=='__main__':

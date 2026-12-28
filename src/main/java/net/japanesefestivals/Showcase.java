@@ -1,5 +1,8 @@
 package net.japanesefestivals;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Collections;
 import net.minecraft.client.*;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
@@ -20,6 +23,93 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 @EventBusSubscriber(modid=Festivals.ID,value=Dist.CLIENT)
 public class Showcase {
+    static final List<String> heard=new ArrayList<>();
+    static boolean moved;
+    static int arrival=-1;
+    @SubscribeEvent
+    public static void listen(net.neoforged.neoforge.client.event.sound.PlaySoundEvent event) {
+        if(Boolean.getBoolean("festival.acoustics") &&
+                event.getOriginalSound().getLocation().getNamespace().equals(Festivals.ID)) {
+            if(event.getName().equals("burst_soft")) arrival=t;
+            if((event.getName().equals("glass") || event.getName().equals("shoji")) && t!=arrival)
+                throw new IllegalStateException("Rattle did not coincide with report");
+            heard.add(event.getName());
+            System.out.println("Audio "+t+" "+event.getName());
+        }
+    }
+
+    private static void verify(boolean test,String name) {
+        if(!test) throw new IllegalStateException(name+" failed: "+heard);
+        System.out.println("Acoustic test OK "+name);
+    }
+
+    private static void acoustics(Minecraft mc) {
+        var connection=mc.player.connection;
+        boolean shoji=net.neoforged.fml.ModList.get().isLoaded("japanese_hot_springs");
+        if(t==20) {
+            mc.options.hideGui=true;
+            for(String command:new String[]{"time set midnight","weather clear","gamemode spectator @p",
+                    "tp @p 0.5 -60 0.5 180 -49","fill -38 -60 -56 -38 -14 56 stone",
+                    "fill 50 -60 -56 50 -14 56 stone","fill 3 -60 -2 3 -57 2 glass_pane"})
+                connection.sendCommand(command);
+            if(shoji) connection.sendCommand("setblock -2 -59 1 japanese_hot_springs:shoji_window");
+        }
+        var ear=mc.gameRenderer.getMainCamera().getPosition();
+        var source=ear.add(0,152,-126);
+        if(t==60) {
+            verify(Reports.travel(343)==20 && Reports.space(ear)==Reports.Space.OPEN,"travel and open air");
+            var routes=Echoes.paths(ear,source,true);
+            var twice=routes.stream().filter(p->p.order()==2).findFirst().orElseThrow();
+            var thrice=routes.stream().filter(p->p.order()==3).findFirst().orElseThrow();
+            verify(twice.length()>ear.distanceTo(source) && thrice.length()>twice.length()
+                && twice.gain()>thrice.gain() && thrice.point().x*twice.point().x<0,"opposing slopes");
+            Festivals.receive.accept(new Festivals.Shot(new BlockPos(0,-61,-126),32*Caliber.THIRTY.ordinal()+12,61));
+        }
+        if(t>60 && t<213) {
+            if(Reports.kick(.5,1)!=0) {
+                if(!heard.contains("burst_soft") || Reports.kick(.5,0)!=0) throw new IllegalStateException("Shock timing");
+                moved=true;
+            }
+            if(t==181 || t==188 || t==197)
+                Screenshot.grab(mc.gameDirectory,"acoustics"+t+".png",mc.getMainRenderTarget(),System.out::println);
+        }
+        if(t==225) {
+            verify(Math.abs(arrival-(60+Caliber.THIRTY.riseTicks+Reports.travel(ear.distanceTo(source))))<=1,"burst arrival");
+            verify(moved && heard.contains("glass") && (!shoji || heard.contains("shoji"))
+                && Collections.frequency(heard,"reverb")>=2,"shock and windows, JHS="+shoji);
+            heard.clear();
+            connection.sendCommand("fill -4 -60 -4 4 -56 4 oak_planks hollow");
+        }
+        if(t==246) {
+            verify(Reports.space(ear)==Reports.Space.ROOM,"room");
+            new Reports(1).emit(Festivals.Cue.BURST,source);
+        }
+        if(t==283) {
+            verify(heard.contains("burst_inside") && !heard.contains("burst_soft"),"indoor spectrum");
+            heard.clear();
+            connection.sendCommand("fill -3 -60 -3 3 -57 3 water");
+        }
+        if(t==309) {
+            verify(Reports.space(ear)==Reports.Space.WATER,"submerged");
+            new Reports(2).emit(Festivals.Cue.BURST,source);
+        }
+        if(t==352) {
+            verify(heard.equals(List.of("burst_water")),"underwater isolation");
+            heard.clear();
+            connection.sendCommand("fill -4 -60 -4 4 -56 4 air");
+        }
+        if(t==380) {
+            verify(Reports.space(ear)==Reports.Space.OPEN,"outside again");
+            for(int i=0;i<12;i++) new Reports(1).emit(Festivals.Cue.BURST,ear.add(i,50,-87));
+            for(int i=0;i<32;i++) Reports.sparks(ear.add(0,50,-87),.45f,1);
+        }
+        if(t==428) {
+            verify(Collections.frequency(heard,"burst_mid")==6 && Collections.frequency(heard,"crackle_mid")==3
+                && heard.size()<=28,"salvo priority");
+            mc.stop();
+        }
+    }
+
     static int wait,t;
     static final BlockPos TABLE=new BlockPos(0,-59,71);
 
@@ -171,6 +261,7 @@ public class Showcase {
         if(mc.player==null || mc.getSingleplayerServer()==null) return;
         if(t==0 && mc.screen!=null) return;
         t++;
+        if(Boolean.getBoolean("festival.acoustics")) { acoustics(mc);return; }
         if(t==20) {
             mc.options.hideGui=true;
             for(String command:new String[]{"time set noon","weather clear","gamemode survival @p","tp @p 2.3 -60 74.5 157 15",

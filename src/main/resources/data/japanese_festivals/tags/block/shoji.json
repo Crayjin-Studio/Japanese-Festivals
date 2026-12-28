@@ -1,0 +1,6 @@
+{
+  "values": [
+    { "id": "japanese_hot_springs:shoji_door", "required": false },
+    { "id": "japanese_hot_springs:shoji_window", "required": false }
+  ]
+}

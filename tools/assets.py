@@ -107,6 +107,8 @@ for lang,titles in [('ja_jp',['打ち上げ筒','筒の真上に空間が必要�
  strings[f'block.{ns}.mortar']=titles[0]
  strings[f'message.{ns}.blocked']=titles[1]
  for key,t in zip(['launch','burst','crackle'],titles[2:]):strings[f'subtitles.{ns}.{key}']=t
+ strings[f'subtitles.{ns}.glass']='窓ガラスが震える' if jp else 'Glass rattles'
+ strings[f'subtitles.{ns}.shoji']='障子が震える' if jp else 'Shoji rattles'
  put(a/'lang'/f'{lang}.json',strings)
 for name,dye,c,_,_ in shells:
 

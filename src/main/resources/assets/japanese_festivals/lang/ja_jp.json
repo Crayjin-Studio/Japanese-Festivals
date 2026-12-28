@@ -115,5 +115,7 @@
   "message.japanese_festivals.blocked": "筒の真上に空間が必要です",
   "subtitles.japanese_festivals.launch": "花火玉が打ち上がる",
   "subtitles.japanese_festivals.burst": "花火が開く",
-  "subtitles.japanese_festivals.crackle": "火の粉がはぜる"
+  "subtitles.japanese_festivals.crackle": "火の粉がはぜる",
+  "subtitles.japanese_festivals.glass": "窓ガラスが震える",
+  "subtitles.japanese_festivals.shoji": "障子が震える"
 }

@@ -82,8 +82,19 @@ public class Festivals {
     static final List<DeferredItem<Item>> SHELLS = Arrays.stream(Shell.values())
         .map(kind -> kind.name().toLowerCase(Locale.ROOT))
         .map(name -> ITEMS.<Item>register(name, () -> new Caliber.SizedItem(16))).toList();
-    static final List<DeferredHolder<SoundEvent,SoundEvent>> AUDIO = List.of("launch","burst","crackle","distant","echo","facade").stream()
-        .map(name -> SOUNDS.register(name, () -> SoundEvent.createFixedRangeEvent(ResourceLocation.fromNamespaceAndPath(ID,name), 352))).toList();
+    enum Cue {
+        LAUNCH, LAUNCH_MID, LAUNCH_FAR, LAUNCH_INSIDE, LAUNCH_WATER,
+        BURST, BURST_MID, BURST_SOFT, DISTANT, BURST_INSIDE, BURST_WATER,
+        CRACKLE, CRACKLE_MID, CRACKLE_FAR, CRACKLE_INSIDE, CRACKLE_WATER,
+        ECHO, FACADE, REVERB, GLASS, SHOJI
+    }
+    static final Map<Cue,DeferredHolder<SoundEvent,SoundEvent>> AUDIO=new EnumMap<>(Cue.class);
+    static {
+        for(var cue:Cue.values()) {
+            String name=cue.name().toLowerCase(Locale.ROOT);
+            AUDIO.put(cue,SOUNDS.register(name,()->SoundEvent.createFixedRangeEvent(ResourceLocation.fromNamespaceAndPath(ID,name),432)));
+        }
+    }
     static final DeferredItem<Caliber.Gauge> GAUGE=ITEMS.register("gauge",Caliber.Gauge::new);
     static final DeferredBlock<Salvo> SALVO=BLOCKS.register("starmine",Salvo::new);
     static final DeferredItem<BlockItem> SALVO_ITEM=ITEMS.registerSimpleBlockItem(SALVO);

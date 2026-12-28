@@ -31,6 +31,7 @@ public final class Sky {
             shells.clear();
             Smoke.clear();
             SparkShow.clear();
+            Reports.clear();
             world=MC.level;
             Festivals.receive=shot -> {
                 if(MC.level==null) return;
@@ -46,6 +47,17 @@ public final class Sky {
         Smoke.tick();
         SparkShow.tick();
         shells.removeIf(b -> b.tick());
+        Reports.mix();
+    }
+
+    @SubscribeEvent
+    public static void shock(ViewportEvent.ComputeCameraAngles e) {
+        double strength=MC.options.damageTiltStrength().get();
+        float kick=Reports.kick(e.getPartialTick(),strength);
+        if(kick!=0) {
+            e.setPitch(e.getPitch()+kick);
+            e.setRoll(e.getRoll()+kick*.32f);
+        }
     }
 
     // A spinning bee advances while its thrust turns in a plane perpendicular to its flight.
@@ -296,19 +308,18 @@ public final class Sky {
         final Reports reports;
         boolean tick() {
             int age=(int)(ticks-start)-1;
-            if (age==0) reports.emit(0,base,age);
+            if (age==0) reports.emit(Festivals.Cue.LAUNCH,base);
             if (age==caliber.riseTicks) {
-                reports.emit(1,center,age);
+                reports.emit(Festivals.Cue.BURST,center);
                 Smoke.burst(this);
             }
-            if ((age==caliber.riseTicks+12 && (kind==WILLOW || kind==NISHIKI)) || (age==caliber.riseTicks+17 && kind==SENRIN)) reports.emit(2,center,age);
+            if ((age==caliber.riseTicks+12 && (kind==WILLOW || kind==NISHIKI)) || (age==caliber.riseTicks+17 && kind==SENRIN)) reports.emit(Festivals.Cue.CRACKLE,center);
             if(kind==THUNDER && age>=caliber.riseTicks) {
                 for(var f:florets) if(age-caliber.riseTicks==Math.round(f.delay*20))
-                    reports.emit(2,f.origin,age);
+                    reports.emit(Festivals.Cue.CRACKLE,f.origin);
             }
             if(kind==RISING_FLOWERS && age<caliber.riseTicks)
-                for(var f:florets) if(age-caliber.riseTicks==Math.round(f.delay*20)) reports.emit(2,f.origin,age);
-            reports.tick(age);
+                for(var f:florets) if(age-caliber.riseTicks==Math.round(f.delay*20)) reports.emit(Festivals.Cue.CRACKLE,f.origin);
             return age>caliber.riseTicks+143;
         }
         Vec3 rise(double t) {

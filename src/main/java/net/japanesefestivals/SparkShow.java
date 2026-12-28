@@ -2,7 +2,6 @@ package net.japanesefestivals;
 
 import java.util.*;
 import net.minecraft.core.*;
-import net.minecraft.sounds.*;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
@@ -69,8 +68,8 @@ final class SparkShow {
             }
             if(t%23==2 && s.type!=SENKO && t<s.duration-20) {
                 var p=s.mouse;
-                MC.level.playLocalSound(p.x,p.y,p.z,Festivals.AUDIO.get(2).get(),SoundSource.BLOCKS,
-                    s.type==NIAGARA?.34f:.13f,1.2f+(float)s.unit(t)*.48f,false);
+                Reports.sparks(p,
+                    s.type==NIAGARA?.34f:.13f,1.2f+(float)s.unit(t)*.48f);
             }
         }
     }
