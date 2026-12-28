@@ -98,6 +98,18 @@ public class Showcase {
             heard.clear();
             connection.sendCommand("fill -4 -60 -4 4 -56 4 air");
         }
+        if(t==359) {
+            connection.sendCommand("fill 0 -60 -4 0 -56 -4 stone");
+            connection.sendCommand("fill -3 -60 4 3 -56 4 stone");
+        }
+        if(t==371) {
+            verify(Reports.outdoorPath(ear,ear.add(0,0,-9))==Reports.Space.EDGE
+                    && Reports.outdoorPath(ear,ear.add(0,0,9))==Reports.Space.ROOM
+                    && Reports.outdoorPath(ear,ear.add(9,0,0))==Reports.Space.OPEN,
+                    "open air, pillar and solid wall");
+            connection.sendCommand("fill 0 -60 -4 0 -56 -4 air");
+            connection.sendCommand("fill -3 -60 4 3 -56 4 air");
+        }
         if(t==380) {
             verify(Reports.space(ear)==Reports.Space.OPEN,"outside again");
             for(int i=0;i<12;i++) new Reports(1).emit(Festivals.Cue.BURST,ear.add(i,50,-87));

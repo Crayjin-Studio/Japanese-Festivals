@@ -33,3 +33,9 @@ for stages in ('burst burst_mid burst_soft distant burst_inside burst_water',
     levels = [energy[s] for s in stages.split()]
     print(stages, np.round(levels, 1), 'dB')
     assert all(a > b for a, b in zip(levels, levels[1:])), stages
+
+# Outdoor reports must retain the crack even at the distance of a large shell.
+# Compare relative band energy to the near take, independent of playback volume.
+for near, far, max_loss in [('burst', 'burst_soft', 4), ('burst', 'distant', 8),
+                            ('launch', 'launch_far', 6), ('crackle', 'crackle_far', 6)]:
+    assert energy[near] - energy[far] < max_loss, f'{far} loses too much treble outdoors'

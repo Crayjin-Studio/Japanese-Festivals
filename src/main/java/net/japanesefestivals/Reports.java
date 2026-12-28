@@ -68,7 +68,20 @@ final class Reports {
         }
     }
 
-    enum Space { OPEN, ROOM, WATER }
+    enum Space { OPEN, EDGE, ROOM, WATER }
+
+    // A post or the edge of a roof should not sound like a closed room.
+    // Only test the sides when the centre ray actually hit an obstacle.
+    static Space outdoorPath(Vec3 ear,Vec3 point) {
+        if(!Echoes.blocked(ear,point)) return Space.OPEN;
+        Vec3 ray=point.subtract(ear);
+        Vec3 side=ray.horizontalDistanceSqr()<1e-6 ? new Vec3(.85,0,0)
+                : new Vec3(-ray.z,0,ray.x).normalize().scale(.85);
+        if(!Echoes.blocked(ear.add(side),point.add(side)) ||
+                !Echoes.blocked(ear.subtract(side),point.subtract(side))) return Space.EDGE;
+        return Space.ROOM;
+    }
+
     static Space space(Vec3 ear) {
         if(MC.gameRenderer.getMainCamera().getFluidInCamera()==FogType.WATER) return Space.WATER;
         if(!Echoes.blocked(ear,ear.add(0,12,0))) return Space.OPEN;
@@ -133,8 +146,13 @@ final class Reports {
             double d=a.point.distanceTo(ear);
             if(d>=432) continue;
             Space path=listener;
-            if(path==Space.OPEN && !echo && Echoes.blocked(ear,a.point)) path=Space.ROOM;
-            float gain=a.gain*(path==Space.WATER?.43f:path==Space.ROOM?(echo?.30f:.66f):1f);
+            if(path==Space.OPEN && !echo) path=outdoorPath(ear,a.point);
+            float gain=a.gain*switch(path) {
+                case OPEN -> 1f;
+                case EDGE -> .86f;
+                case ROOM -> echo?.30f:.66f;
+                case WATER -> .43f;
+            };
             if(gain<.009f) continue;
             Cue tone=timbre(a.cue,path,d);
             mix.add(new Arrival(a.tick,a.point,tone,gain,a.pitch,0));

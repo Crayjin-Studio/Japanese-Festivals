@@ -40,6 +40,13 @@ def generate(root, ns):
     def air(x,cutoff):
         return sosfilt(butter(2,cutoff,fs=SR,output='sos'),x)
 
+    def outdoor(x, presence):
+        # Restore the attack on the direct path, especially after large shells are
+        # pitched down. Let the shelf decay so the tail stays soft.
+        t=np.arange(len(x))/SR
+        detail=sosfilt(butter(1,1250,btype='highpass',fs=SR,output='sos'),x)
+        return x+detail*presence*(.22+.78*np.exp(-t/.23))
+
     def diffuse(x,seconds,cutoff):
         t=np.arange(round(SR*seconds))/SR
         ir=air(rng.normal(size=len(t)),cutoff)*(1-np.exp(-t*75))*np.exp(-6*t/seconds)
@@ -64,9 +71,12 @@ def generate(root, ns):
         layer(launch,texture('deep',1.12,.85),.24,.009)
         launch=np.tanh(launch*.88)
         lift=launch+.08*diffuse(launch,1.25,2000)
-        save('launch',i,lift,.75)
-        for suffix,hz in [('mid',3250),('far',1200),('inside',510),('water',185)]:
-            save('launch_'+suffix,i,air(lift,hz),.73)
+        direct=outdoor(lift,.7)
+        save('launch',i,direct,.75)
+        save('launch_mid',i,air(direct,6800),.73)
+        save('launch_far',i,air(direct,3600),.73)
+        save('launch_inside',i,air(lift,510),.73)
+        save('launch_water',i,air(lift,185),.73)
 
         boom=np.zeros(4*SR)
         layer(boom,texture('front',rng.uniform(.92,1.14),.92),.84)
@@ -82,13 +92,14 @@ def generate(root, ns):
         # Keep the sub-bass transient distinct even when the crack is saturated.
         boom=.78*boom+.32*air(np.tanh(pressure*1.7),105)
         boom+=.048*diffuse(boom,2.1,1300)
-        save('burst',i,boom,.84)
+        direct=outdoor(boom,1.35)
+        save('burst',i,direct,.84)
         # Bake the spectra, not a second simultaneous voice of a different take.
-        save('burst_mid',i,air(boom,4250),.83)
-        save('burst_soft',i,air(boom,2100),.81)
+        save('burst_mid',i,air(direct,7400),.83)
+        save('burst_soft',i,air(direct,4900),.81)
         save('burst_inside',i,air(boom,490)+.13*air(diffuse(boom,.52,720),580),.78)
         save('burst_water',i,air(air(boom,215),190),.74)
-        save('distant',i,air(boom,890)+.075*diffuse(boom,2.3,900),.8)
+        save('distant',i,air(direct,2900)+.075*diffuse(boom,2.3,900),.8)
         # Short, bright wall returns vs. scattered, rolled-off hillside returns.
         save('facade',i,air(boom,2600)*.7+.09*diffuse(boom,.68,2100),.76)
         save('echo',i,air(boom,680)*.19+.39*diffuse(boom,3.5,1100),.74)
@@ -111,8 +122,8 @@ def generate(root, ns):
                 layer(sparks,pop,rng.uniform(.18,.9)**2,start+rng.exponential(.05))
         sparks=band(sparks,530,7800)
         save('crackle',i,sparks+.12*diffuse(sparks,1.6,3300),.46)
-        save('crackle_mid',i,air(sparks,2800),.4)
-        save('crackle_far',i,air(sparks,1150),.35)
+        save('crackle_mid',i,air(sparks,4600),.4)
+        save('crackle_far',i,air(sparks,2350),.35)
         save('crackle_inside',i,air(sparks,550),.29)
         save('crackle_water',i,air(sparks,220),.2)
 
