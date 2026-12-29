@@ -55,6 +55,35 @@ supplies=[
  ('senko','線香花火','Senko Hanabi','stick','orange_dye'),
  ('susuki','手持ちススキ花火','Silver Grass Sparkler','stick','white_dye'),
  ('rainbow','変色花火','Color Fountain Wand','stick','magenta_dye')]
+# English lines stay next to the stage directions they belong to.
+import re
+scenes={}
+for call,name,line in re.findall(r'^        (open\(scene,"(\w+)",|say\(scene,).*?"((?:[^"\\]|\\.)*)"(?:,\d+)?\);$',Path('src/main/java/net/japanesefestivals/PonderScenes.java').read_text(),re.M):
+ if name:scenes[name]=[line];last=name
+ else:scenes[last].append(line)
+# Japanese text of the Ponder scenes: title first, then the lines in the order of PonderScenes.java.
+ponder=dict(
+ mortar=['花火玉を打ち上げる','完成した花火玉を持って打ち上げ筒を右クリックすると、装填できます',
+  '空いた手での右クリックか、レッドストーン信号で発射します。真上は空けておきます',
+  '大きい玉ほど高く昇り、広く開きます。大きさは製作の最後に玉尺で決めます'],
+ starmine=['スターマイン台で連発する','花火玉を12発まで装填できます。種類も号数も混ぜられます',
+  '空いた手でスニーク＋右クリックすると、連続・ワイド・扇状・左右交互・一斉開花・フィナーレを切り替えられます',
+  'レッドストーン信号か空いた手の右クリックで、装填した全弾を打ち上げます'],
+ ground_rack=['地上花火を並べる','1台に噴水花火などの地上花火を16本入れられます。持っている束がまとめて入ります',
+  '空いた手でスニーク＋右クリックすると、一斉点火・走り点火・中央から広がる・扇・交差を切り替えられます',
+  '点火すると、台の左右の地面へ自動で広がります。噴水花火16本で幅およそ90ブロックです',
+  '扇では筒を台にまとめ、外へ向けて傾けます'],
+ ground_finale=['下に火の壁、上に大玉のフィナーレ','隣り合わせた噴出花火台は、8台まで1つの長い列として動きます',
+  'スターマイン台を隣に置くと、1つの信号で両方に点火します',
+  '低い火の壁が15秒燃え続け、その上で花火玉が開きます'],
+ star_making=['星をつくる','星掛け盆をオフハンドに持ち、材料をメインハンドで順に入れます',
+  '同じ色の染料2個で絵柄が決まります。スニークしながら入れると、その色のもう1つの絵柄になります',
+  '火薬を入れたら、空いた手で盆を2回揺すります','星すくいで3回取ると、1玉に必要な小分け3つがそろいます'],
+ casing=['玉皮をつくる','玉皮の型をオフハンドに持ち、紙を1枚入れます','空いた手で押して、玉皮を取り出します'],
+ packing=['星を詰める','玉詰め台に玉皮を置きます','同じ種類の星を3回入れます。星は内側に沿って並び、中央に割火薬が入ります','空いた手で、星入り玉皮を取ります'],
+ wrapping=['玉貼りをして仕上げる','玉貼り具をオフハンドに持ち、星入り玉皮をはめて、空いた手で合わせます',
+  '紙を置き、貼り刷毛で2回貼ります。この紙の層で、開き方の丸さが決まります',
+  '空いた手なら5号玉、玉尺を持って取れば、合わせた号数の玉になります'])
 for lang,titles in [('ja_jp',['打ち上げ筒','筒の真上に空間が必要です','花火玉が打ち上がる','花火が開く','火の粉がはぜる']),('en_us',['Festival Mortar','Clear the space above the mortar','Shell launches','Firework blooms','Sparks crackle'])]:
  strings={f'item.{ns}.{n}':('花火玉・'+ja if lang=='ja_jp' else en+' Shell') for n,_,_,ja,en in shells}
  strings[f'block.{ns}.firework_bench']='花火作業台' if lang=='ja_jp' else 'Firework Bench'
@@ -98,11 +127,14 @@ for lang,titles in [('ja_jp',['打ち上げ筒','筒の真上に空間が必要�
   ('busy','別の人が作業中です','In use by another player')]:
   strings[f'bench.{ns}.{key}']=ja if lang=='ja_jp' else en
  jp=lang=='ja_jp'
+ strings[f'itemGroup.{ns}']='Japanese Festivals'
+ strings[f'block.{ns}.ground_rack']='噴出花火台' if jp else 'Ground Firework Rack'
  strings[f'block.{ns}.starmine']='スターマイン台' if jp else 'Starmine Battery'
  for name,ja,en,_,_ in supplies:strings[f'item.{ns}.{name}']=ja if jp else en
  for prefix,ja,en in [
   ('size',['5号','3号','7号','尺玉','二尺玉','三尺玉','四尺玉'],['No. 5','No. 3','No. 7','1 Shaku','2 Shaku','3 Shaku','4 Shaku']),
   ('salvo',['連続発射','ワイド展開','扇状発射','左右交互','一斉開花','フィナーレ'],['Sequence','Wide','Fan','Alternating','Synchronized','Finale']),
+  ('ground',['一斉点火','走り点火','中央から広がる','扇','交差'],['Wall','Chase','From the Center','Fan','Crossed']),
   ('stage',['牡丹','松葉','柳','散り菊'],['Peony','Pine Needles','Willow','Scattered Chrysanthemum'])]:
   for i,label in enumerate(ja if jp else en):strings[f'{prefix}.{ns}.{i}']=label
  strings[f'block.{ns}.mortar']=titles[0]
@@ -113,6 +145,23 @@ for lang,titles in [('ja_jp',['打ち上げ筒','筒の真上に空間が必要�
  for key,ja,en in [('whistle','昇り笛が鳴る','Shell whistles upward'),('pop','小花が開く','Small shell pops'),
   ('volley','千輪が一斉に開く','Small shells burst together'),('sizzle','火の粉が降り注ぐ','Sparks sizzle'),('swarm','蜂が舞う','Bees whirl')]:
   strings[f'subtitles.{ns}.{key}']=ja if jp else en
+ for key,ja,en in [
+  ('stars','星掛け','Rolling Stars'),('casing','玉皮づくり','Pressing Casings'),('packing','玉込め','Packing Stars'),('wrapping','玉貼り','Wrapping Shells'),
+  ('stars.step','オフハンドに星掛け盆。染料2個、火薬の順に入れ、空いた手で2回揺すり、星すくいで3回取る。','Tray in the off hand. Add 2 dyes, then gunpowder. Rock it twice with an empty hand and scoop 3 times.'),
+  ('stars.step_sneak','オフハンドに星掛け盆。染料2個はスニークしながら、次に火薬。空いた手で2回揺すり、星すくいで3回取る。','Tray in the off hand. Sneak to add 2 dyes, then add gunpowder. Rock it twice and scoop 3 times.'),
+  ('casing.step','オフハンドに玉皮の型。紙を1枚置き、空いた手で押して取り出す。','Mold in the off hand. Add 1 paper, press with an empty hand, then take it out.'),
+  ('packing.step','置いた玉詰め台に玉皮をのせ、同じ星の小分けを3つ入れる。空いた手で取る。','Put a casing on the placed stand and add 3 portions of the same stars. Take it with an empty hand.'),
+  ('wrapping.step','オフハンドに玉貼り具。玉をはめて空いた手で合わせ、紙を置き、貼り刷毛で2回貼る。空いた手で取る。','Ring in the off hand. Mount the casing, close it, add paper and brush twice. Take it with an empty hand.'),
+  ('wrapping.step_gauge','オフハンドに玉貼り具。玉をはめて空いた手で合わせ、紙を置き、貼り刷毛で2回貼る。号数を合わせた玉尺で取る。','Ring in the off hand. Mount the casing, close it, add paper and brush twice. Take it with the gauge shown.')]:
+  strings[f'works.{ns}.{key}']=ja if jp else en
+ if jp:
+  strings[f'{ns}.ponder.tag.fireworks']='日本の花火'
+  strings[f'{ns}.ponder.tag.fireworks.description']='花火玉の手作りと打ち上げ'
+  for scene,texts in ponder.items():
+   if len(texts)!=len(scenes[scene]):raise SystemExit(f'Ponder scene {scene}: translate {scenes[scene]}')
+ else:strings.update({f'{ns}.ponder.tag.fireworks':'Japanese Fireworks',f'{ns}.ponder.tag.fireworks.description':'Making shells by hand and firing a show'})
+ for scene,texts in (ponder if jp else scenes).items():
+  for i,line in enumerate(texts):strings[f'{ns}.ponder.{scene}.'+(f'text_{i}' if i else 'header')]=line
  put(a/'lang'/f'{lang}.json',strings)
 for name,dye,c,_,_ in shells:
 
@@ -311,6 +360,42 @@ for x in range(4):
   box([i,13,k],[i+3.5,14,k+3.5],'band')
   box([i+.4,14,k+.4],[i+3.1,14.1,k+3.1],'tube')
 put(a/'models/block/starmine.json',dict(parent='minecraft:block/block',textures={k:'minecraft:block/'+v for k,v in dict(particle='spruce_planks',tube='black_concrete',base='spruce_planks',band='copper_block').items()},elements=parts))
+# Rack for ground pieces: a low timber frame with paper tubes leaning out from the middle.
+recipe('ground_rack',['BRB','PPP'],dict(B='iron_bars',R='redstone',P='spruce_planks'))
+put(d/'loot_table/blocks/ground_rack.json',dict(type='minecraft:block',pools=[dict(rolls=1,entries=[dict(type='minecraft:item',name=ident('ground_rack'))],conditions=[dict(condition='minecraft:survives_explosion')])]))
+put(a/'models/item/ground_rack.json',dict(parent=ident('block/ground_rack_4')))
+put(a/'blockstates/ground_rack.json',dict(variants={f'facing={f},load={n}':dict(model=ident(f'block/ground_rack_{n}'),**({'y':y} if y else {}))
+ for f,y in [('north',0),('east',90),('south',180),('west',270)] for n in range(5)}))
+for n in range(5):
+ parts=[]
+ box([0,0,0],[16,2,16],'base')
+ for z in (1,12):
+  box([0,2,z],[16,7,z+3],'base')
+  box([0,3.5,z-.15],[16,5,z+3.15],'band')
+ for x in (0,14):box([x,2,4],[x+2,6,12],'base')
+ for i,(x,angle) in enumerate([(8,0),(5,22.5),(11,-22.5),(2.6,45),(13.4,-45)][:n+1 if n else 0]):
+  for y,h,r,t in [(1.5,7,1.35,'tube'),(8.5,1.2,1.38,'gold'),(9.7,1.1,1.3,'mouth')]:
+   for z in (6.4,9.6):
+    box([x-r,y,z-r],[x+r,y+h,z+r],t)
+    parts[-1]['rotation']=dict(origin=[x,2,8],axis='z',angle=angle)
+ put(a/f'models/block/ground_rack_{n}.json',dict(parent='minecraft:block/block',textures={k:'minecraft:block/'+v for k,v in dict(particle='spruce_planks',base='spruce_planks',band='iron_block',tube='red_concrete',gold='yellow_terracotta',mouth='brown_terracotta').items()},elements=parts))
+axes=json.loads((base/'data/minecraft/tags/block/mineable/axe.json').read_text())
+axes['values']+=[ident(n) for n in ('starmine','ground_rack') if ident(n) not in axes['values']]
+put(base/'data/minecraft/tags/block/mineable/axe.json',axes)
+# Bare base plates for the Ponder scenes, as structure files.
+import gzip,struct
+def tag(kind,name,body):return bytes([kind])+struct.pack('>H',len(name))+name.encode()+body
+def ints(v):return b'\3'+struct.pack('>i',len(v))+b''.join(struct.pack('>i',n) for n in v)
+def text(v):return struct.pack('>H',len(v))+v.encode()
+def plate(n):
+ # Scenes may only place blocks inside the structure, so the space above the plate is part of it.
+ cells=[(x,0,z,(x+z)%2) for x in range(n) for z in range(n)]+[(x,y,z,2) for y in range(1,4) for x in range(n) for z in range(n)]
+ blocks=b''.join(tag(9,'pos',ints([x,y,z]))+tag(3,'state',struct.pack('>i',s))+b'\0' for x,y,z,s in cells)
+ palette=b''.join(tag(8,'Name',text('minecraft:'+b))+b'\0' for b in ('polished_andesite','smooth_stone','air'))
+ root=tag(9,'size',ints([n,4,n]))+tag(9,'palette',b'\12'+struct.pack('>i',3)+palette)+tag(9,'blocks',b'\12'+struct.pack('>i',len(cells))+blocks)+tag(9,'entities',b'\12'+struct.pack('>i',0))+tag(3,'DataVersion',struct.pack('>i',3955))
+ path=a/'ponder'/f'plate_{n}.nbt';path.parent.mkdir(exist_ok=True)
+ path.write_bytes(gzip.compress(tag(10,'',root+b'\0'),mtime=0))
+plate(5);plate(9)
 import sys
 if '--items-only' in sys.argv:
  sys.exit(0)

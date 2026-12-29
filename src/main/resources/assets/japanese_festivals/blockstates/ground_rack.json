@@ -1,0 +1,79 @@
+{
+  "variants": {
+    "facing=north,load=0": {
+      "model": "japanese_festivals:block/ground_rack_0"
+    },
+    "facing=north,load=1": {
+      "model": "japanese_festivals:block/ground_rack_1"
+    },
+    "facing=north,load=2": {
+      "model": "japanese_festivals:block/ground_rack_2"
+    },
+    "facing=north,load=3": {
+      "model": "japanese_festivals:block/ground_rack_3"
+    },
+    "facing=north,load=4": {
+      "model": "japanese_festivals:block/ground_rack_4"
+    },
+    "facing=east,load=0": {
+      "model": "japanese_festivals:block/ground_rack_0",
+      "y": 90
+    },
+    "facing=east,load=1": {
+      "model": "japanese_festivals:block/ground_rack_1",
+      "y": 90
+    },
+    "facing=east,load=2": {
+      "model": "japanese_festivals:block/ground_rack_2",
+      "y": 90
+    },
+    "facing=east,load=3": {
+      "model": "japanese_festivals:block/ground_rack_3",
+      "y": 90
+    },
+    "facing=east,load=4": {
+      "model": "japanese_festivals:block/ground_rack_4",
+      "y": 90
+    },
+    "facing=south,load=0": {
+      "model": "japanese_festivals:block/ground_rack_0",
+      "y": 180
+    },
+    "facing=south,load=1": {
+      "model": "japanese_festivals:block/ground_rack_1",
+      "y": 180
+    },
+    "facing=south,load=2": {
+      "model": "japanese_festivals:block/ground_rack_2",
+      "y": 180
+    },
+    "facing=south,load=3": {
+      "model": "japanese_festivals:block/ground_rack_3",
+      "y": 180
+    },
+    "facing=south,load=4": {
+      "model": "japanese_festivals:block/ground_rack_4",
+      "y": 180
+    },
+    "facing=west,load=0": {
+      "model": "japanese_festivals:block/ground_rack_0",
+      "y": 270
+    },
+    "facing=west,load=1": {
+      "model": "japanese_festivals:block/ground_rack_1",
+      "y": 270
+    },
+    "facing=west,load=2": {
+      "model": "japanese_festivals:block/ground_rack_2",
+      "y": 270
+    },
+    "facing=west,load=3": {
+      "model": "japanese_festivals:block/ground_rack_3",
+      "y": 270
+    },
+    "facing=west,load=4": {
+      "model": "japanese_festivals:block/ground_rack_4",
+      "y": 270
+    }
+  }
+}

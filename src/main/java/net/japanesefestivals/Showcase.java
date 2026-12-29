@@ -100,7 +100,7 @@ public class Showcase {
         if(t==590) {
             heard.clear();
             for(int i=0;i<12;i++) new Reports(1).emit(BURST,ear.add(i,50,-87));
-            for(int i=0;i<32;i++) Reports.ground(CRACKLE,ear.add(0,50,-87),.45f,1);
+            for(int i=0;i<32;i++) Reports.ground(CRACKLE,ear.add(0,50,-87),.45f,1,16);
         }
         if(t==640) {
             verify(Collections.frequency(heard,BURST)==12 && Collections.frequency(heard,CRACKLE)==4,"salvo priority");
@@ -283,6 +283,8 @@ public class Showcase {
         t++;
         if(Boolean.getBoolean("festival.acoustics")) { acoustics(mc);return; }
         if(System.getProperty("festival.sky")!=null) { bloom(mc);return; }
+        if(Boolean.getBoolean("festival.guides")) { ShowcaseGuides.tick(mc);return; }
+        if(Boolean.getBoolean("festival.finale") && t>40) { finale(mc,t-40);return; }
         if(t==20) {
             mc.options.hideGui=true;
             for(String command:new String[]{"time set noon","weather clear","gamemode survival @p","tp @p 2.3 -60 74.5 157 15",
@@ -432,9 +434,11 @@ public class Showcase {
         // Scripted server-side crafting changes selected independently of the client.
         if(u==1260) mc.player.getInventory().selected=6;
         if(u==1280) {
+            mc.options.hideGui=false;
             mc.player.connection.sendCommand("tp @p 0.5 -60 56 180 12");
             mc.player.connection.sendCommand("item replace entity @p weapon.mainhand with japanese_festivals:senko");
         }
+        if(u==1300 || u==1825 || u==1885) mc.gui.getChat().clearMessages(true);
         if(u==1300) mc.options.keyUse.setDown(true);
         if(u==1815 || u==1870 || u==1935) mc.options.keyUse.setDown(false);
         if(u==1820 || u==1880)
@@ -461,9 +465,95 @@ public class Showcase {
             if(!stack.isEmpty() || player.isUsingItem()) throw new IllegalStateException("Spark drop failed");
             System.out.println("Drop OK");
         });
-        if(java.util.Set.of(92,99,113,321,334,347,569,616,811,850,1112,1140,1380,1432,1466,1610,1750,1854,1920).contains(u))
+        // Release, fall and the beads on the ground.
+        if(u>=1772 && u<=1800 && u%2==0) Screenshot.grab(mc.gameDirectory,"drop"+u+".png",mc.getMainRenderTarget(),System.out::println);
+        if(java.util.Set.of(1360,1500,1870,92,99,113,321,334,347,569,616,811,850,1112,1140,1380,1432,1466,1610,1750,1854,1920).contains(u))
             Screenshot.grab(mc.gameDirectory,"festival"+u+".png",mc.getMainRenderTarget(),System.out::println);
         if(u>=1960 || (u>=1200 && Boolean.getBoolean("festival.displays"))) mc.stop();
+    }
+
+    /** Ground racks: loading, saving, every layout, and a finale together with a starmine battery. */
+    static void finale(Minecraft mc,int k) {
+        var server=mc.getSingleplayerServer();
+        var hub=new BlockPos(0,-60,10);
+        if(k==1) for(String command:new String[]{"time set midnight","fill -90 -61 8 90 -61 13 minecraft:stone","tp @p 2.2 -58.6 13.2 145 35"}) mc.player.connection.sendCommand(command);
+        if(k==5) server.execute(()->{
+            var level=server.overworld();
+            var player=level.players().getFirst();
+            var block=Festivals.GROUND.get();
+            for(int i=0;i<3;i++) {
+                var pos=hub.offset(i-1,0,0);
+                var state=block.defaultBlockState().setValue(GroundRack.FACING,Direction.NORTH);
+                level.setBlockAndUpdate(pos,state);
+                var hit=new BlockHitResult(pos.getCenter(),Direction.UP,pos,false);
+                var rack=(GroundRack.Rack)level.getBlockEntity(pos);
+                // The left rack is loaded in part, so the model and the counter can be checked.
+                for(var type:new Novelty.Type[]{Novelty.Type.FOUNTAIN,Novelty.Type.JET}) {
+                    int count=i==0?type==Novelty.Type.FOUNTAIN?6:0:type==Novelty.Type.FOUNTAIN?11:16;
+                    if(count==0) continue;
+                    var stack=new ItemStack(Festivals.NOVELTIES.get(type.ordinal()).get(),count);
+                    player.setGameMode(GameType.SURVIVAL);
+                    player.setItemInHand(InteractionHand.MAIN_HAND,stack);
+                    block.useItemOn(stack,level.getBlockState(pos),level,pos,player,InteractionHand.MAIN_HAND,hit);
+                    int kept=type==Novelty.Type.JET?11:0;
+                    if(stack.getCount()!=kept) throw new IllegalStateException("Rack load "+stack);
+                }
+                if(rack.loads.size()!=(i==0?6:16) || level.getBlockState(pos).getValue(GroundRack.LOAD)!=(i==0?2:4)) throw new IllegalStateException("Rack size");
+                var copy=new GroundRack.Rack(pos,state);
+                copy.loadWithComponents(rack.saveWithoutMetadata(level.registryAccess()),level.registryAccess());
+                if(!copy.loads.equals(rack.loads)) throw new IllegalStateException("Rack save");
+                var sparkler=new ItemStack(Festivals.NOVELTIES.get(Novelty.Type.SENKO.ordinal()).get());
+                block.useItemOn(sparkler,level.getBlockState(pos),level,pos,player,InteractionHand.MAIN_HAND,hit);
+                if(sparkler.isEmpty()) throw new IllegalStateException("Handheld loaded");
+            }
+            player.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
+            if(GroundRack.row(level,hub).size()!=3) throw new IllegalStateException("Row");
+            for(var mode:GroundRack.Mode.values()) for(var type:Novelty.Type.values()) {
+                if(!GroundRack.accepts(type)) continue;
+                var shots=GroundRack.plan(level,hub,Direction.EAST,mode,java.util.Collections.nCopies(9,type));
+                if(shots.size()!=9 || shots.stream().anyMatch(s->!SparkShow.valid(s.kind()) || s.pos().getY()!=-61 && s.pos().getY()!=-60))
+                    throw new IllegalStateException("Plan "+mode+" "+type+" "+shots);
+            }
+            System.out.println("Rack OK");
+        });
+        if(k==25) Screenshot.grab(mc.gameDirectory,"rack.png",mc.getMainRenderTarget(),System.out::println);
+        if(k==26) for(String command:new String[]{"fill -6 -60 66 6 -50 73 minecraft:air","tp @p 0.5 -60 96 180 -22"}) mc.player.connection.sendCommand(command);
+        if(k==50) server.execute(()->{
+            var level=server.overworld();
+            var pos=hub.south();
+            level.setBlockAndUpdate(pos,Festivals.SALVO.get().defaultBlockState());
+            var battery=(Salvo.Magazine)level.getBlockEntity(pos);
+            battery.mode=Salvo.Mode.FINALE;
+            for(int i:new int[]{3,10,16,3,11,3,16,12,3,2,3,10}) battery.loads.add(i+32*(i==12?2:0));
+            level.setBlockAndUpdate(pos.south(),net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK.defaultBlockState());
+            if(!battery.loads.isEmpty()) throw new IllegalStateException("Battery");
+            for(int i=-1;i<2;i++) if(!((GroundRack.Rack)level.getBlockEntity(hub.offset(i,0,0))).loads.isEmpty()) throw new IllegalStateException("Rack not lit "+i);
+            level.removeBlock(pos.south(),false);
+            level.removeBlock(pos,false);
+            System.out.println("Finale OK");
+        });
+        int f=k-50;
+        if(java.util.Set.of(8,24,70,112,128,150,190,280,298).contains(f)) {
+            Screenshot.grab(mc.gameDirectory,"finale"+f+".png",mc.getMainRenderTarget(),System.out::println);
+            System.out.println("Finale frame "+f+" fps "+mc.getFps()+" shows "+SparkShow.active.size()+" share "+SparkShow.share+" draw ms "+SparkShow.cost/1e6);
+        }
+        int g=k-380,which=g/180;
+        if(g>=0 && which<4) {
+            if(g%180==0) server.execute(()->{
+                var level=server.overworld();
+                for(int i=-1;i<2;i++) {
+                    var rack=(GroundRack.Rack)level.getBlockEntity(hub.offset(i,0,0));
+                    rack.mode=GroundRack.Mode.values()[which+1];
+                    if(i==0) rack.add(which%2==0?Novelty.Type.JET:Novelty.Type.FOUNTAIN,16);
+                }
+                if(!GroundRack.fire(level,hub)) throw new IllegalStateException("Layout "+which);
+                if(GroundRack.fire(level,hub)) throw new IllegalStateException("Fired twice");
+                System.out.println("Layout OK "+GroundRack.Mode.values()[which+1]);
+            });
+            if(g%180==20 || g%180==90) Screenshot.grab(mc.gameDirectory,"layout"+which+"-"+g%180+".png",mc.getMainRenderTarget(),System.out::println);
+            if(g%180==179) SparkShow.clear();
+        }
+        if(which>=4) mc.stop();
     }
 
     static void program(ServerLevel level,ServerPlayer p) {

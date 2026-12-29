@@ -2,9 +2,7 @@ package net.japanesefestivals;
 
 import java.util.*;
 import net.minecraft.core.*;
-import net.minecraft.world.*;
-import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.phys.Vec3;
 import static net.japanesefestivals.Sky.*;
 import static net.japanesefestivals.Novelty.Type.*;
@@ -20,44 +18,54 @@ final class SparkShow {
     private static final String[] FISH={
         "......##.........",".....####........","...########....##",".###..#####...###",
         "####..######.###.","###############..",".###########.###.","...#######....###","......###......##"};
+    /** Every ground piece of a finale burns at the same time, so the cap is a whole river bank. */
+    static final int LIMIT=192;
     final Novelty.Type type;
-    final long start=ticks,seed;
+    final long start,seed;
     final Vec3 origin,axis;
     final int duration;
+    /** Fountains: height of the plume in blocks, and how far it leans along the row, in radians. */
+    final double power,lean;
+    private final double speed;
     Vec3 mouse;
     double heading;
 
-    private SparkShow(Festivals.Shot shot,Vec3 pos,Novelty.Type type) {
-        this.type=type;
+    SparkShow(Festivals.Shot shot,long start) {
+        type=Novelty.Type.values()[-shot.kind()-1];
+        this.start=start;
         seed=shot.seed();
         axis=Vec3.atLowerCornerOf(Direction.from2DDataValue(shot.axis()).getClockWise().getNormal());
-        origin=mouse=pos;
-        heading=unit(19)*Math.TAU;
-        duration=type==SENKO?16:type==MOUSE?95:type==JET?130:235;
+                heading=unit(19)*Math.TAU;
+        boolean staged=shot.dz()>0;
+        // The mouth of a tube standing on the ground, or of one set in a rack.
+        origin=mouse=Vec3.atBottomCenterOf(shot.pos().above()).add(0,!staged && plume()?.31:.08,0);
+        power=staged?shot.dz():type==JET?4.6:7;
+        lean=Math.toRadians(shot.dx());
+        speed=muzzle(power);
+        duration=type==MOUSE?95:plume()?staged?300:type==JET?160:235:235;
     }
-    static void clear() { active.clear(); }
+    boolean plume() { return type==FOUNTAIN || type==JET; }
+    static boolean valid(int kind) {
+        int n=-kind-1;
+        return n>=0 && n<Novelty.Type.values().length && !Novelty.Type.values()[n].handheld();
+    }
+    static void clear() { active.clear();Sparkler.clear(); }
     static void start(Festivals.Shot shot) {
-        int n=-shot.kind()-1;
-        SparkShow show;
-        if(shot.kind()==-100) {
-            if(!(MC.level.getEntity((int)shot.seed()) instanceof Player p)) return;
-            show=new SparkShow(shot,tip(p,shot.axis()==0,true,1),SENKO);
-        } else {
-            if(n<0 || n>=SENKO.ordinal()) return;
-            show=new SparkShow(shot,Vec3.atBottomCenterOf(shot.pos().above()).add(0,.08,0),Novelty.Type.values()[n]);
-        }
-        if(active.size()>=32) active.removeFirst();
-        active.add(show);
+        if(!valid(shot.kind())) return;
+        if(active.size()>=LIMIT) active.removeFirst();
+        active.add(new SparkShow(shot,ticks+shot.delay()));
     }
-    static boolean empty() {
-        if(!active.isEmpty()) return false;
-        for(var p:MC.level.players()) if(p.isUsingItem() && p.getUseItem().getItem() instanceof Novelty) return false;
-        return true;
-    }
+    static boolean empty() { return active.isEmpty() && Sparkler.empty(); }
     static void tick() {
+        Sparkler.tick();
         active.removeIf(s->ticks-s.start>=s.duration);
+        int burning=0,index=0;
+        for(var s:active) if(ticks>=s.start) burning++;
+        // A long row shares a few voices spread along it. Neighbours would only repeat the same hiss.
+        int share=(burning+7)/8;
         for(var s:active) {
             int t=(int)(ticks-s.start);
+            if(t<0) continue;
             if(s.type==MOUSE) {
                 s.heading+=.36*Math.sin(t*.4)+.19+(s.unit(t)-.5)*.32;
                 Vec3 next=s.mouse.add(.24*Math.cos(s.heading),0,.24*Math.sin(s.heading));
@@ -66,11 +74,18 @@ final class SparkShow {
                     MC.level.getBlockState(p.below()).isFaceSturdy(MC.level,p.below(),Direction.UP)) s.mouse=next;
                 else s.heading+=Math.PI*.88;
             }
-            if(s.type==SENKO || t>=s.duration-20) continue;
-            float tone=.92f+(float)s.unit(t)*.2f;
+            if(s.plume() && t<s.duration-25 && (t+(int)(s.seed&7))%(5+burning/6)==0 && s.origin.distanceToSqr(MC.gameRenderer.getMainCamera().getPosition())<96*96) {
+                Vec3 p=s.origin.add(s.along(s.power*.35*s.unit(t)));
+                MC.level.addAlwaysVisibleParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE,true,p.x,p.y,p.z,.012,.05,.004);
+            }
+            if(index++%share!=0 || t>=s.duration-20) continue;
+            float tone=.92f+(float)s.unit(t)*.2f,gain=(float)Math.min(1.9,Math.sqrt(share));
+            boolean tall=s.plume() && s.power>8;
+            double reach=tall?34:16;
+            if(tall) tone*=.86f;
             // Overlap long recordings instead of looping a short one.
-            if(t%46==2) Reports.ground(Festivals.Cue.SIZZLE,s.mouse.add(0,s.type==NIAGARA?6:1,0),s.type==NIAGARA?.62f:s.type==MOUSE?.34f:.44f,tone*(s.type==NIAGARA?.84f:1.1f));
-            if(t%51==25) Reports.ground(Festivals.Cue.CRACKLE,s.mouse,s.type==NIAGARA?.3f:.2f,tone*1.15f);
+            if(t%46==2) Reports.ground(Festivals.Cue.SIZZLE,s.mouse.add(0,s.type==NIAGARA?6:1,0),gain*(s.type==NIAGARA?.62f:s.type==MOUSE?.34f:.44f),tone*(s.type==NIAGARA?.84f:1.1f),reach);
+            if(t%51==25) Reports.ground(Festivals.Cue.CRACKLE,s.mouse,gain*(s.type==NIAGARA?.3f:.2f),tone*1.15f,reach);
         }
     }
     private double unit(int i) {
@@ -85,41 +100,24 @@ final class SparkShow {
         spark(p,size*2.8,color,power*.21);
     }
     static void draw(float partial) {
-        for(var show:active) if(show.origin.distanceToSqr(eye)<164*164) show.render((ticks-show.start+partial)/20.);
-        for(var p:MC.level.players()) {
-            if(!p.isUsingItem() || !(p.getUseItem().getItem() instanceof Novelty item) || p.position().distanceToSqr(eye)>64*64) continue;
-            boolean main=p.getUsedItemHand()==InteractionHand.MAIN_HAND;
-            Vec3 point=tip(p,main,item.type==SENKO,partial);
-            Vec3 handle=grip(p,main,partial);
-            Vec3 w=point.subtract(handle).cross(point.subtract(eye)).normalize().scale(item.type==SENKO?.014:.024);
-            Vec3 joint=handle.lerp(point,.58);
-            quad(handle.lerp(point,-.56),joint,w,0xbc8964,.76,.48f,.52f);
-            quad(joint,point,w,item.type==SENKO?0xf1b562:0xff8255,.95,.48f,.52f);
-            double age=(p.getTicksUsingItem()+partial)/20.;
-            if(item.type==SENKO) senko(point,age,p.getId());
-            else stream(point,point.subtract(handle).normalize(),age,item.type==RAINBOW);
-        }
+        long began=System.nanoTime();
+        int plumes=0;
+        for(var show:active) if(show.plume() && ticks>=show.start) plumes++;
+        // One budget for the whole row: many plumes overlap on screen, so each needs fewer sparks.
+        share=Math.clamp(20000./(PLUME*Math.max(1,plumes)),.12,1)*Math.sqrt(detail);
+        for(var show:active) if(show.origin.distanceToSqr(eye)<300*300) show.render((ticks-show.start+partial)/20.);
+        Sparkler.draw(partial);
+        cost=System.nanoTime()-began;
     }
-    private static Vec3 handPoint(Player p,boolean main,float partial,double reach,double offset,double down) {
-        Vec3 front=p.getViewVector(partial);
-        double side=(p.getMainArm()==HumanoidArm.RIGHT)==main?1:-1;
-        Vec3 horizontal=Vec3.directionFromRotation(0,p.getViewYRot(partial)+90);
-        Vec3 vertical=horizontal.cross(front);
-        return p.getEyePosition(partial).add(front.scale(reach)).add(horizontal.scale(offset*side)).add(vertical.scale(-down));
-    }
-    static Vec3 grip(Player p,boolean main,float partial) {
-        return handPoint(p,main,partial,.51,.31,.11);
-    }
-    private static Vec3 tip(Player p,boolean main,boolean senko,float partial) {
-        return handPoint(p,main,partial,.81,.18,senko?.29:.065);
-    }
+    /** Time spent building the last frame, read by the development checks. */
+    static long cost;
+    private static final int PLUME=900;
+    static double share=1;
 
-    private void render(double t) {
+    void render(double t) {
         double remaining=duration/20.-t;
-        if(type==SENKO) {
-            glow(origin.add(0,-4.9*t*t,0),.057,0xff6332,Math.max(0,1-t*1.7));
-            return;
-        }
+        if(t<0 || remaining<=0) return;
+        if(plume()) { plume(t,remaining);return; }
         if(type==PICTURE || type==LETTERS) {
             String[] rows=type==PICTURE?FISH:FESTIVAL;
             for(int y=0;y<rows.length;y++) for(int x=0;x<rows[y].length();x++) {
@@ -146,8 +144,8 @@ final class SparkShow {
             return;
         }
         if(type==NIAGARA) { curtain(t,remaining);return; }
-        int count=type==JET?300:760;
-        double lifetime=type==ARCH?1.55:type==WHEEL?.85:type==JET?1.18:2.1;
+        int count=760;
+        double lifetime=type==ARCH?1.55:.85;
         for(int i=0;i<count;i++) {
             double age=(t+lifetime*unit(i))%lifetime, born=t-age;
             if(born<0 || remaining+age<lifetime*.65) continue;
@@ -157,18 +155,96 @@ final class SparkShow {
             if(p.y<origin.y) continue;
             // The eye joins about a thirtieth of a second of motion into a short streak.
             Vec3 before=flight(i,k,Math.max(0,age-.034),born);
-            int color=type==JET?RAIN[(int)(born*1.4)%5]:type==WHEEL?(i%2==0?0xff6945:WHITE):unit(k)<.29?WHITE:GOLD;
+            int color=type==WHEEL?(i%2==0?0xff6945:WHITE):unit(k)<.29?WHITE:GOLD;
             double alpha=(1-f*f)*Math.min(1,remaining*2),size=.05+.07*unit(k+3);
-            stroke(before,p,size,Star.blend(color,0xffa04a,f*f*(type==JET?.1:.6)),alpha);
+            stroke(before,p,size,Star.blend(color,0xffa04a,f*f*.6),alpha);
             if(i%3==0) spark(p,size*3.2,color,alpha*.2);
         }
         if(type==WHEEL) for(int i=0;i<4;i++) {
             double a=t*8+Math.sin(t)+i*Math.PI/2;
             glow(plane(2*Math.cos(a),6+2*Math.sin(a)),.3,i%2==0?0xffa080:WHITE,Math.min(1,remaining*2));
         }
-        else if(type!=ARCH) {
-            glow(origin.add(0,.12,0),.34,type==JET?RAIN[(int)(t*1.4)%5]:0xffe2a8,(.8+.2*unit((int)(t*25)))*Math.min(1,remaining*2));
+    }
+
+    // ---- fountains ----
+
+    private static final double DRAG=1.3,PULL=9.8;
+    /** Launch speed that carries a spark to the given height against drag. */
+    private static double muzzle(double height) {
+        double lo=0,hi=200,q=PULL/DRAG;
+        for(int i=0;i<40;i++) {
+            double v=(lo+hi)/2;
+            if((v-q*Math.log(1+v/q))/DRAG<height) lo=v; else hi=v;
         }
+        return lo;
+    }
+    /** Along the tube, "up" blocks from the mouth. */
+    Vec3 along(double up) { return axis.scale(Math.sin(lean)*up).add(0,Math.cos(lean)*up,0); }
+    // The jet builds up in about half a second, breathes while it burns and sinks at the end.
+    private double pressure(double t) {
+        return Math.min(1,.38+t*1.5)*Math.clamp(.3+(duration/20.-t)*.55,0,1)*(1+.05*Math.sin(t*6.3+seed%7)+.035*Math.sin(t*15.1+seed%5));
+    }
+    private int tint(double t) {
+        if(type==FOUNTAIN) return GOLD;
+        double f=t*.55;
+        int n=(int)f;
+        return Star.blend(RAIN[n%5],RAIN[(n+1)%5],(f-n-.8)*5);
+    }
+    private Vec3 flight(Vec3 v,double age,double wind) {
+        double run=-Math.expm1(-DRAG*age)/DRAG;
+        return origin.add(v.x*run+wind*age*age,v.y*run-PULL/DRAG*(age-run),v.z*run+.3*wind*age*age);
+    }
+    /** A jet of burning metal. It leaves the tube as one white column, slows in the air, spreads and rains back. */
+    private void plume(double t,double remaining) {
+        double end=Math.min(1,remaining*1.6),force=pressure(t),wind=.35+.25*Math.sin(t*.7+origin.x*.03);
+        double apex=Math.log(1+speed*DRAG/PULL)/DRAG,life=apex*1.5,cone=type==JET?.095:.135;
+        double wide=Math.pow(power/7,.62);
+        boolean tall=power>8;
+        int now=tint(t);
+        Vec3 up=along(1);
+        // Near the mouth the grains are too dense to tell apart: one soft shaft that dissolves into them.
+        Vec3 q=origin;
+        double before=1;
+        int tone=WHITE;
+        for(int i=1;i<=10;i++) {
+            double age=apex*.42*i/10,back=t-age,f=i/10.;
+            if(back<0) break;
+            Vec3 p=flight(up.scale(speed*.82*pressure(back)),age,wind);
+            double glow=Math.pow(1-f,1.6)*(.8+.2*unit((int)(back*45)));
+            int c=Star.blend(WHITE,now,f*1.4);
+            ribbon(p,q,(.10+.55*f)*wide,c,glow*end*.8,tone,before*end*.8);
+            spark(p,(.5+1.3*f)*wide,now,glow*end*.13);
+            q=p;before=glow;tone=c;
+        }
+        int count=(int)(PLUME*share);
+        double grain=Math.pow(share,-.28);
+        for(int i=0;i<count;i++) {
+            double clock=t/life+unit(i);
+            int turn=(int)Math.floor(clock),k=i*7+turn*7919+4000;
+            double age=(clock-turn)*life,born=t-age,burn=life*(.35+.65*Math.sqrt(unit(k)));
+            if(born<0 || age>burn) continue;
+            double a=unit(k+2)*Math.TAU,w=unit(k+3),out=cone*(.35+2.1*w*w),v=speed*pressure(born)*(.5+.5*Math.sqrt(unit(k+1)));
+            double along=v*out*Math.cos(a),aside=v*out*Math.sin(a);
+            Vec3 way=new Vec3(v*up.x+axis.x*along-axis.z*aside,v*up.y,v*up.z+axis.z*along+axis.x*aside);
+            Vec3 p=flight(way,age,wind);
+            if(p.y<origin.y-.1) continue;
+            // Step back along the present velocity for the short streak that the eye sees.
+            double slow=Math.exp(-DRAG*age),blur=Math.min(age,tall?.075:.045);
+            Vec3 past=p.subtract(blur*(way.x*slow+2*wind*age),blur*(way.y*slow-PULL/DRAG*(1-slow)),blur*(way.z*slow+.6*wind*age));
+            double f=age/burn,alpha=(1-f*f*f)*end*(.6+.4*unit(k+(int)(t*24)));
+            int color=type==JET?tint(born):unit(k+4)<.4?WHITE:GOLD;
+            double size=(tall?.055:.035)*(1+1.3*unit(k+5))*wide*grain;
+            stroke(past,p,size,Star.blend(color,0xff8a34,f*f*(type==JET?.35:.85)),alpha);
+            if(i%4==0) spark(p,size*4.5,color,alpha*.2);
+            // Coarse grains crackle as they go out.
+            if(i%9==0 && f>.86) for(int n=0;n<3;n++)
+                spark(p.add((unit(k+n*3+10)-.5)*.9*wide,(unit(k+n*3+11)-.5)*.9*wide,(unit(k+n*3+12)-.5)*.9*wide),size*1.3,0xffeecb,end*.9*unit(k+n+(int)(t*30)));
+        }
+        double flicker=(.85+.15*unit((int)(t*25)))*end*Math.min(1,force);
+        spark(origin,.2*wide,WHITE,flicker);
+        spark(origin.add(up.scale(.3*wide)),.75*wide,type==JET?now:0xffd694,.6*flicker);
+        spark(origin.add(up.scale(power*.22)),power*.34,type==JET?now:0xffb560,(tall?.17:.075)*flicker);
+        spark(origin.add(0,.1,0),power*.26,type==JET?now:0xffa850,(tall?.15:.09)*flicker);
     }
 
     private Vec3 flight(int i,int k,double age,double born) {
@@ -183,12 +259,7 @@ final class SparkShow {
                 x=(i%2==0?-1:1)*(6-age*(7.6+.55*u));
                 y=age*(7.46+.6*v-4.9*age);
             }
-            default -> {
-                double a=v*Math.TAU,spread=type==JET?1.1:3+Math.sin(3*born),speed=type==JET?5.5+1.8*u:9+3*u;
-                x=age*spread*Math.cos(a)*w;
-                z=age*spread*Math.sin(a)*w;
-                y=age*(speed-4.9*age);
-            }
+            default -> { return origin; }
         }
         return plane(x,y).add(-axis.z*z,0,axis.x*z);
     }
@@ -247,51 +318,5 @@ final class SparkShow {
         double out=(unit(k+4)-.5)*1.5*settle+gust(t-age*.5,x)*age*age*.75+(unit(k+5)-.5)*.35*age;
         double deep=(unit(k+6)-.5)*(1.1*settle+.25*age);
         return plane(x+out,y).add(-axis.z*deep,0,axis.x*deep);
-    }
-
-    private static void stream(Vec3 p,Vec3 dir,double t,boolean rainbow) {
-        glow(p,.054,WHITE,.8);
-        for(int i=0;i<128;i++) {
-            double age=(t+i*.1573)%.56;
-            double a=i*2.399963+Math.floor((t+i*.1573)/.56)*31.3;
-            double speed=1.35+1.1*Math.sin(i*17.);
-            int color=rainbow?RAIN[Math.floorMod((int)((t-age)*.7),5)]:i%5==1?WHITE:GOLD;
-            if(t<age) continue;
-            Vec3 velocity=dir.scale(1.5+speed).add(.86*Math.sin(a),.83*Math.cos(a),.75*Math.sin(a*13));
-            Vec3 q=p.add(velocity.scale(age)).add(0,-2.92*age*age,0);
-            double power=.74*(1-age/.56);
-            glow(q,.011+.008*speed,color,power);
-            if(age>.02) spark(q.subtract(velocity.scale(.009)).add(0,.052*age,0),.014,color,power*.66);
-        }
-    }
-    private static void senko(Vec3 p,double t,int id) {
-        int stage=Novelty.stage((int)(t*20));
-        double heat=Math.min(1,t*.66)*Math.min(1,25-t);
-        glow(p,.038+.017*heat,stage==3?0xffbf37:0xff6024,Math.min(.95,Math.max(0,25-t)*2));
-        if(heat<=0) return;
-        spark(p,.033,WHITE,heat);
-        int count=switch(stage) { case 0 -> 1+(int)(t*.7);case 1 -> 21;case 2 -> 13;default -> Math.max(1,(int)(25-t)); };
-        for(int i=0;i<count;i++) {
-            double period=stage==3?1.1:.53;
-            double age=(t+i*.27183)%period;
-            if(age>period*.76 || t<age || t<1.1) continue;
-            double a=i*2.39996+Math.floor((t+i*.27183)/period)*47+id;
-            Vec3 v=new Vec3(Math.cos(a),Math.sin(a)-(stage==2?.92:.24),Math.sin(a*12)*.6)
-                .scale(stage==1?.86:stage==2?.72:.39);
-            double f=age/period;
-            for(int k=0;k<7;k++) {
-                double h=age-k*.008;
-                if(h>0) spark(p.add(v.scale(h)).add(0,-h*h*.9,0),.012,GOLD,(1-f)*heat*(1-k*.12));
-            }
-            if(stage==1 && age>.105) {
-                Vec3 fork=p.add(v.scale(.105));
-                for(int k=-1;k<=1;k++) {
-                    for(int n=0;n<5;n++) {
-                        double h=age-.105-n*.009;
-                        if(h>0) spark(fork.add(v.zRot(k*.7f).scale(h)).add(0,-h*h,0),.012,0xff9a32,(1-f)*heat*(1-.17*n));
-                    }
-                }
-            }
-        }
     }
 }

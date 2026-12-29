@@ -59,8 +59,7 @@ final class Novelty extends Item {
         double speed=Math.hypot(p.getX()-p.xOld,p.getZ()-p.zOld);
         if(t>10 && (p.isSprinting() || speed>.27 || Math.abs(p.getY()-p.yOld)>.29
                     || Math.abs(net.minecraft.util.Mth.wrapDegrees(p.getYRot()-p.yRotO))>34)) {
-            PacketDistributor.sendToPlayersNear(server,null,p.getX(),p.getY(),p.getZ(),48,
-                new Shot(p.blockPosition(),-100,p.getId(),0,0,0,p.getUsedItemHand().ordinal()));
+            // Every client sees the use end and lets the ball fall from where it hung.
             p.stopUsingItem();
             stack.consume(1,p);
         }

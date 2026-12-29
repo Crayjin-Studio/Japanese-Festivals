@@ -21,20 +21,36 @@ neoForge {
             if (project.hasProperty("followup")) systemProperty "festival.followup", "true"
             if (project.hasProperty("hands")) systemProperty "festival.hands", "true"
             if (project.hasProperty("displays")) systemProperty "festival.displays", "true"
+            if (project.hasProperty("guides")) { systemProperty "festival.shot", "true"; systemProperty "festival.guides", "true" }
+            if (project.hasProperty("finale")) systemProperty "festival.finale", "true"
             if (project.hasProperty("workshop")) systemProperty "festival.workshop", "true"
             if (project.hasProperty("acoustics")) { systemProperty "festival.shot", "true"; systemProperty "festival.acoustics", "true" }
         }
-        server { server(); programArgument "--nogui" }
+        server {
+            server()
+            programArgument "--nogui"
+            if (project.hasProperty("gameDir")) gameDirectory = file(project.property("gameDir"))
+        }
     }
     addModdingDependenciesTo(sourceSets.mediaSystemsApi)
 }
-processResources { filesMatching("META-INF/neoforge.mods.toml") { expand(version: project.version) } }
+processResources { inputs.property "version", project.version; filesMatching("META-INF/neoforge.mods.toml") { expand(version: project.version) } }
 jar { exclude "**/Showcase*" }
 
 // FirstPersonAPI is used only by the physical client. Do not bundle third-party mods.
-repositories { maven { url = "https://api.modrinth.com/maven"; content { includeGroup "maven.modrinth" } } }
+repositories {
+    maven { url = "https://api.modrinth.com/maven"; content { includeGroup "maven.modrinth" } }
+    maven { url = "https://maven.createmod.net"; content { includeGroup "net.createmod.ponder" } }
+}
 dependencies {
     compileOnly sourceSets.mediaSystemsApi.output
+    // Optional companions: Ponder (part of Create) and the recipe viewers JEI 19.76, REI 16.0 and EMI 1.1
+    compileOnly("net.createmod.ponder:ponder-neoforge:1.0.82+mc1.21.1") { transitive = false }
+    compileOnly "maven.modrinth:jei:Eynzc0hl"
+    compileOnly "maven.modrinth:rei:b8gfS9Je"
+    compileOnly "maven.modrinth:architectury-api:xGfBrBzj"
+    compileOnly "maven.modrinth:cloth-config:hKRoaPL6"
+    compileOnly "maven.modrinth:emi:5sIPA1To"
     def localFpm = file("run/mods/firstperson-neoforge-2.8.0-mc1.21.1.jar")
     compileOnly(localFpm.exists() ? files(localFpm) : "maven.modrinth:first-person-model:UnFqHSAN")
 }

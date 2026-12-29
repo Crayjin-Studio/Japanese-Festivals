@@ -25,7 +25,6 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.registries.*;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 
 @Mod(Festivals.ID)
 public class Festivals {
@@ -103,8 +102,25 @@ public class Festivals {
     static final DeferredItem<BlockItem> SALVO_ITEM=ITEMS.registerSimpleBlockItem(SALVO);
     static final DeferredHolder<BlockEntityType<?>,BlockEntityType<Salvo.Magazine>> MAGAZINE=ENTITIES.register("starmine",
         () -> BlockEntityType.Builder.of(Salvo.Magazine::new,SALVO.get()).build(null));
+    static final DeferredBlock<GroundRack> GROUND=BLOCKS.register("ground_rack",GroundRack::new);
+    static final DeferredItem<BlockItem> GROUND_ITEM=ITEMS.registerSimpleBlockItem(GROUND);
+    static final DeferredHolder<BlockEntityType<?>,BlockEntityType<GroundRack.Rack>> RACK_ENTITY=ENTITIES.register("ground_rack",
+        () -> BlockEntityType.Builder.of(GroundRack.Rack::new,GROUND.get()).build(null));
     static final List<DeferredItem<Novelty>> NOVELTIES=Arrays.stream(Novelty.Type.values())
         .map(type->ITEMS.register(type.name().toLowerCase(Locale.ROOT),()->new Novelty(type))).toList();
+    static final DeferredRegister<CreativeModeTab> TABS=DeferredRegister.create(Registries.CREATIVE_MODE_TAB,ID);
+    static final DeferredHolder<CreativeModeTab,CreativeModeTab> TAB=TABS.register("main",()->CreativeModeTab.builder()
+        .title(net.minecraft.network.chat.Component.translatable("itemGroup.japanese_festivals"))
+        .icon(()->Caliber.shell(Shell.NISHIKI.ordinal()))
+        .withTabsBefore(CreativeModeTabs.SPAWN_EGGS)
+        .displayItems((parameters,out)->{
+            // Stations and tools, ground and hand fireworks, finished shells by size, then work in progress.
+            for(var item:List.of(BENCH_ITEM,TRAY_ITEM,MOLD_ITEM,RACK_ITEM,WHEEL_ITEM,SCOOP,BRUSH,GAUGE,TUBE,SALVO_ITEM,GROUND_ITEM)) out.accept(item.get());
+            NOVELTIES.forEach(item->out.accept(item.get()));
+            for(var size:Caliber.ORDER) for(int i=0;i<SHELLS.size();i++) out.accept(Caliber.shell(i+32*size.ordinal()));
+            out.accept(CASING.get());
+            for(var part:List.of(STARS,FILLED,BARE)) for(int i=0;i<SHELLS.size();i++) out.accept(part.get().ofDesign(i));
+        }).build());
     static Consumer<Shot> receive = shot -> {};
 
     public Festivals(IEventBus bus) {
@@ -112,22 +128,7 @@ public class Festivals {
         ITEMS.register(bus);
         SOUNDS.register(bus);
         ENTITIES.register(bus);
-        bus.addListener((BuildCreativeModeTabContentsEvent event) -> {
-            if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
-                event.accept(BENCH_ITEM.get());
-                List.of(TRAY_ITEM,MOLD_ITEM,RACK_ITEM,WHEEL_ITEM).forEach(tool -> event.accept(tool.get()));
-                event.accept(SCOOP.get());
-                event.accept(BRUSH.get());
-                event.accept(CASING.get());
-                for (var part:List.of(STARS,FILLED,BARE))
-                    for(int i=0;i<SHELLS.size();i++) event.accept(part.get().ofDesign(i));
-                event.accept(TUBE.get());
-                event.accept(GAUGE.get());
-                event.accept(SALVO_ITEM.get());
-                NOVELTIES.forEach(item->event.accept(item.get()));
-                for(var size:Caliber.ORDER) for(int i=0;i<SHELLS.size();i++) event.accept(Caliber.shell(i+32*size.ordinal()));
-            }
-        });
+        TABS.register(bus);
         bus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("2").playToClient(Shot.TYPE, Shot.CODEC,
             (shot, context) -> context.enqueueWork(() -> receive.accept(shot))));
     }

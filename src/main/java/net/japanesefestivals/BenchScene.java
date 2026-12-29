@@ -178,7 +178,7 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
         if(stick) {
             boolean main=player.getUsedItemHand()==net.minecraft.world.InteractionHand.MAIN_HAND;
             boolean right=holdingSpark(player,net.minecraft.world.entity.HumanoidArm.RIGHT);
-            var target=SparkShow.grip(player,main,partial).subtract(camera.getPosition());
+            var target=Sparkler.grip(player,main,partial).subtract(camera.getPosition());
             var matrix=new Matrix4f(pose.last().pose()).invert().translate((float)target.x,(float)target.y,(float)target.z);
             if(right) aim(model.rightArm,model.rightSleeve,matrix,Vec3.ZERO,1,-1);
             else aim(model.leftArm,model.leftSleeve,matrix,Vec3.ZERO,1,1);
@@ -284,6 +284,152 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
             RenderSystem.disableBlend();
             RenderSystem.enableCull();
         }
+    }
+
+    // ---- burning sticks and ground tubes ----
+
+    private static final int[] PAPERS={0xd8504a,0x3f6fb5,0xe0b23c,0x4f9a63,0x8a5fb0};
+
+    @SubscribeEvent
+    public static void renderSticks(RenderLevelStageEvent e) {
+        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
+        var mc=Minecraft.getInstance();
+        float partial=e.getPartialTick().getGameTimeDeltaPartialTick(false);
+        Vec3 camera=e.getCamera().getPosition();
+        var scene=new BenchScene();
+        scene.matrix=new Matrix4f().scale(.0625f);
+        RenderSystem.enableDepthTest();
+        RenderSystem.disableCull();
+        RenderSystem.disableBlend();
+        try {
+            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+            RenderSystem.setShaderTexture(0,SURFACES);
+            scene.mesh=Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_TEX_COLOR);
+            for(Player p:mc.level.players()) {
+                var type=Sparkler.lit(p);
+                if(type!=null && p.position().distanceToSqr(camera)<48*48 && !p.isInvisibleTo(mc.player)) scene.stick(p,type,camera,partial);
+            }
+            for(var show:SparkShow.active) if(show.plume() && show.origin.distanceToSqr(camera)<64*64) scene.tube(show,camera);
+            var built=scene.mesh.build();
+            if(built!=null) BufferUploader.drawWithShader(built);
+        } finally { RenderSystem.enableCull(); }
+        var self=mc.player;
+        if(mc.getCameraEntity()==self && !e.getCamera().isDetached() && !FirstPersonAPI.isEnabled() && !mc.options.hideGui
+                && Sparkler.lit(self)!=null) arm(self,camera,partial);
+    }
+
+    /** The fire also lights the hand and the person who holds it. */
+    public static int glow(Player p,int packed,float partial) {
+        var type=Sparkler.lit(p);
+        if(type==null) return packed;
+        int block=net.minecraft.client.renderer.LightTexture.block(packed),sky=net.minecraft.client.renderer.LightTexture.sky(packed);
+        return net.minecraft.client.renderer.LightTexture.pack(max(block,(int)(11*Sparkler.heat(type,Sparkler.age(p,partial)))),sky);
+    }
+    /** The bare arm that holds the stick, in place of the flat item. */
+    private static void arm(net.minecraft.client.player.LocalPlayer p,Vec3 camera,float partial) {
+        var mc=Minecraft.getInstance();
+        boolean main=Sparkler.main(p),right=holdingSpark(p,HumanoidArm.RIGHT);
+        Vec3 hand=Sparkler.grip(p,main,partial).subtract(camera),along=hand.subtract(Sparkler.elbow(p,main,partial).subtract(camera)).normalize();
+        var pose=new PoseStack();
+        pose.translate(hand.x,hand.y,hand.z);
+        pose.mulPose(new org.joml.Quaternionf().rotationTo(0,1,0,(float)along.x,(float)along.y,(float)along.z));
+        pose.scale(.42f,.42f,.42f);
+        // The fist closes around the paper a little above its end.
+        pose.translate(right?.375f:-.375f,-.69f,0);
+        var renderer=(net.minecraft.client.renderer.entity.player.PlayerRenderer)mc.getEntityRenderDispatcher().getRenderer(p);
+        var source=mc.renderBuffers().bufferSource();
+        int packed=glow(p,mc.getEntityRenderDispatcher().getPackedLightCoords(p,partial),partial);
+        if(right) renderer.renderRightHand(pose,source,packed,p); else renderer.renderLeftHand(pose,source,packed,p);
+        source.endBatch();
+    }
+
+    private static float ambient(net.minecraft.world.level.Level level,Vec3 at) {
+        return .15f+.85f*level.getMaxLocalRawBrightness(net.minecraft.core.BlockPos.containing(at))/15f;
+    }
+    /** A round, tapering rod. Stripes wind around it when the two colours differ. */
+    private void rod(Vec3 a,Vec3 b,double ra,double rb,int sides,int turn,int one,int two) {
+        Vec3 along=b.subtract(a).normalize(),u=along.cross(abs(along.y)>.9?new Vec3(1,0,0):new Vec3(0,1,0)).normalize(),w=along.cross(u);
+        double length=min(1,b.distanceTo(a)/6);
+        for(int i=0;i<sides;i++) {
+            double p=TAU*i/sides,q=TAU*(i+1)/sides;
+            Vec3 m=u.scale(cos(p)).add(w.scale(sin(p))),n=u.scale(cos(q)).add(w.scale(sin(q)));
+            int rgb=floorMod(i+turn,sides)*2<sides?one:two;
+            vertex(a.x+m.x*ra,a.y+m.y*ra,a.z+m.z*ra,m.x,m.y,m.z,0,(double)i/sides,rgb,1);
+            vertex(b.x+m.x*rb,b.y+m.y*rb,b.z+m.z*rb,m.x,m.y,m.z,length,(double)i/sides,rgb,1);
+            vertex(b.x+n.x*rb,b.y+n.y*rb,b.z+n.z*rb,n.x,n.y,n.z,length,(i+1.)/sides,rgb,1);
+            vertex(a.x+n.x*ra,a.y+n.y*ra,a.z+n.z*ra,n.x,n.y,n.z,0,(i+1.)/sides,rgb,1);
+            // Closed end
+            vertex(b.x,b.y,b.z,along.x,along.y,along.z,.5,.5,rgb,.8);vertex(b.x,b.y,b.z,along.x,along.y,along.z,.5,.5,rgb,.8);
+            vertex(b.x+m.x*rb,b.y+m.y*rb,b.z+m.z*rb,along.x,along.y,along.z,.4,.4,rgb,.8);
+            vertex(b.x+n.x*rb,b.y+n.y*rb,b.z+n.z*rb,along.x,along.y,along.z,.4,.6,rgb,.8);
+        }
+    }
+
+    private void stick(Player p,Novelty.Type type,Vec3 camera,float partial) {
+        boolean senko=type==Novelty.Type.SENKO,main=Sparkler.main(p);
+        double age=Sparkler.age(p,partial),front=Sparkler.front(type,age),heat=Sparkler.heat(type,age);
+        float base=ambient(p.level(),p.getEyePosition());
+        int dye=PAPERS[floorMod(Sparkler.paper(p),PAPERS.length)];
+        double from=senko?-.17:-.62;
+        int parts=senko?46:30;
+        Vec3 last=null;
+        double before=0;
+        for(int i=0;i<=parts;i++) {
+            double s=from+(front-from)*i/parts,left=front-s;
+            Vec3 at=Sparkler.point(p,main,type,s,partial).subtract(camera).scale(16);
+            double radius;
+            int one,two;
+            if(senko) {
+                // Flat coloured tail, tightly twisted neck, then the part that wraps the powder.
+                tile=WASHI;
+                radius=s<0?.075+.5*-s:s<.42?.075:.075+.055*ease(min(1,(s-.42)*9));
+                one=s<.42?dye:mix(0xe9dcc0,dye,.22);
+                two=s<.42?mix(dye,0xfff4e0,.62):0xcdb991;
+            } else if(s<.36) {
+                tile=OAK;
+                radius=.115;
+                one=two=0xd8b581;
+            } else {
+                // Printed paper tube, tied at the neck.
+                tile=WASHI;
+                radius=.27*min(1,.55+(s-.36)*14);
+                boolean band=floorMod((int)floor(s*26),4)==0;
+                one=type==Novelty.Type.RAINBOW?(band?0xe9e3d4:0xc9437f):(band?0xd8b24a:0x8d2f33);
+                two=type==Novelty.Type.RAINBOW?(band?0xe9e3d4:0x4a63b8):one;
+            }
+            // Scorched paper, then a brittle black end.
+            double char0=senko?.055:.07;
+            if(left<char0) {
+                double f=1-left/char0;
+                one=mix(mix(one,0x6b4326,min(1,f*1.7)),0x17120f,f*f);
+                two=mix(mix(two,0x5a3a22,min(1,f*1.7)),0x17120f,f*f);
+                if(senko) radius*=1-.42*f; else radius*=1-.10*f*(.6+.4*sin(i*2.7));
+            }
+            if(last!=null) {
+                double shine=heat*exp(-left*(senko?6:4.5));
+                light=(float)min(1.35,base+shine);
+                one=mix(one,mix(one,0xffb066,.55),shine*.8);two=mix(two,mix(two,0xffb066,.55),shine*.8);
+                rod(last,at,before,radius,senko?6:10,senko?i:type==Novelty.Type.RAINBOW?i/2:0,one,two);
+            }
+            last=at;before=radius;
+        }
+    }
+
+    /** Cardboard tube of a fountain, sooty at the mouth. It stays where it stood until the fire is out. */
+    private void tube(SparkShow show,Vec3 camera) {
+        Vec3 foot=show.origin.subtract(camera).subtract(show.along(.08)).scale(16),up=show.along(1);
+        double burn=(Sky.ticks-show.start)/20.;
+        light=(float)min(1.2,ambient(Minecraft.getInstance().level,show.origin)+(burn>0?.35:0));
+        double k=show.power>8?1.5:1,height=show.power>8?6.4:5;
+        int body=show.type==Novelty.Type.JET?0x3f7f8d:0xa8352f;
+        Vec3 base=foot.subtract(up.scale(show.power>8?height-1.4:0));
+        tile=PLAIN;
+        if(show.power<=8) rod(foot,foot.add(0,.5,0),1.9,1.9,8,0,0x2e2a28,0x2e2a28);
+        tile=WASHI;
+        rod(base,base.add(up.scale(height*.62)),k,k,10,0,body,body);
+        rod(base.add(up.scale(height*.62)),base.add(up.scale(height*.74)),k*1.02,k*1.02,10,0,0xe2c26a,0xe2c26a);
+        int soot=burn>0?0x2a221d:0xcbb58c;
+        rod(base.add(up.scale(height*.74)),base.add(up.scale(height)),k,k*.97,10,0,mix(body,soot,.6),mix(body,soot,.6));
     }
 
     // ---- geometry ----

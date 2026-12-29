@@ -2,11 +2,11 @@
 
 日本の夜空に打ち上げる花火を作る、Japanese Hot Springs シリーズの独立したMODです。Minecraft Java 1.21.1、NeoForge 21.1.268 以降、Java 21 向け。クライアントとサーバーの両方に導入してください。Japanese Hot Springs や Create は不要です。
 
-[0.2.1 JAR](dist/japanese-festivals-0.2.1.jar) ・ [SHA-256](dist/SHA256SUMS) ・ [開発ロードマップ](docs/roadmap.md)
+[0.3.0 JAR](dist/japanese-festivals-0.3.0.jar) ・ [SHA-256](dist/SHA256SUMS) ・ [開発ロードマップ](docs/roadmap.md)
 
 [全24種・7号数とスターマイン、仕掛け・手持ち・地上花火の作り方](docs/hanabi.md)
 
-![異なる号数の5玉をそろえたスターマイン](docs/starmine.png)
+![低い火の壁の上でスターマインが開くフィナーレ](docs/finale.png)
 
 ### クライアントの前提MOD
 
@@ -14,6 +14,18 @@
 - First Person Model の配布元が必須に指定している [Not Enough Animations](https://modrinth.com/mod/not-enough-animations/version/wu7rqD9A) も入れてください。1.12.8 で動作を確認しました。
 
 この2本は専用サーバーには不要です。Japanese Festivals の JAR には同梱していません。
+
+### 対応MOD（任意）
+
+入れなくても遊べます。入っていれば自動で連携します。
+
+- **Create / Ponder**　打ち上げ筒、スターマイン台、噴出花火台、製作道具、花火玉にカーソルを合わせて W キーを長押しすると、使い方と作り方を立体の場面で見られます。Create 6.0.10 と、同梱の Ponder 1.0.82 で確認しました。Create の設備による量産は今後の予定です。
+- **JEI・REI・EMI**　作業台のレシピに加えて、星掛け、玉皮づくり、玉込め、玉貼りの手作業も材料・道具・手順つきで表示します。JEI 19.76.1、REI 16.0.799、EMI 1.1.24 で確認しました。
+- **Media Systems**　[花火の音と連携します](#media-systems-と一緒に使う)。
+
+![Ponderで見るフィナーレの組み方](docs/ponder.png)
+
+クリエイティブモードでは、専用タブ「Japanese Festivals」に花火玉、道具、設備、仕掛け・手持ち花火がまとまっています。
 
 ![夜空に開く白菊、芯入牡丹と錦冠菊](docs/fireworks.png)
 
@@ -130,6 +142,10 @@
 
 筒は再利用できます。標準の5号は筒口から60ブロック上で開きます。花火が見える範囲は発射地点から320ブロック以内です。光の後に音が届くまでの時間は距離で変わります。バニラの花火やエリトラの挙動は変わりません。
 
+### フィナーレに火の壁を加える
+
+**噴出花火台**に噴水花火などを最大16本入れると、台の左右の地面へ自動で並び、約15秒間噴き上がります。噴水花火16本で幅およそ90ブロックです。スターマイン台を隣に付けると、低い火の壁と空の大玉が同時に始まります。[並べ方と5つの点火パターン](docs/hanabi.md#噴出花火台で大量に並べる)
+
 ![枝垂柳の火の粉](docs/willow.png)
 
 ## 星と火の粉
@@ -157,7 +173,7 @@
 
 - `./gradlew build` でビルドします。
 - 開発用クライアントでは、上記の前提MODを `run/mods/` に置きます。
-- `./gradlew runClient -Pshot` で撮影専用ワールドを作り、全24種類を打ち上げて撮影します。途中から再確認するには、型物からなら `-Pfollowup`、仕掛け・地上花火だけなら `-Pdisplays`、手持ち花火だけなら `-Phands` を追加します。撮影コードは配布版に含みません。
+- `./gradlew runClient -Pshot` で撮影専用ワールドを作り、全24種類を打ち上げて撮影します。途中から再確認するには、型物からなら `-Pfollowup`、仕掛け・地上花火だけなら `-Pdisplays`、手持ち花火だけなら `-Phands`、噴出花火台とフィナーレだけなら `-Pfinale` を追加します。`./gradlew runClient -Pguides` は専用タブ、Ponder の全場面、レシピ画面を順に開いて確認します。撮影コードは配布版に含みません。
 - `./gradlew runClient -Psky=0-24` で全24種の開花を2種ずつ、割れる直前から消えるまで連続撮影します。範囲は番号で絞れます。
 - `./gradlew runClient -Pshot -Pworkshop` で手作業の撮影と全24柄の制作テストを実行します。
 - `./gradlew runClient -Pacoustics` で音響テスト用ワールドを作り、音の到着時刻、昇り笛、反響、屋内、連発を確認します。

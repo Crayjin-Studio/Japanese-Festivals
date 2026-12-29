@@ -85,6 +85,8 @@ final class Salvo extends Block implements EntityBlock {
             setChanged();
             for(var shot:shots) PacketDistributor.sendToPlayersNear(server,null,worldPosition.getX(),
                 worldPosition.getY(),worldPosition.getZ(),320,shot);
+            // Ground racks standing against the battery light with it.
+            for(var side:Direction.Plane.HORIZONTAL) GroundRack.fire(server,worldPosition.relative(side));
             return true;
         }
     }

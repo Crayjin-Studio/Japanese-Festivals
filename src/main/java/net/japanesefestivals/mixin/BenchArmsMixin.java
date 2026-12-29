@@ -10,6 +10,7 @@ import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value=LivingEntityRenderer.class, priority=800)
@@ -21,5 +22,11 @@ abstract class BenchArmsMixin {
             MultiBufferSource buffers,int light,CallbackInfo ci) {
         if(entity instanceof Player p && ((LivingEntityRenderer<?,?>)(Object)this).getModel() instanceof PlayerModel<?> model)
             BenchScene.poseArms(p,model,pose,partial);
+    }
+
+    @ModifyVariable(method="render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+            at=@At("HEAD"),argsOnly=true)
+    private int japaneseFestivals$glow(int light,LivingEntity entity,float yaw,float partial) {
+        return entity instanceof Player p ? BenchScene.glow(p,light,partial):light;
     }
 }

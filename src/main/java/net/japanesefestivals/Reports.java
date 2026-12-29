@@ -91,7 +91,7 @@ final class Reports {
         return false;
     }
 
-    static void ground(Cue cue,Vec3 origin,float gain,float pitch) { schedule(origin,cue,gain,pitch,16); }
+    static void ground(Cue cue,Vec3 origin,float gain,float pitch,double reach) { schedule(origin,cue,gain,pitch,reach); }
 
     void emit(Cue cue,Vec3 source) {
         boolean burst=cue==BURST,big=burst && scale>=Caliber.TEN.scale;

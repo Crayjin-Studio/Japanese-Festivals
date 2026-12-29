@@ -57,6 +57,10 @@ public final class Sky {
 
     @EventBusSubscriber(modid=Festivals.ID,value=Dist.CLIENT,bus=EventBusSubscriber.Bus.MOD)
     static final class Device {
+        @SubscribeEvent
+        static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
+            if(net.neoforged.fml.ModList.get().isLoaded("ponder")) event.enqueueWork(PonderScenes::register);
+        }
         // The output device changed or resources were reloaded.
         @SubscribeEvent
         static void sound(net.neoforged.neoforge.client.event.sound.SoundEngineLoadEvent event) {
@@ -357,6 +361,28 @@ public final class Sky {
             RenderSystem.depthMask(true);
             RenderSystem.defaultBlendFunc();
             RenderSystem.disableBlend();
+        }
+    }
+
+    /** Draws bursts and fountains outside the world, for the miniature stage of a Ponder scene. */
+    static void miniature(Vec3 from,Vec3 across,Vec3 above,Runnable fire) {
+        eye=from;right=across;up=above;
+        detail=SparkShow.share=1;
+        RenderSystem.enableBlend();
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.disableCull();
+        try {
+            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+            RenderSystem.blendFunc(1,769);
+            RenderSystem.setShaderTexture(0,GLOW);
+            begin();
+            fire.run();
+            flush();
+        } finally {
+            RenderSystem.enableCull();
+            RenderSystem.depthMask(true);
+            RenderSystem.defaultBlendFunc();
         }
     }
 
