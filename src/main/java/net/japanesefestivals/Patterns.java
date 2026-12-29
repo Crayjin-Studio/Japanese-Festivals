@@ -66,6 +66,7 @@ final class Patterns {
                 peony(84,12,GREEN,2.1);
             }
             case WILLOW -> willow();
+            case GOLDEN_WEEP -> weep();
             case NISHIKI -> {
                 // A softer break, then two or three normal lifetimes of gold hanging in the air.
                 sphere(214,29,4.4,5.2,BROCADE,s->s.sink(4.7).tail(1.75,0xffb052,1.25).size(.8+.25*r.nextDouble())
@@ -151,6 +152,17 @@ final class Patterns {
             Vec3 d=new Vec3(Math.cos(a)*out,.62*Math.sqrt(1-.8*out*out)+.12*r.nextGaussian(),Math.sin(a)*out);
             star(d,27*wobble(.1),2.6,6.6+.5*r.nextGaussian(),0xffa650).sink(7.2+.6*r.nextGaussian())
                 .size(.86+.2*r.nextDouble()).wane(.4).ignite(.03+.1*r.nextDouble()).tail(3.6,0xff9c45,1.7).glow=.8;
+        }
+    }
+
+    // The long brocade of a finale: a full round break of charcoal stars with little oxidiser. They burn two to three
+    // times as long as other stars, so the sphere bends over, and its threads come down almost to the ground.
+    private void weep() {
+        double turn=r.nextDouble()*Math.TAU;
+        for(int i=0;i<264;i++) {
+            Vec3 d=Bloom.direction(i,264,i*2.399963+turn+r.nextGaussian()*.09);
+            star(d,47*wobble(.045),5,10.6*wobble(.05),0xffcf94).sink(5.3*wobble(.07)).size(.56+.18*r.nextDouble()).drift(.16*r.nextGaussian())
+                .wane(.3).tail(3.8,0xffb974,3).end(i%3==0?End.BLINK:End.PLAIN).glow=.8;
         }
     }
 

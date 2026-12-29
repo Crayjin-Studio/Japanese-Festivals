@@ -73,7 +73,8 @@ public class Festivals {
         SMILE(DyeColor.BLUE),
         GIANT_SPARKLER(DyeColor.BROWN),
         DRAGON(DyeColor.GREEN),
-        RISING_FLOWERS(DyeColor.CYAN);
+        RISING_FLOWERS(DyeColor.CYAN),
+        GOLDEN_WEEP(DyeColor.BLACK);
 
         final DyeColor dye;
         Shell(DyeColor dye) { this.dye=dye; }

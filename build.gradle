@@ -17,12 +17,14 @@ neoForge {
             // A second game folder, for testing beside other mods
             if (project.hasProperty("gameDir")) gameDirectory = file(project.property("gameDir"))
             if (project.hasProperty("shot")) systemProperty "festival.shot", "true"
-            if (project.hasProperty("sky")) { systemProperty "festival.shot", "true"; systemProperty "festival.sky", project.property("sky") ?: "0-24" }
+            if (project.hasProperty("sky")) { systemProperty "festival.shot", "true"; systemProperty "festival.sky", project.property("sky") ?: "0-25" }
             if (project.hasProperty("followup")) systemProperty "festival.followup", "true"
             if (project.hasProperty("hands")) systemProperty "festival.hands", "true"
             if (project.hasProperty("displays")) systemProperty "festival.displays", "true"
             if (project.hasProperty("guides")) { systemProperty "festival.shot", "true"; systemProperty "festival.guides", "true" }
             if (project.hasProperty("finale")) systemProperty "festival.finale", "true"
+            if (project.hasProperty("bank")) { systemProperty "festival.shot", "true"; systemProperty "festival.bank", project.property("bank") }
+            if (project.hasProperty("bankLength")) systemProperty "festival.bankLength", project.property("bankLength")
             if (project.hasProperty("workshop")) systemProperty "festival.workshop", "true"
             if (project.hasProperty("acoustics")) { systemProperty "festival.shot", "true"; systemProperty "festival.acoustics", "true" }
         }

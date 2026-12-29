@@ -25,8 +25,8 @@ import static net.japanesefestivals.Festivals.*;
  * a finale has a low wall of fire under the aerial shells. Touching racks and starmine batteries fire together.
  */
 final class GroundRack extends Block implements EntityBlock {
-    enum Mode { WALL, CHASE, CENTRE, FAN, CROSS }
-    static final int LIMIT=16,GROUP=8,SPAN=168;
+    enum Mode { WALL, CHASE, CENTRE, FAN, CROSS, FROM_LEFT, FROM_RIGHT, WAVE }
+    static final int LIMIT=16,GROUP=8,SPAN=168,BANK=208;
     static final DirectionProperty FACING=BlockStateProperties.HORIZONTAL_FACING;
     static final IntegerProperty LOAD=IntegerProperty.create("load",0,4);
     private static final VoxelShape BODY=box(0,0,0,16,10,16);
@@ -56,6 +56,10 @@ final class GroundRack extends Block implements EntityBlock {
             case WHEEL -> 7;
             case FOUNTAIN -> 5.5;
             case JET -> 4.5;
+            // Neighbouring fans cross above the gap between them.
+            case TIGER_TAIL -> 13;
+            case STAR_BOUQUET -> 11;
+            case CRACKLE_FLOWERS -> 10;
             default -> 4;
         };
     }
@@ -121,32 +125,52 @@ final class GroundRack extends Block implements EntityBlock {
     }
 
     static List<Shot> plan(ServerLevel level,BlockPos centre,Direction right,Mode mode,List<Novelty.Type> loads) {
-        var order=weave(loads);
-        int n=order.size();
-        double total=order.stream().mapToDouble(GroundRack::width).sum(),scale=Math.min(1,SPAN/total),edge=-total/2;
+        var pieces=weave(loads);
+        int n=pieces.size();
+        double total=pieces.stream().mapToDouble(GroundRack::width).sum(),scale=Math.min(1,(pieces.stream().anyMatch(Novelty.Type::fired)?BANK:SPAN)/total),edge=-total/2;
         int axis=right.getCounterClockWise().get2DDataValue();
         var shots=new ArrayList<Shot>();
         for(int i=0;i<n;i++) {
-            var type=order.get(i);
-            boolean tube=tube(type),fan=mode==Mode.FAN && tube;
+            var type=pieces.get(i);
+            boolean fired=type.fired(),tube=tube(type),turn=mode.ordinal()>=Mode.FROM_LEFT.ordinal();
+            boolean fan=mode==Mode.FAN && (tube || fired) || turn && tube;
             double lane=n==1?0:2.*i/(n-1)-1,at=(edge+width(type)/2)*scale;
             edge+=width(type);
-            int delay=switch(mode) {
-                case CHASE -> i*Math.max(1,Math.min(5,80/n));
-                case CENTRE -> (int)Math.round(Math.abs(lane)*Math.min(60,n*2.5));
+            // Ticks between the first and the last piece of the row, and the turn of this one.
+            double step=Math.min(5,(fired?56.:80.)/n);
+            int span=(int)Math.round(switch(mode) {
+                case CHASE -> (n-1)*(double)Math.max(1,Math.min(5,80/n));
+                case CENTRE -> Math.min(60,n*2.5);
+                case FROM_LEFT,FROM_RIGHT,WAVE -> (n-1)*step;
                 default -> 0;
-            };
-            int lean=!tube?0:switch(mode) {
-                case FAN -> (int)Math.round(lane*52);
-                case CROSS -> i%2==0?24:-24;
+            });
+            int delay=(int)Math.round(span*switch(mode) {
+                case CENTRE -> Math.abs(lane);
+                case FROM_RIGHT -> (1-lane)/2;
+                // A fountain burns only once, so a wave of them closes in from both ends.
+                case WAVE -> fired?(1+lane)/2:1-Math.abs(lane);
+                default -> n==1?0:(1+lane)/2;
+            });
+            int lean=!tube && !fired?0:fan?(int)Math.round(lane*52):switch(mode) {
+                case CROSS -> (i%2==0?1:-1)*(fired?31:24);
                 default -> 0;
             };
             // A fan opens from the rack. Longer fans stand on several feet so the tubes do not share one point.
             if(fan) at=lane*Math.min(18,(n-1)*.35);
-            int power=!tube?0:type==Novelty.Type.JET?19:fan?30:26;
+            int power=switch(type) {
+                case FOUNTAIN -> fan?30:26;
+                case JET -> 19;
+                case TIGER_TAIL -> fan?36:30;
+                case STAR_BOUQUET -> fan?27:21;
+                case CRACKLE_FLOWERS -> fan?24:18;
+                default -> 0;
+            };
+            var order=mode==Mode.FROM_LEFT?Volley.Order.RIGHTWARD:mode==Mode.FROM_RIGHT?Volley.Order.LEFTWARD:mode==Mode.WAVE?Volley.Order.WAVE
+                :mode==Mode.FAN?Volley.Order.SINGLE:mode==Mode.CROSS?Volley.Order.NARROW:Volley.Order.TOGETHER;
+            if(fired && !order.aimed()) lean=span;
             // Tall and short tubes alternate, which keeps the top edge of the wall alive.
             if(tube && !fan && i%2==1) power-=5;
-            shots.add(new Shot(stand(level,centre,right,at),-1-type.ordinal(),level.random.nextLong(),delay,lean,power,axis));
+            shots.add(new Shot(stand(level,centre,right,at),-1-type.ordinal(),level.random.nextLong(),delay,lean,power,fired?axis+4*order.ordinal():axis));
         }
         return shots;
     }

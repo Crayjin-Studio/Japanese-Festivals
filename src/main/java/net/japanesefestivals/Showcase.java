@@ -216,7 +216,7 @@ public class Showcase {
                 w.start-=60;
                 if(i==12) {
                     var stars=inv.getItem(0);
-                    inv.setItem(0,Festivals.STARS.get().ofDesign((k+1)%24));
+                    inv.setItem(0,Festivals.STARS.get().ofDesign((k+1)%Festivals.SHELLS.size()));
                     w.use(player,hit);
                     if(w.stage!=BenchWork.Stage.FIRST || inv.getItem(0).isEmpty()) throw new IllegalStateException("Mixed designs");
                     inv.setItem(0,stars);
@@ -284,6 +284,7 @@ public class Showcase {
         if(Boolean.getBoolean("festival.acoustics")) { acoustics(mc);return; }
         if(System.getProperty("festival.sky")!=null) { bloom(mc);return; }
         if(Boolean.getBoolean("festival.guides")) { ShowcaseGuides.tick(mc);return; }
+        if(System.getProperty("festival.bank")!=null && t>40) { bank(mc,t-40);return; }
         if(Boolean.getBoolean("festival.finale") && t>40) { finale(mc,t-40);return; }
         if(t==20) {
             mc.options.hideGui=true;
@@ -470,6 +471,51 @@ public class Showcase {
         if(java.util.Set.of(1360,1500,1870,92,99,113,321,334,347,569,616,811,850,1112,1140,1380,1432,1466,1610,1750,1854,1920).contains(u))
             Screenshot.grab(mc.gameDirectory,"festival"+u+".png",mc.getMainRenderTarget(),System.out::println);
         if(u>=1960 || (u>=1200 && Boolean.getBoolean("festival.displays"))) mc.stop();
+    }
+
+    /** Fired ground pieces, one layout after another: "type:mode[:shells[:racks]]", or "type:solo" for one placed by hand. */
+    static void bank(Minecraft mc,int k) {
+        var cases=System.getProperty("festival.bank").split(",");
+        if(k==1) {
+            mc.options.hideGui=true;
+            for(String command:new String[]{"time set midnight","weather clear","gamemode spectator @p","tp @p 0.5 -57 112 180 -13"}) mc.player.connection.sendCommand(command);
+        }
+        int length=Integer.getInteger("festival.bankLength",130),which=(k-20)/length,f=(k-20)%length;
+        if(k<20) return;
+        if(which>=cases.length) { mc.stop();return; }
+        var part=cases[which].split(":");
+        var type=Novelty.Type.valueOf(part[0].toUpperCase(java.util.Locale.ROOT));
+        boolean solo=part[1].equals("solo");
+        if(f==0) {
+            SparkShow.clear();
+            Sky.shells.clear();
+            mc.player.connection.sendCommand(solo?"tp @p 0.5 -58 38 180 -10":part.length>2?"tp @p 0.5 -57 125 180 -22":"tp @p 0.5 -57 112 180 -13");
+        }
+        if(f==5) mc.getSingleplayerServer().execute(()->{
+            var level=mc.getSingleplayerServer().overworld();
+            var hub=new BlockPos(0,-60,10);
+            if(solo) {
+                Festivals.receive.accept(new Festivals.Shot(hub.below(),-1-type.ordinal(),5,0,0,0,Direction.NORTH.get2DDataValue()));
+                return;
+            }
+            level.setBlockAndUpdate(hub,Festivals.GROUND.get().defaultBlockState().setValue(GroundRack.FACING,Direction.NORTH));
+            var rack=(GroundRack.Rack)level.getBlockEntity(hub);
+            rack.mode=GroundRack.Mode.valueOf(part[1].toUpperCase(java.util.Locale.ROOT));
+            rack.add(type,16);
+            // A fourth part gives the number of racks in the row.
+            if(part.length>3) for(int i=1;i<Integer.parseInt(part[3]);i++) {
+                level.setBlockAndUpdate(hub.east(i),Festivals.GROUND.get().defaultBlockState());
+                ((GroundRack.Rack)level.getBlockEntity(hub.east(i))).add(type,16);
+            }
+            long began=System.nanoTime();
+            if(!GroundRack.fire(level,hub)) throw new IllegalStateException("Bank "+cases[which]);
+            if(part.length>2 && !part[2].isEmpty()) for(int i=-2;i<=2;i++) Festivals.receive.accept(new Festivals.Shot(hub.offset(i*34,0,-20),Integer.parseInt(part[2]),90+i,Math.abs(i)*4,0,0,0));
+            System.out.println("Bank OK "+cases[which]+" "+(System.nanoTime()-began)/1000000+" ms");
+        });
+        if(java.util.Set.of(12,17,22,28,35,43,52,62,75,90,110,128,160,200,240,280,330,380).contains(f)) {
+            Screenshot.grab(mc.gameDirectory,"bank"+which+"-"+String.format("%03d",f)+".png",mc.getMainRenderTarget(),System.out::println);
+            System.out.println("Bank frame "+which+" "+f+" fps "+mc.getFps()+" draw ms "+SparkShow.cost/1e6);
+        }
     }
 
     /** Ground racks: loading, saving, every layout, and a finale together with a starmine battery. */

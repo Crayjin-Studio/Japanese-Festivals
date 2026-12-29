@@ -16,8 +16,11 @@ import static net.japanesefestivals.Festivals.*;
 final class Novelty extends Item {
     enum Type {
         NIAGARA, LETTERS, PICTURE, WHEEL, FOUNTAIN, ARCH, JET, MOUSE,
-        SENKO, SUSUKI, RAINBOW;
+        SENKO, SUSUKI, RAINBOW,
+        TIGER_TAIL, STAR_BOUQUET, CRACKLE_FLOWERS;
         boolean handheld() { return this==SENKO || this==SUSUKI || this==RAINBOW; }
+        /** Shot from a fan of tubes instead of burning in one place. */
+        boolean fired() { return this==TIGER_TAIL || this==STAR_BOUQUET || this==CRACKLE_FLOWERS; }
     }
     final Type type;
     Novelty(Type type) { super(new Properties().stacksTo(16));this.type=type; }

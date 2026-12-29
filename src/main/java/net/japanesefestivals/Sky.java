@@ -137,6 +137,11 @@ public final class Sky {
             double k=caliber.scale;
             stars.forEach(s->s.scale(k));
             fire.forEach(s->s.scale(Math.pow(k,.85)));
+            // Threads that would reach the ground go out just above it.
+            if(kind==GOLDEN_WEEP) for(var s:stars) {
+                double floor=base.y+3+9*rng.nextDouble()*k;
+                while(s.life>2 && s.at(center,s.life).y<floor) s.life-=.1;
+            }
             florets.replaceAll(f->{
                 f.petals.forEach(s->s.scale(k));
                 return new Floret(f.delay<0?f.origin:center.lerp(f.origin,k),f.delay,f.color,f.flash*Math.pow(k,.8),f.petals);
@@ -184,6 +189,7 @@ public final class Sky {
             switch(kind) {
                 case NISHIKI -> { if(at(cue,1.7)) reports.emit(SIZZLE,center); }
                 case WILLOW,SILVER_FALLS,PALM -> { if(at(cue,1.1)) reports.emit(SIZZLE,center); }
+                case GOLDEN_WEEP -> { if(at(cue,1.4) || at(cue,4) || at(cue,6.4)) reports.emit(SIZZLE,center.add(0,-2.5*(cue-caliber.riseTicks)/20.,0)); }
                 case SENRIN -> { if(at(cue,1)) reports.emit(VOLLEY,center); }
                 case BEES,WANDERERS -> { if(at(cue,.3)) reports.emit(SWARM,center); }
                 case GIANT_SPARKLER -> { if(at(cue,.25) || at(cue,1.5)) reports.emit(CRACKLE,center); }
@@ -200,16 +206,18 @@ public final class Sky {
         Vec3 rise(double t) {
             double r=kind==DRAGON?Math.sin(Math.PI*Math.min(1,t*1.05))*2.3:0;
             double sway=.16*Math.sin(t*5+(seed&7));
+            // The silver rising tail of a finale shell wavers: its comet burns unevenly and is pushed aside.
+            if(kind==GOLDEN_WEEP) sway+=Math.min(1,t*4)*Math.sqrt(caliber.scale)*(.5*Math.sin(t*19+(seed&15))+.34*Math.sin(t*43+(seed>>4&15)));
             return base.lerp(center,t*(2-t)).add(sway+r*Math.cos(27*t),0,sway*.6+r*Math.sin(27*t));
         }
 
         private void climb(double age,double flight) {
             // A rising comet for the shells that have one, a thread of sparks for the others.
-            boolean comet=kind==PALM || kind==DRAGON || kind==RISING_FLOWERS;
-            int ember=kind==DRAGON?0xe9f1ff:kind==SILVER_FALLS || kind==BEES?0xdfe6f2:0xffb26a;
-            double span=kind==DRAGON?1.5:comet?1.25:.62,wide=(comet?.34:.115)*Math.sqrt(caliber.scale);
+            boolean comet=kind==GOLDEN_WEEP || kind==PALM || kind==DRAGON || kind==RISING_FLOWERS;
+            int ember=kind==DRAGON || kind==GOLDEN_WEEP?0xe9f1ff:kind==SILVER_FALLS || kind==BEES?0xdfe6f2:0xffb26a;
+            double span=kind==DRAGON?1.5:comet?1.25:.62,wide=(kind==GOLDEN_WEEP?.62:comet?.34:.115)*Math.sqrt(caliber.scale);
             if(age>flight+span) return;
-            int parts=kind==DRAGON?44:22;
+            int parts=kind==DRAGON || kind==GOLDEN_WEEP?44:22;
             double step=span/parts;
             Vec3 q=null;
             double before=0;
@@ -367,7 +375,7 @@ public final class Sky {
     /** Draws bursts and fountains outside the world, for the miniature stage of a Ponder scene. */
     static void miniature(Vec3 from,Vec3 across,Vec3 above,Runnable fire) {
         eye=from;right=across;up=above;
-        detail=SparkShow.share=1;
+        detail=SparkShow.share=Volley.keep=Volley.loose=Volley.flare=1;
         RenderSystem.enableBlend();
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false);

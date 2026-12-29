@@ -77,7 +77,7 @@ final class ShowcaseGuides {
         }
         private static net.createmod.ponder.foundation.ui.PonderUI ui;
         static boolean tick(Minecraft mc,int f) {
-            if(scene>items().size()) return true;
+            if(scene>items().size()+1) return true;
             if(ui==null || ui.getActiveScene().isFinished() || age>1200) {
                 if(ui!=null) {
                     shoot(mc,"ponder"+scene+"-end");
@@ -86,15 +86,15 @@ final class ShowcaseGuides {
                 }
                 scene++;
                 age=0;
-                if(scene>items().size()) return true;
-                // The rack has a second scene.
-                if(scene==items().size()) {
+                if(scene>items().size()+1) return true;
+                // The rack has three scenes.
+                if(scene>=items().size()) {
                     ui=net.createmod.ponder.foundation.ui.PonderUI.of(items().get(2));
                     mc.setScreen(ui);
                     try {
                         var scroll=net.createmod.ponder.foundation.ui.PonderUI.class.getDeclaredMethod("scroll",boolean.class);
                         scroll.setAccessible(true);
-                        scroll.invoke(ui,true);
+                        for(int i=items().size();i<=scene;i++) scroll.invoke(ui,true);
                     } catch(ReflectiveOperationException e) { throw new IllegalStateException(e); }
                 } else {
                     ui=net.createmod.ponder.foundation.ui.PonderUI.of(items().get(scene));

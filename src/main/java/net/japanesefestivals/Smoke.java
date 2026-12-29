@@ -19,6 +19,7 @@ final class Smoke {
     private final Vec3 center;
     private final long born;
     private final List<Puff> puffs = new ArrayList<>();
+    private boolean low;
 
     private record Puff(Vec3 offset, double size, double angle, double spin, double buoyancy) {}
 
@@ -46,6 +47,20 @@ final class Smoke {
 
     }
 
+    /** Low smoke of a ground battery. It stays below the shells and takes the colour of the fire in it. */
+    static void bank(Vec3 base,double power) {
+        if(clouds.stream().filter(c->c.low).count()>=20 || clouds.size()>=LIMIT) return;
+        clouds.add(new Smoke(base,power));
+    }
+    private Smoke(Vec3 base,double power) {
+        center=base;
+        born=ticks;
+        low=true;
+        var rng=new Random(ticks*31+base.hashCode());
+        for(int i=0;i<11;i++) puffs.add(new Puff(new Vec3(rng.nextGaussian()*power*.16,(.05+.5*rng.nextDouble())*power,rng.nextGaussian()*power*.13),
+            power*(.17+.1*rng.nextDouble()),rng.nextDouble()*6.28,rng.nextGaussian()*.12,.3+.5*rng.nextDouble()));
+    }
+
     /** Lift charge smoke rolls out of the tube and hangs around it. */
     static void muzzle(Vec3 base,double scale) {
         var rng=MC.level.random;
@@ -68,10 +83,10 @@ final class Smoke {
         List<Light> lights = new ArrayList<>();
         for (var b : shells) {
             double age = (now-b.start-b.caliber.riseTicks)/20;
-            if (age<0 || age>4) continue;
+            if (age<0 || age>(b.kind==GOLDEN_WEEP?11:4)) continue;
             double flash = 2.6*Math.exp(-7*age);
             if (flash>.005) lights.add(new Light(b.center,0,flash,0xffd3a5));
-            double power = .4*Math.exp(-1.1*age)*Math.min(1,age*12);
+            double power = .4*Math.exp((b.kind==GOLDEN_WEEP?-.22:-1.1)*age)*Math.min(1,age*12);
             if (b.kind==SENRIN) {
                 // Sample a few local lights to limit the cost of simultaneous volleys.
                 for (int i=0;i<b.florets.size();i+=4) {
@@ -93,6 +108,14 @@ final class Smoke {
                 if(local<star.life) lights.add(new Light(b.center,reach,part,local<star.turn?star.color:star.tip));
                 if(count==1) break;
             }
+        }
+
+        // Every station of a long row would cost too much, so a few of them light the whole bank.
+        var firing=SparkShow.active.stream().filter(s->s.volley!=null && now>=s.start).toList();
+        for(int i=0,step=Math.max(1,firing.size()/10);i<firing.size();i+=step) {
+            var show=firing.get(i);
+            var glare=show.volley.glare((now-show.start)/20);
+            if(glare!=null && glare.getValue()>.01) lights.add(new Light(show.volley.middle(),0,glare.getValue(),glare.getKey()));
         }
 
         // The density sprite has opaque alpha. Multiply the background by its transmission,

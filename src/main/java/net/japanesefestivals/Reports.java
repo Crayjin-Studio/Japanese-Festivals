@@ -91,6 +91,8 @@ final class Reports {
         return false;
     }
 
+    /** Enough sources play already. Ground fire gives way to the shells. */
+    static boolean crowded() { return voices.size()>72; }
     static void ground(Cue cue,Vec3 origin,float gain,float pitch,double reach) { schedule(origin,cue,gain,pitch,reach); }
 
     void emit(Cue cue,Vec3 source) {

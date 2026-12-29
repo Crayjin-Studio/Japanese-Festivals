@@ -27,6 +27,8 @@ final class SparkShow {
     /** Fountains: height of the plume in blocks, and how far it leans along the row, in radians. */
     final double power,lean;
     private final double speed;
+    /** Set for the pieces that shoot. */
+    final Volley volley;
     Vec3 mouse;
     double heading;
 
@@ -34,22 +36,26 @@ final class SparkShow {
         type=Novelty.Type.values()[-shot.kind()-1];
         this.start=start;
         seed=shot.seed();
-        axis=Vec3.atLowerCornerOf(Direction.from2DDataValue(shot.axis()).getClockWise().getNormal());
-                heading=unit(19)*Math.TAU;
+        axis=Vec3.atLowerCornerOf(Direction.from2DDataValue(shot.axis()&3).getClockWise().getNormal());
+        heading=unit(19)*Math.TAU;
         boolean staged=shot.dz()>0;
         // The mouth of a tube standing on the ground, or of one set in a rack.
-        origin=mouse=Vec3.atBottomCenterOf(shot.pos().above()).add(0,!staged && plume()?.31:.08,0);
-        power=staged?shot.dz():type==JET?4.6:7;
-        lean=Math.toRadians(shot.dx());
+        origin=mouse=Vec3.atBottomCenterOf(shot.pos().above()).add(0,!staged && (plume() || type.fired())?.31:.08,0);
+        power=staged?shot.dz():type==JET?4.6:type==TIGER_TAIL?18:type==STAR_BOUQUET?13:type==CRACKLE_FLOWERS?11:7;
+        // The upper bits of the axis tell how a fan opens. Full fans carry the length of the row's turn as "dx".
+        var orders=Volley.Order.values();
+        var order=staged?orders[Math.min((shot.axis()&255)>>2,orders.length-1)]:Volley.Order.SOLO;
+        lean=!type.fired() || order.aimed()?Math.toRadians(shot.dx()):0;
+        volley=type.fired()?new Volley(type,order,origin,axis,power,lean,seed,shot.delay()/20.,order.aimed()?shot.delay()/20.:shot.dx()/20.):null;
         speed=muzzle(power);
-        duration=type==MOUSE?95:plume()?staged?300:type==JET?160:235:235;
+        duration=volley!=null?volley.duration:type==MOUSE?95:plume()?staged?300:type==JET?160:235:235;
     }
     boolean plume() { return type==FOUNTAIN || type==JET; }
     static boolean valid(int kind) {
         int n=-kind-1;
         return n>=0 && n<Novelty.Type.values().length && !Novelty.Type.values()[n].handheld();
     }
-    static void clear() { active.clear();Sparkler.clear(); }
+    static void clear() { active.clear();Volley.silence();Sparkler.clear(); }
     static void start(Festivals.Shot shot) {
         if(!valid(shot.kind())) return;
         if(active.size()>=LIMIT) active.removeFirst();
@@ -60,12 +66,13 @@ final class SparkShow {
         Sparkler.tick();
         active.removeIf(s->ticks-s.start>=s.duration);
         int burning=0,index=0;
-        for(var s:active) if(ticks>=s.start) burning++;
+        for(var s:active) if(ticks>=s.start && s.volley==null) burning++;
         // A long row shares a few voices spread along it. Neighbours would only repeat the same hiss.
         int share=(burning+7)/8;
         for(var s:active) {
             int t=(int)(ticks-s.start);
             if(t<0) continue;
+            if(s.volley!=null) { s.volley.tick(t);continue; }
             if(s.type==MOUSE) {
                 s.heading+=.36*Math.sin(t*.4)+.19+(s.unit(t)-.5)*.32;
                 Vec3 next=s.mouse.add(.24*Math.cos(s.heading),0,.24*Math.sin(s.heading));
@@ -87,6 +94,7 @@ final class SparkShow {
             if(t%46==2) Reports.ground(Festivals.Cue.SIZZLE,s.mouse.add(0,s.type==NIAGARA?6:1,0),gain*(s.type==NIAGARA?.62f:s.type==MOUSE?.34f:.44f),tone*(s.type==NIAGARA?.84f:1.1f),reach);
             if(t%51==25) Reports.ground(Festivals.Cue.CRACKLE,s.mouse,gain*(s.type==NIAGARA?.3f:.2f),tone*1.15f,reach);
         }
+        Volley.report();
     }
     private double unit(int i) {
         long x=seed+i*0x9e3779b97f4a7c15L;
@@ -101,11 +109,28 @@ final class SparkShow {
     }
     static void draw(float partial) {
         long began=System.nanoTime();
-        int plumes=0;
-        for(var show:active) if(show.plume() && ticks>=show.start) plumes++;
+        int plumes=0,stars=0,crackle=0,flashes=0;
+        for(var show:active) if(ticks>=show.start) {
+            if(show.plume()) plumes++;
+            if(show.volley!=null) {
+                double t=(ticks-show.start+partial)/20.;
+                stars+=show.volley.burning(t);
+                crackle+=show.volley.crackling(t);
+                flashes+=show.volley.flashing(t);
+            }
+        }
+        Volley.loose=Math.clamp(1800./Math.max(1,stars),.25,1);
+        Volley.flare=Math.clamp(90./Math.max(1,flashes),.12,1);
+        Volley.keep=Math.clamp(8000./Math.max(1,crackle),.12,1);
         // One budget for the whole row: many plumes overlap on screen, so each needs fewer sparks.
         share=Math.clamp(20000./(PLUME*Math.max(1,plumes)),.12,1)*Math.sqrt(detail);
-        for(var show:active) if(show.origin.distanceToSqr(eye)<300*300) show.render((ticks-show.start+partial)/20.);
+        double whole=detail;
+        for(var show:active) if(show.origin.distanceToSqr(eye)<300*300) {
+            // Comets of a row share one budget too, together with the shells above.
+            detail=show.volley==null?whole:whole*Math.clamp(170./Math.max(1,stars),.2,1);
+            show.render((ticks-show.start+partial)/20.);
+        }
+        detail=whole;
         Sparkler.draw(partial);
         cost=System.nanoTime()-began;
     }
@@ -117,6 +142,7 @@ final class SparkShow {
     void render(double t) {
         double remaining=duration/20.-t;
         if(t<0 || remaining<=0) return;
+        if(volley!=null) { volley.draw(t);return; }
         if(plume()) { plume(t,remaining);return; }
         if(type==PICTURE || type==LETTERS) {
             String[] rows=type==PICTURE?FISH:FESTIVAL;

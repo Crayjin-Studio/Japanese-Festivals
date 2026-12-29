@@ -47,6 +47,7 @@ final class PonderScenes implements PonderPlugin {
         for(var type:Novelty.Type.values()) if(GroundRack.accepts(type)) ground.add(NOVELTIES.get(type.ordinal()).getId());
         helper.forComponents(ground)
             .addStoryBoard("plate_9",PonderScenes::rack,TAG)
+            .addStoryBoard("plate_9",PonderScenes::fans,TAG)
             .addStoryBoard("plate_9",PonderScenes::finale,TAG);
         helper.forComponents(SALVO_ITEM.getId()).addStoryBoard("plate_9",PonderScenes::finale,TAG);
         helper.forComponents(TRAY_ITEM.getId(),SCOOP.getId(),STARS.getId(),BENCH_ITEM.getId()).addStoryBoard("plate_5",PonderScenes::stars,TAG);
@@ -112,6 +113,13 @@ final class PonderScenes implements PonderPlugin {
         scene.addInstruction(s->{
             var show=new SparkShow(new Shot(UNDER,-1-type.ordinal(),seed,0,lean,power,Direction.NORTH.get2DDataValue()),0);
             s.addElement(new Miniature(foot,scale,wait+show.duration/20.,t->show.render(t-wait)));
+        });
+    }
+    /** A battery that keeps firing its fans. "Phase" is its turn in a row that takes "span" ticks to pass. */
+    private static void battery(SceneBuilder scene,Vec3 foot,double scale,Novelty.Type type,int power,Volley.Order order,int phase,int span,long seed) {
+        scene.addInstruction(s->{
+            var show=new SparkShow(new Shot(UNDER,-1-type.ordinal(),seed,phase,span,power,Direction.NORTH.get2DDataValue()+4*order.ordinal()),0);
+            s.addElement(new Miniature(foot,scale,(phase+show.duration)/20.,t->show.render(t-phase/20.)));
         });
     }
     private static void open(SceneBuilder scene,String name,String title,int size) {
@@ -197,7 +205,7 @@ final class PonderScenes implements PonderPlugin {
         }
         say(scene,60,top,"One rack takes 16 fountains or other ground pieces. A whole stack goes in at once");
         scene.overlay().showControls(top,Pointing.DOWN,50).rightClick().whileSneaking();
-        say(scene,70,top,"Sneak and right-click with an empty hand to choose the layout: wall, chase, from the center, fan or crossed");
+        say(scene,70,top,"Sneak and right-click with an empty hand to choose the layout: wall, chase, from the center, fan, crossed, or fans that open in order");
         scene.effects().indicateRedstone(pos);
         scene.world().modifyBlock(pos,s->s.setValue(GroundRack.LOAD,0),false);
         for(int i=-4;i<=4;i++) fountain(scene,util.vector().of(4.5+i*.95,1,4.5),.105,Novelty.Type.FOUNTAIN,i%2==0?26:21,0,0,i*17+200);
@@ -205,6 +213,33 @@ final class PonderScenes implements PonderPlugin {
         scene.idle(215);
         for(int i=-4;i<=4;i++) fountain(scene,top.add(i*.06,0,0),.115,i%2==0?Novelty.Type.FOUNTAIN:Novelty.Type.JET,i%2==0?30:19,i*13,0,i*17+400);
         say(scene,80,top,"In the fan layout the tubes stay together and lean outwards");
+        scene.idle(60);
+        scene.markAsFinished();
+    }
+
+    private static void fans(SceneBuilder scene,SceneBuildingUtil util) {
+        open(scene,"ground_fans","Fans of comets, stars and crackle",9);
+        scene.scaleSceneView(.68f);
+        scene.setSceneOffsetY(-2f);
+        var pos=util.grid().at(4,1,4);
+        var top=util.vector().topOf(pos).add(0,-.2,0);
+        place(scene,util,pos,GROUND.get().defaultBlockState());
+        scene.idle(12);
+        click(scene,top,45,NOVELTIES.get(Novelty.Type.TIGER_TAIL.ordinal()).get());
+        for(int n=1;n<=4;n++) {
+            int load=n;
+            scene.world().modifyBlock(pos,s->s.setValue(GroundRack.LOAD,load),false);
+            scene.idle(4);
+        }
+        say(scene,60,top,"Tiger tails, star bouquets and crackling florets each fire a whole fan, again and again");
+        scene.effects().indicateRedstone(pos);
+        scene.world().modifyBlock(pos,s->s.setValue(GroundRack.LOAD,0),false);
+        for(int i=0;i<5;i++) battery(scene,util.vector().of(1.1+i*1.7,1,4.5),.115,Novelty.Type.TIGER_TAIL,30,Volley.Order.WAVE,i*8,32,i*31+900);
+        say(scene,120,util.vector().of(4.5,3.6,4.5),"Three of the layouts open the fans in order: from the left, from the right, or back and forth");
+        say(scene,120,util.vector().of(4.5,3.6,4.5),"Left and right are those of whoever placed the rack. The row ends with all fans at once");
+        scene.idle(150);
+        for(int i=0;i<5;i++) battery(scene,util.vector().of(1.1+i*1.7,1,4.5),.115,i%2==0?Novelty.Type.CRACKLE_FLOWERS:Novelty.Type.STAR_BOUQUET,i%2==0?18:21,Volley.Order.TOGETHER,0,0,i*31+950);
+        say(scene,90,util.vector().of(4.5,2.8,4.5),"Different pieces in one rack are spread evenly over the row");
         scene.idle(60);
         scene.markAsFinished();
     }

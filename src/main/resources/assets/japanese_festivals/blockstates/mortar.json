@@ -650,6 +650,9 @@
     },
     "load=216": {
       "model": "japanese_festivals:block/mortar_loaded"
+    },
+    "load=217": {
+      "model": "japanese_festivals:block/mortar_loaded"
     }
   }
 }

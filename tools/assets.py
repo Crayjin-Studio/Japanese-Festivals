@@ -38,6 +38,7 @@ shells=[
  ('giant_sparkler', 'brown', 'ff8141', '線香花火風大玉', 'Giant Sparkler'),
  ('dragon', 'green', '73ff92', '昇り竜', 'Ascending Dragon'),
  ('rising_flowers', 'cyan', '62fff3', '昇り小花付き菊', 'Rising Florets'),
+ ('golden_weep', 'black', 'ffce8a', '黄金しだれ', 'Golden Weeping Crown'),
 ]
 def recipe(name,pattern,items):
  put(d/'recipe'/f'{name}.json',dict(type='minecraft:crafting_shaped',pattern=pattern,key={k:dict(item='minecraft:'+v) for k,v in items.items()},result=dict(id=ident(name))))
@@ -54,7 +55,10 @@ supplies=[
  ('mouse','ねずみ花火','Ground Spinner','string','blue_dye'),
  ('senko','線香花火','Senko Hanabi','stick','orange_dye'),
  ('susuki','手持ちススキ花火','Silver Grass Sparkler','stick','white_dye'),
- ('rainbow','変色花火','Color Fountain Wand','stick','magenta_dye')]
+ ('rainbow','変色花火','Color Fountain Wand','stick','magenta_dye'),
+ ('tiger_tail','虎の尾','Tiger Tail Comets','bamboo','yellow_dye'),
+ ('star_bouquet','ザラ星の花束','Star Bouquet','bamboo','pink_dye'),
+ ('crackle_flowers','パチパチ小花','Crackling Florets','bamboo','red_dye')]
 # English lines stay next to the stage directions they belong to.
 import re
 scenes={}
@@ -70,9 +74,13 @@ ponder=dict(
   '空いた手でスニーク＋右クリックすると、連続・ワイド・扇状・左右交互・一斉開花・フィナーレを切り替えられます',
   'レッドストーン信号か空いた手の右クリックで、装填した全弾を打ち上げます'],
  ground_rack=['地上花火を並べる','1台に噴水花火などの地上花火を16本入れられます。持っている束がまとめて入ります',
-  '空いた手でスニーク＋右クリックすると、一斉点火・走り点火・中央から広がる・扇・交差を切り替えられます',
+  '空いた手でスニーク＋右クリックすると、一斉点火・走り点火・中央から広がる・扇・交差・順に開く扇を切り替えられます',
   '点火すると、台の左右の地面へ自動で広がります。噴水花火16本で幅およそ90ブロックです',
   '扇では筒を台にまとめ、外へ向けて傾けます'],
+ ground_fans=['虎の尾・ザラ星・パチパチ小花で扇を打つ','虎の尾、ザラ星の花束、パチパチ小花は、1本で扇を何度も打ち上げます',
+  '扇を順に開くパターンは3つ。左から、右から、左右の往復です',
+  '左右は台を置いた人から見た向きです。最後は列の全部の扇が同時に開きます',
+  '1台に違う種類を混ぜると、列の中に均等に散らばります'],
  ground_finale=['下に火の壁、上に大玉のフィナーレ','隣り合わせた噴出花火台は、8台まで1つの長い列として動きます',
   'スターマイン台を隣に置くと、1つの信号で両方に点火します',
   '低い火の壁が15秒燃え続け、その上で花火玉が開きます'],
@@ -134,7 +142,7 @@ for lang,titles in [('ja_jp',['打ち上げ筒','筒の真上に空間が必要�
  for prefix,ja,en in [
   ('size',['5号','3号','7号','尺玉','二尺玉','三尺玉','四尺玉'],['No. 5','No. 3','No. 7','1 Shaku','2 Shaku','3 Shaku','4 Shaku']),
   ('salvo',['連続発射','ワイド展開','扇状発射','左右交互','一斉開花','フィナーレ'],['Sequence','Wide','Fan','Alternating','Synchronized','Finale']),
-  ('ground',['一斉点火','走り点火','中央から広がる','扇','交差'],['Wall','Chase','From the Center','Fan','Crossed']),
+  ('ground',['一斉点火','走り点火','中央から広がる','扇','交差','左から順に開く扇','右から順に開く扇','左右に往復する扇'],['Wall','Chase','From the Center','Fan','Crossed','Fans from the Left','Fans from the Right','Fans Back and Forth']),
   ('stage',['牡丹','松葉','柳','散り菊'],['Peony','Pine Needles','Willow','Scattered Chrysanthemum'])]:
   for i,label in enumerate(ja if jp else en):strings[f'{prefix}.{ns}.{i}']=label
  strings[f'block.{ns}.mortar']=titles[0]
@@ -337,6 +345,17 @@ for idx,(name,_,_,core,dye) in enumerate(supplies):
      if name=='gauge' and r<5.9:c='G' if r>4.1 else 'P' if r>3.35 else '.'
      pixel(x,y,c)
   for n in range(6):pixel(10+n,5-n,'T')
+ elif name in ('tiger_tail','star_bouquet','crackle_flowers'):
+  # Five tubes on a frame, each with what it shoots.
+  for i,(dx,h) in enumerate([(-6,6),(-3.4,9),(0,10),(3.4,9),(6,6)]):
+   for n in range(h):
+    x,y=round(7.5+dx*n/h),12-n
+    tip=n==h-1
+    pixel(x,y,('CK'[n%2] if n<3 else 'P' if tip else 'OGY'[min(2,(n-3)//2)]) if name=='tiger_tail' else 'K' if n<3 else ('RPO'[i%3] if name=='star_bouquet' else 'Y') if tip or n==h-3 else '.' )
+   if name=='star_bouquet':pixel(round(7.5+dx),13-h-1,'OPR'[i%3])
+   if name=='crackle_flowers':
+    for u,v in [(-1,-1),(1,-1),(-1,1),(1,1)]:pixel(round(7.5+dx)+u,13-h+v,'RP'[i%2])
+  for x in range(3,13):pixel(x,13,'W');pixel(x,14,'K')
  else:
   for x in range(2,14):
    for y in range(2,15):

@@ -257,7 +257,7 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
     private static final int PALE=0xd9b07c,DARK=0x7d5535,BROWN=0xc79a66,STRIP=0xcda671,BLACK=0x38332f;
     private static final int[] PALETTE={0xfffaf1,0xff4557,0xffbd42,0xbf81ff,0xff6aba,0xff9030,
             0xd3e7ff,0x64d7ff,0x76f795,0xff6695,
-            0xf5b96a,0xff6743,0xffdd80,0xa16cff,0xff55ad,0xffdbbc,0xcdeaff,0xffac24,0x78ffad,0xff9982,0xfff355,0xff8141,0x73ff92,0x62fff3};
+            0xf5b96a,0xff6743,0xffdd80,0xa16cff,0xff55ad,0xffdbbc,0xcdeaff,0xffac24,0x78ffad,0xff9982,0xfff355,0xff8141,0x73ff92,0x62fff3,0xffce8a};
     private static final double[][] BALL=arc(1,-90,90,6),LOWER=arc(1,-90,0,8),UPPER=arc(1,0,90,8);
 
     private BufferBuilder mesh;
@@ -309,7 +309,11 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
                 var type=Sparkler.lit(p);
                 if(type!=null && p.position().distanceToSqr(camera)<48*48 && !p.isInvisibleTo(mc.player)) scene.stick(p,type,camera,partial);
             }
-            for(var show:SparkShow.active) if(show.plume() && show.origin.distanceToSqr(camera)<64*64) scene.tube(show,camera);
+            for(var show:SparkShow.active) if(show.origin.distanceToSqr(camera)<64*64) {
+                if(show.plume()) scene.tube(show,camera,show.along(1));
+                if(show.volley!=null) for(double rib:show.volley.ribs())
+                    scene.tube(show,camera,show.axis.scale(sin(rib)).add(0,cos(rib),0));
+            }
             var built=scene.mesh.build();
             if(built!=null) BufferUploader.drawWithShader(built);
         } finally { RenderSystem.enableCull(); }
@@ -416,12 +420,12 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
     }
 
     /** Cardboard tube of a fountain, sooty at the mouth. It stays where it stood until the fire is out. */
-    private void tube(SparkShow show,Vec3 camera) {
-        Vec3 foot=show.origin.subtract(camera).subtract(show.along(.08)).scale(16),up=show.along(1);
+    private void tube(SparkShow show,Vec3 camera,Vec3 up) {
+        Vec3 foot=show.origin.subtract(camera).subtract(up.scale(.08)).scale(16);
         double burn=(Sky.ticks-show.start)/20.;
         light=(float)min(1.2,ambient(Minecraft.getInstance().level,show.origin)+(burn>0?.35:0));
         double k=show.power>8?1.5:1,height=show.power>8?6.4:5;
-        int body=show.type==Novelty.Type.JET?0x3f7f8d:0xa8352f;
+        int body=show.type==Novelty.Type.JET?0x3f7f8d:show.type==Novelty.Type.STAR_BOUQUET?0xb84d7a:show.type==Novelty.Type.TIGER_TAIL?0x8a5a2c:0xa8352f;
         Vec3 base=foot.subtract(up.scale(show.power>8?height-1.4:0));
         tile=PLAIN;
         if(show.power<=8) rod(foot,foot.add(0,.5,0),1.9,1.9,8,0,0x2e2a28,0x2e2a28);
