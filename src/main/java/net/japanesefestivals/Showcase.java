@@ -3,6 +3,7 @@ package net.japanesefestivals;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Collections;
+import net.japanesefestivals.acoustics.*;
 import net.minecraft.client.*;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
@@ -20,33 +21,34 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import static net.japanesefestivals.Festivals.Cue.*;
 
 @EventBusSubscriber(modid=Festivals.ID,value=Dist.CLIENT)
 public class Showcase {
-    static final List<String> heard=new ArrayList<>();
+    static final List<Festivals.Cue> heard=new ArrayList<>();
     static boolean moved;
     static int arrival=-1;
-    @SubscribeEvent
-    public static void listen(net.neoforged.neoforge.client.event.sound.PlaySoundEvent event) {
-        if(Boolean.getBoolean("festival.acoustics") &&
-                event.getOriginalSound().getLocation().getNamespace().equals(Festivals.ID)) {
-            if(event.getName().equals("burst_soft")) arrival=t;
-            if((event.getName().equals("glass") || event.getName().equals("shoji")) && t!=arrival)
-                throw new IllegalStateException("Rattle did not coincide with report");
-            heard.add(event.getName());
-            System.out.println("Audio "+t+" "+event.getName());
-        }
+
+    private static void listen(Festivals.Cue cue) {
+        if(cue==BIG_BURST) arrival=t;
+        heard.add(cue);
+        System.out.println("Audio "+t+" "+cue);
     }
 
     private static void verify(boolean test,String name) {
-        if(!test) throw new IllegalStateException(name+" failed: "+heard);
-        System.out.println("Acoustic test OK "+name);
+        if(!test) throw new IllegalStateException(name+" failed: "+heard+" "+SpatialAudioClient.stats());
+        System.out.println("Acoustic test OK "+name+" "+SpatialAudioClient.stats());
+    }
+
+    private static float direct(net.minecraft.world.phys.Vec3 from,net.minecraft.world.phys.Vec3 to) {
+        return AcousticProbe.tracePath(new AcousticProbe.LevelVoxelWorld(Minecraft.getInstance().level),from,to).directHigh();
     }
 
     private static void acoustics(Minecraft mc) {
         var connection=mc.player.connection;
         boolean shoji=net.neoforged.fml.ModList.get().isLoaded("japanese_hot_springs");
         if(t==20) {
+            Reports.monitor=Showcase::listen;
             mc.options.hideGui=true;
             for(String command:new String[]{"time set midnight","weather clear","gamemode spectator @p",
                     "tp @p 0.5 -60 0.5 180 -49","fill -38 -60 -56 -38 -14 56 stone",
@@ -57,7 +59,7 @@ public class Showcase {
         var ear=mc.gameRenderer.getMainCamera().getPosition();
         var source=ear.add(0,152,-126);
         if(t==60) {
-            verify(Reports.travel(343)==20 && Reports.space(ear)==Reports.Space.OPEN,"travel and open air");
+            verify(Reports.travel(343)==20 && direct(source,ear)>.99,"travel and open air");
             var routes=Echoes.paths(ear,source,true);
             var twice=routes.stream().filter(p->p.order()==2).findFirst().orElseThrow();
             var thrice=routes.stream().filter(p->p.order()==3).findFirst().orElseThrow();
@@ -65,61 +67,67 @@ public class Showcase {
                 && twice.gain()>thrice.gain() && thrice.point().x*twice.point().x<0,"opposing slopes");
             Festivals.receive.accept(new Festivals.Shot(new BlockPos(0,-61,-126),32*Caliber.THIRTY.ordinal()+12,61));
         }
-        if(t>60 && t<213) {
-            if(Reports.kick(.5,1)!=0) {
-                if(!heard.contains("burst_soft") || Reports.kick(.5,0)!=0) throw new IllegalStateException("Shock timing");
-                moved=true;
-            }
-            if(t==181 || t==188 || t==197)
-                Screenshot.grab(mc.gameDirectory,"acoustics"+t+".png",mc.getMainRenderTarget(),System.out::println);
+        if(t>60 && t<260 && Reports.kick(.5,1)!=0) {
+            if(!heard.contains(BIG_BURST) || Reports.kick(.5,0)!=0) throw new IllegalStateException("Shock timing");
+            moved=true;
         }
-        if(t==225) {
-            verify(Math.abs(arrival-(60+Caliber.THIRTY.riseTicks+Reports.travel(ear.distanceTo(source))))<=1,"burst arrival");
-            verify(moved && heard.contains("glass") && (!shoji || heard.contains("shoji"))
-                && Collections.frequency(heard,"reverb")>=2,"shock and windows, JHS="+shoji);
+        if(t==260) {
+            // The voice starts LEAD ticks before its report, which itself waits for the distance.
+            int expected=60+Caliber.THIRTY.riseTicks+Reports.travel(ear.distanceTo(source));
+            verify(Math.abs(arrival-expected)<=3,"burst arrival "+arrival+" "+expected);
+            verify(moved && heard.containsAll(List.of(LAUNCH,WHISTLE,RUMBLE,GLASS)) && (!shoji || heard.contains(SHOJI)),
+                "whistle, shock and windows, JHS="+shoji);
             heard.clear();
-            connection.sendCommand("fill -4 -60 -4 4 -56 4 oak_planks hollow");
+            // Every flute in a full battery must sound, whatever else plays.
+            for(int i=0;i<24;i++) Festivals.receive.accept(new Festivals.Shot(new BlockPos(2*i-24,-61,-90),i,0));
         }
-        if(t==246) {
-            verify(Reports.space(ear)==Reports.Space.ROOM,"room");
-            new Reports(1).emit(Festivals.Cue.BURST,source);
-        }
-        if(t==283) {
-            verify(heard.contains("burst_inside") && !heard.contains("burst_soft"),"indoor spectrum");
+        if(t==262+Caliber.FIVE.riseTicks) verify(Collections.frequency(heard,WHISTLE)==24,"24 whistles at once");
+        if(t==470) {
             heard.clear();
-            connection.sendCommand("fill -3 -60 -3 3 -57 3 water");
+            verify(SpatialAudioClient.stats().openSkyRatio()>.5,"open sky");
+            connection.sendCommand("fill -4 -61 -4 4 -56 4 oak_planks hollow");
         }
-        if(t==309) {
-            verify(Reports.space(ear)==Reports.Space.WATER,"submerged");
-            new Reports(2).emit(Festivals.Cue.BURST,source);
+        if(t==500) {
+            var stats=SpatialAudioClient.stats();
+            verify(stats.openSkyRatio()<.05 && direct(source,ear)<.2,"room");
+            new Reports(1).emit(BURST,source);
         }
-        if(t==352) {
-            verify(heard.equals(List.of("burst_water")),"underwater isolation");
+        if(t==560) {
+            verify(heard.contains(BURST),"indoor report");
+            connection.sendCommand("fill -4 -61 -4 4 -56 4 air");
+            connection.sendCommand("fill -4 -61 -4 4 -61 4 stone");
+        }
+        if(t==590) {
             heard.clear();
-            connection.sendCommand("fill -4 -60 -4 4 -56 4 air");
+            for(int i=0;i<12;i++) new Reports(1).emit(BURST,ear.add(i,50,-87));
+            for(int i=0;i<32;i++) Reports.ground(CRACKLE,ear.add(0,50,-87),.45f,1);
         }
-        if(t==359) {
-            connection.sendCommand("fill 0 -60 -4 0 -56 -4 stone");
-            connection.sendCommand("fill -3 -60 4 3 -56 4 stone");
+        if(t==640) {
+            verify(Collections.frequency(heard,BURST)==12 && Collections.frequency(heard,CRACKLE)==4,"salvo priority");
+            verify(SpatialAudioClient.stats().lastBlockMicros()<5000,"render time");
         }
-        if(t==371) {
-            verify(Reports.outdoorPath(ear,ear.add(0,0,-9))==Reports.Space.EDGE
-                    && Reports.outdoorPath(ear,ear.add(0,0,9))==Reports.Space.ROOM
-                    && Reports.outdoorPath(ear,ear.add(9,0,0))==Reports.Space.OPEN,
-                    "open air, pillar and solid wall");
-            connection.sendCommand("fill 0 -60 -4 0 -56 -4 air");
-            connection.sendCommand("fill -3 -60 4 3 -56 4 air");
+        if(t==760) verify(SpatialAudioClient.stats().registeredSpeakers()==0,"released voices");
+        if(t==770) mc.stop();
+    }
+
+    /** Fires designs in pairs and photographs the climb, the break and the whole fall of the stars. */
+    private static void bloom(Minecraft mc) {
+        String[] range=System.getProperty("festival.sky").split("-");
+        int first=Integer.parseInt(range[0]),last=Integer.parseInt(range[1]);
+        if(t==20) {
+            mc.options.hideGui=true;
+            for(String command:new String[]{"time set midnight","weather clear","gamemode spectator @p","tp @p 0.5 -58 0.5 180 -44"})
+                mc.player.connection.sendCommand(command);
         }
-        if(t==380) {
-            verify(Reports.space(ear)==Reports.Space.OPEN,"outside again");
-            for(int i=0;i<12;i++) new Reports(1).emit(Festivals.Cue.BURST,ear.add(i,50,-87));
-            for(int i=0;i<32;i++) Reports.sparks(ear.add(0,50,-87),.45f,1);
-        }
-        if(t==428) {
-            verify(Collections.frequency(heard,"burst_mid")==6 && Collections.frequency(heard,"crackle_mid")==3
-                && heard.size()<=28,"salvo priority");
-            mc.stop();
-        }
+        int pair=(t-60)/190,frame=(t-60)%190;
+        if(t<60) return;
+        int k=first+2*pair;
+        if(k>=last) { mc.stop();return; }
+        if(frame==0) for(int i=0;i<2;i++)
+            Festivals.receive.accept(new Festivals.Shot(new BlockPos(i==0?-31:31,-61,-62),k+i,61+k+i));
+        int after=frame-Caliber.FIVE.riseTicks-1-Reports.LEAD;
+        for(int stage:new int[]{-14,2,5,10,18,28,42,60,85,110}) if(after==stage)
+            Screenshot.grab(mc.gameDirectory,"sky-%02d-%03d.png".formatted(k,stage+14),mc.getMainRenderTarget(),System.out::println);
     }
 
     static int wait,t;
@@ -148,7 +156,7 @@ public class Showcase {
         inv.setItem(0,new ItemStack(Festivals.CASING.get()));
         w.use(player,hit);
         inv.setItem(0,Festivals.STARS.get().ofDesign(7));
-        w.start-=20;
+        w.start-=60;
         w.use(player,hit);
         level.removeBlock(pos,false);
         int casing=0,portions=0;
@@ -192,7 +200,7 @@ public class Showcase {
 
     static void advance(ItemStack tool) {
         net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
-            tool,t->t.putLong("Started",t.getLong("Started")-24));
+            tool,t->t.putLong("Started",t.getLong("Started")-60));
     }
 
     static ItemStack craft(ServerPlayer player,ServerLevel level,int k) {
@@ -205,7 +213,7 @@ public class Showcase {
             if(station(i)==2) {
                 var w=(BenchWork)level.getBlockEntity(TABLE);
                 var hit=new BlockHitResult(TABLE.getCenter(),Direction.UP,TABLE,false);
-                w.start-=22;
+                w.start-=60;
                 if(i==12) {
                     var stars=inv.getItem(0);
                     inv.setItem(0,Festivals.STARS.get().ofDesign((k+1)%24));
@@ -274,6 +282,7 @@ public class Showcase {
         if(t==0 && mc.screen!=null) return;
         t++;
         if(Boolean.getBoolean("festival.acoustics")) { acoustics(mc);return; }
+        if(System.getProperty("festival.sky")!=null) { bloom(mc);return; }
         if(t==20) {
             mc.options.hideGui=true;
             for(String command:new String[]{"time set noon","weather clear","gamemode survival @p","tp @p 2.3 -60 74.5 157 15",
@@ -294,12 +303,16 @@ public class Showcase {
         }
         if(t==40 && Boolean.getBoolean("festival.hands")) {
             mc.player.connection.sendCommand("time set midnight");
-            t=348+2360+1250;
+            t=548+2360+1250;
+        }
+        if(t==40 && Boolean.getBoolean("festival.displays")) {
+            mc.player.connection.sendCommand("time set midnight");
+            t=548+2360+468;
         }
         if(t==40 && Boolean.getBoolean("festival.followup")) {
             mc.player.connection.sendCommand("time set midnight");
             mc.player.connection.sendCommand("tp @p 0.5 -60 73 180 -35");
-            t=348+510+7*185-4;
+            t=548+510+7*185-4;
         }
         if(t==42) Screenshot.grab(mc.gameDirectory,"bench.png",mc.getMainRenderTarget(),System.out::println);
         if(t==45) {
@@ -317,7 +330,7 @@ public class Showcase {
         if(t==49) mc.player.getInventory().selected=6;
         if(t==52) mc.options.keyUse.setDown(true);
         if(t==54) mc.options.keyUse.setDown(false);
-        int[] times={62,78,94,113,132,147,162, 194,207,226, 256,270,287,304,321, 351,366,385,399,418,440};
+        int[] times={62,80,106,140,174,194,214, 246,262,292, 322,336,366,396,442, 472,488,530,546,580,628};
         for(int i=0;i<times.length;i++) {
             int until=times[i]-t;
             if(until==14 && (i==7 || i==10 || i==15)) {
@@ -334,16 +347,18 @@ public class Showcase {
             if(until==-1) mc.options.keyUse.setDown(false);
         }
         String shot=switch(t) {
-            case 120 -> "design";
-            case 216 -> "mold";
-            case 316 -> "fill";
-            case 424 -> "wrap";
-            case 436 -> "finished";
+            case 154 -> "design";
+            case 270 -> "mold";
+            case 422 -> "fill";
+            case 560 -> "wrap";
+            case 624 -> "finished";
             default -> null;
         };
         if(shot!=null) Screenshot.grab(mc.gameDirectory,"bench-"+shot+".png",mc.getMainRenderTarget(),System.out::println);
-        if(t<460) return;
-        int showTick=t-348;
+        if(Boolean.getBoolean("festival.workshop") && t>=52 && t<646 && t%5==0)
+            Screenshot.grab(mc.gameDirectory,"work-%03d.png".formatted(t),mc.getMainRenderTarget(),System.out::println);
+        if(t<660) return;
+        int showTick=t-548;
         if(showTick==112) {
             mc.getSingleplayerServer().execute(()->{
                 var inv=mc.getSingleplayerServer().overworld().players().getFirst().getInventory();
@@ -448,7 +463,7 @@ public class Showcase {
         });
         if(java.util.Set.of(92,99,113,321,334,347,569,616,811,850,1112,1140,1380,1432,1466,1610,1750,1854,1920).contains(u))
             Screenshot.grab(mc.gameDirectory,"festival"+u+".png",mc.getMainRenderTarget(),System.out::println);
-        if(u>=1960) mc.stop();
+        if(u>=1960 || (u>=1200 && Boolean.getBoolean("festival.displays"))) mc.stop();
     }
 
     static void program(ServerLevel level,ServerPlayer p) {

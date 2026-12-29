@@ -1,3 +1,4 @@
+import math
 from pathlib import Path
 import json, subprocess
 import numpy as np
@@ -109,6 +110,9 @@ for lang,titles in [('ja_jp',['打ち上げ筒','筒の真上に空間が必要�
  for key,t in zip(['launch','burst','crackle'],titles[2:]):strings[f'subtitles.{ns}.{key}']=t
  strings[f'subtitles.{ns}.glass']='窓ガラスが震える' if jp else 'Glass rattles'
  strings[f'subtitles.{ns}.shoji']='障子が震える' if jp else 'Shoji rattles'
+ for key,ja,en in [('whistle','昇り笛が鳴る','Shell whistles upward'),('pop','小花が開く','Small shell pops'),
+  ('volley','千輪が一斉に開く','Small shells burst together'),('sizzle','火の粉が降り注ぐ','Sparks sizzle'),('swarm','蜂が舞う','Bees whirl')]:
+  strings[f'subtitles.{ns}.{key}']=ja if jp else en
  put(a/'lang'/f'{lang}.json',strings)
 for name,dye,c,_,_ in shells:
 
@@ -312,12 +316,16 @@ if '--items-only' in sys.argv:
  sys.exit(0)
 from acoustics import generate
 generate(a,ns)
-glow=Image.new('RGBA',(16,16))
-for y in range(16):
- for x in range(16):
-  r=((x-7.5)**2+(y-7.5)**2)/64
-  glow.putpixel((x,y),(int(255*max(0,1-r)**4),)*3+(255,))
+# A point of light through a lens: a tight core with a wide, faint skirt instead of a soft disc.
+glow=Image.new('RGBA',(64,64))
+for y in range(64):
+ for x in range(64):
+  r=min(1,((x-31.5)**2+(y-31.5)**2)**.5/31.5)
+  v=.8*math.exp(-(r/.3)**2)*(1-r**4)+.2*(1-r)**2.2/(1+6*r)
+  glow.putpixel((x,y),(round(255*v),)*3+(255,))
 glow.save(a/'textures/glow.png')
 
 import smoke
 smoke.generate(a)
+import workshop
+workshop.generate(a)

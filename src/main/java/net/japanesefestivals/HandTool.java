@@ -3,7 +3,7 @@ package net.japanesefestivals;
 import java.util.List;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.*;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
@@ -74,7 +74,7 @@ final class HandTool extends Item {
         return InteractionResultHolder.consume(stack);
     }
 
-    private void next(Player p,ItemStack stack,Stage stage,int design,SoundEvent sound) {
+    private void next(Player p,ItemStack stack,Stage stage,int design) {
         CustomData.update(DataComponents.CUSTOM_DATA,stack,tag->{
             if(stage==EMPTY) {
                 tag.remove("Work");tag.remove("Design");tag.remove("Started");
@@ -84,18 +84,18 @@ final class HandTool extends Item {
                 tag.putLong("Started",p.level().getGameTime());
             }
         });
-        p.level().playSound(null,p.blockPosition(),sound,SoundSource.PLAYERS,.46f,1.12f);
         if(stage!=EMPTY) p.displayClientMessage(instruction(stage),true);
     }
 
     private void put(Player p,ItemStack stack,int count,Stage stage,int design) {
         p.getMainHandItem().consume(count,p);
-        next(p,stack,stage,design,SoundEvents.BUNDLE_INSERT);
+        next(p,stack,stage,design);
     }
 
     private void take(Player p,ItemStack stack,Progress work) {
         var output=BenchWork.contents(work.stage,work.design);
-        next(p,stack,EMPTY,0,SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT);
+        next(p,stack,EMPTY,0);
+        p.level().playSound(null,p.blockPosition(),sound(Cue.JOIN),SoundSource.PLAYERS,.35f,1.1f);
         for(var item:output) {
             if(work.stage==FINISHED) {
                 if(p.getMainHandItem().is(GAUGE.get())) Caliber.read(p.getMainHandItem()).apply(item);
@@ -133,23 +133,23 @@ final class HandTool extends Item {
             case TINT -> { if(hand.is(Items.GUNPOWDER)) { put(p,stack,1,MIX,design);return; } }
             case MIX,ROLLED -> {
                 if(hand.isEmpty()) {
-                    next(p,stack,stage==MIX?ROLLED:READY,design,SoundEvents.GRINDSTONE_USE);
+                    next(p,stack,stage==MIX?ROLLED:READY,design);
                     return;
                 }
             }
             case READY,SCOOP_ONE,SCOOP_TWO -> {
                 if(hand.is(SCOOP.get())) {
                     next(p,stack,stage==READY?SCOOP_ONE:stage==SCOOP_ONE?SCOOP_TWO:SCOOP_THREE,
-                        design,SoundEvents.BUNDLE_REMOVE_ONE);
+                        design);
                     p.getInventory().placeItemBackInInventory(STARS.get().ofDesign(design),false);
                     return;
                 }
             }
             case SHEET -> {
-                if(hand.isEmpty()) { next(p,stack,PRESSED,0,SoundEvents.WOOD_PLACE);return; }
+                if(hand.isEmpty()) { next(p,stack,PRESSED,0);return; }
             }
             case OPEN -> {
-                if(hand.isEmpty()) { next(p,stack,JOINED,design,SoundEvents.WOOD_PLACE);return; }
+                if(hand.isEmpty()) { next(p,stack,JOINED,design);return; }
             }
             case JOINED,MOUNTED -> {
                 if(hand.isEmpty()) { take(p,stack,progress);return; }
@@ -157,7 +157,7 @@ final class HandTool extends Item {
             }
             case PAPER,HALF -> {
                 if(hand.is(BRUSH.get())) {
-                    next(p,stack,stage==PAPER?HALF:FINISHED,design,SoundEvents.BOOK_PAGE_TURN);
+                    next(p,stack,stage==PAPER?HALF:FINISHED,design);
                     return;
                 }
             }

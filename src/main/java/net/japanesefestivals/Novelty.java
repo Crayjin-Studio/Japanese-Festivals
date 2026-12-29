@@ -34,7 +34,7 @@ final class Novelty extends Item {
             var shot=new Shot(pos,-1-type.ordinal(),level.random.nextLong(),0,0,0,p.getDirection().get2DDataValue());
             PacketDistributor.sendToPlayersNear(server,null,pos.getX(),pos.getY(),pos.getZ(),160,shot);
             context.getItemInHand().consume(1,p);
-            level.playSound(null,pos,SoundEvents.FLINTANDSTEEL_USE,SoundSource.BLOCKS,.66f,1);
+            level.playSound(null,pos,Festivals.sound(Festivals.Cue.IGNITE),SoundSource.BLOCKS,.66f,1);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
@@ -44,7 +44,7 @@ final class Novelty extends Item {
         var stack=p.getItemInHand(hand);
         if(!type.handheld()) return InteractionResultHolder.pass(stack);
         p.startUsingItem(hand);
-        if(!l.isClientSide) l.playSound(null,p.blockPosition(),SoundEvents.FLINTANDSTEEL_USE,SoundSource.PLAYERS,.4f,1.24f);
+        if(!l.isClientSide) l.playSound(null,p.blockPosition(),Festivals.sound(Festivals.Cue.IGNITE),SoundSource.PLAYERS,.4f,1.24f);
         return InteractionResultHolder.consume(stack);
     }
     static int stage(int t) { return t<95?0:t<243?1:t<403?2:3; }

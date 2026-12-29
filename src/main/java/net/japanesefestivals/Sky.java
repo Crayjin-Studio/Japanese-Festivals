@@ -3,8 +3,10 @@ package net.japanesefestivals;
 import java.util.*;
 import net.japanesefestivals.Festivals.Shell;
 import static net.japanesefestivals.Festivals.Shell.*;
+import static net.japanesefestivals.Festivals.Cue.*;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
+import net.japanesefestivals.acoustics.SpatialAudioClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.resources.ResourceLocation;
@@ -32,6 +34,7 @@ public final class Sky {
             Smoke.clear();
             SparkShow.clear();
             Reports.clear();
+            if(MC.level!=null) Reports.prepare();
             world=MC.level;
             Festivals.receive=shot -> {
                 if(MC.level==null) return;
@@ -42,12 +45,29 @@ public final class Sky {
                 }
             };
         }
-        if (MC.level==null || MC.isPaused()) return;
+        if(MC.level==null) return;
+        if(MC.isPaused()) { SpatialAudioClient.tick();return; }
         ticks++;
         Smoke.tick();
         SparkShow.tick();
         shells.removeIf(b -> b.tick());
-        Reports.mix();
+        Reports.tick();
+        SpatialAudioClient.tick();
+    }
+
+    @EventBusSubscriber(modid=Festivals.ID,value=Dist.CLIENT,bus=EventBusSubscriber.Bus.MOD)
+    static final class Device {
+        // The output device changed or resources were reloaded.
+        @SubscribeEvent
+        static void sound(net.neoforged.neoforge.client.event.sound.SoundEngineLoadEvent event) {
+            SpatialAudioClient.output().onSoundEngineReload();
+            if(MC.level!=null) Reports.prepare();
+        }
+    }
+
+    @SubscribeEvent
+    public static void adopt(net.neoforged.neoforge.client.event.sound.PlaySoundEvent event) {
+        if(event.getSound()!=null && Reports.adopt(event.getSound())) event.setSound(null);
     }
 
     @SubscribeEvent
@@ -60,159 +80,81 @@ public final class Sky {
         }
     }
 
-    // A spinning bee advances while its thrust turns in a plane perpendicular to its flight.
-    record Spin(Vec3 u, Vec3 w, double phase, double rate) {
-        Vec3 offset(double t) {
-            double a=phase+rate*t+1.35*Math.sin(4*t+phase);
-            double r=(1-Math.exp(-4*t))*(1.65+.63*Math.cos(5*t+phase));
-            return u.scale(Math.cos(a)*r).add(w.scale(Math.sin(a)*r));
-        }
-    }
-
-    static int tint(int from,int to,double t) {
-        if (from==to || t<.93) return from;
-        if (t>1.19) return to;
-        return net.minecraft.util.FastColor.ARGB32.lerp((float)((t-.93)/.26),from,to);
-    }
-
-    record Star(Vec3 v,double life,int color,double size,double drag,double ignition,
-                double drift,double persistence,int salt,int endColor,Spin spin) {
-        Vec3 at(Vec3 center,double t) {
-            double travel=-Math.expm1(-drag*t)/drag;
-            double fall=t-travel;
-            Vec3 origin=spin==null?center:center.add(spin.offset(t));
-            return origin.add(v.scale(travel)).add((1.25+drift)*fall,2.6*travel-6.9*fall/drag,drift*.72*fall);
-        }
-
-        // A speck has a fixed release time and velocity, independent of frame rate.
-        private double random(int index) {
-            int x=salt+index*0x9e3779b9;
-            x=(x^(x>>>16))*0x7feb352d;
-            x=(x^(x>>>15))*0x846ca68b;
-            return ((x^(x>>>16))>>>8)*0x1.0p-24;
-        }
-
-        void draw(Vec3 center,double t) {
-            if(t<ignition || t>life+persistence) return;
-            if(t<life) {
-                double fade=Math.min(1,(life-t)/(.31*life));
-                double burn=fade*fade*(3-2*fade)*Math.min(1,(t-ignition)*23);
-                Vec3 head=at(center,t);
-                int color=tint(this.color,endColor,t);
-                spark(head,.53*size,color,burn*.98);
-                spark(head,1.32*size,color,burn*.29);
-                spark(head,2.84*size,color,burn*.06);
-            }
-            if(persistence==0) return;
-            double interval=(persistence<.75?.008:.023)/size;
-            int first=Math.max(0,(int)((t-persistence-ignition)/interval));
-            int last=(int)((Math.min(t,life)-ignition)/interval);
-            for(int i=first;i<=last;i++) {
-                int k=i*6;
-                double release=ignition+(i+.85*random(k))*interval;
-                double age=t-release;
-                double lifetime=persistence*(.42+.58*random(k+1));
-                if(age<0 || age>=lifetime || release>=life) continue;
-                double f=age/lifetime;
-                double energy=(1-f)*(1-f*f)*Math.min(1,(life-release)*3);
-                if(energy<.04) continue;
-                // Ejected grains lose momentum faster than the star and drift apart.
-                double coast=-Math.expm1(-4*age)/4;
-                double speed=Math.exp(-drag*release)*(.12+.4*random(k+2));
-                Vec3 pos=at(center,release).add(v.scale(coast*speed)).add(
-                    (random(k+3)-.5)*coast*3+1.8*(age-coast),
-                    (random(k+4)-.5)*coast*3-2.45*(age-coast),
-                    (random(k+5)-.5)*coast*3+drift*age);
-                double radius=size*(.19+.25*random(k+1))*(1-.43*f);
-                if(spin!=null) {
-                    Vec3 tangent=spin.offset(release+.01).subtract(spin.offset(release));
-                    pos=pos.add(tangent.scale(coast*27));
-                }
-                int grain=tint(color,endColor,release);
-                spark(pos,radius,f<.35 || spin!=null ? grain:0xffad62,energy*.65);
-            }
-        }
-    }
-
     static class Bloom {
         final long start;
         final Caliber caliber;
         final Vec3 base,center;
         final Shell kind;
-        final int hue, outerCount;
+        final long seed;
+        // Large shells use bigger stars that burn longer. One clock stretches the whole flower.
+        final double pace;
+        int hue;
+        final List<Star> stars=new ArrayList<>(),fire=new ArrayList<>();
         final List<Floret> florets=new ArrayList<>();
-        record Floret(Vec3 origin,double delay,int color,List<Star> petals) {
+        final Reports reports;
+        private final Vec3 across,upright,toward;
+        private double duration=1;
+
+        /** A small flower with its own break. Negative delays open during the climb. */
+        record Floret(Vec3 origin,double delay,int color,double flash,List<Star> petals) {
             void draw(double t) {
+                if(t<delay) return;
                 double local=t-delay;
-                if (local<0 || local>1.9) return;
-                if (local<.28) spark(origin,5,color,Math.exp(-13*local));
-                for (Star star:petals) star.draw(origin,local);
+                if(local<.42) {
+                    spark(origin,flash,color,Math.exp(-15*local));
+                    spark(origin,flash*.34,WHITE,Math.exp(-11*local));
+                    spark(origin,flash*3.4,color,.13*Math.exp(-10*local));
+                }
+                for(Star star:petals) star.draw(origin,local);
             }
         }
-        final long seed;
-        final List<Star> stars=new ArrayList<>();
+
         Bloom(Festivals.Shot shot) {
             base=Vec3.atBottomCenterOf(shot.pos().above());
-            start=ticks+shot.delay();
+            start=ticks+shot.delay()+Reports.LEAD;
             caliber=Caliber.of(shot.kind());
             reports=new Reports(caliber.scale);
+            pace=Math.pow(caliber.scale,.2);
             kind=Shell.values()[shot.kind()%32];
             seed=shot.seed();
             Random rng=new Random(shot.seed());
             center=base.add(shot.dx()+rng.nextDouble()*2-1,caliber.height,shot.dz()+rng.nextDouble()*2-1);
-            hue=switch(kind) {
-                case PEONY -> 0xff4251;
-                case WILLOW, PALM -> GOLD;
-                case NISHIKI -> 0xff9d49;
-                case SATURN -> 0x56cdff;
-                case CHANGING -> 0xff3861;
-                case HEART,BUTTERFLY -> 0xff4184;
-                case DRAGON -> 0x69ffd7;
-                case GIANT_SPARKLER,CAT,SUNFLOWER,SMILE,DOUBLE_CORE,TRIPLE_CORE,QUAD_CORE,RISING_FLOWERS -> GOLD;
-                case SILVER_FALLS -> 0xc9e4ff;
-                default -> WHITE;
-            };
-            switch(kind) {
-                case SENRIN -> flowers(rng);
-                case PALM -> palm(rng);
-                case BEES -> bees(rng);
-                case SATURN -> saturn(rng);
-                case HEART -> heart(rng);
-                case CHANGING -> {
-                    sphere(rng,256,35,hue,0x54ffad,2.62,.45);
-                    sphere(rng,98,17,0x54ffad,hue,2.48,.21);
-                }
-                default -> new Patterns(this,rng).build();
-                case SHIRAGIKU,PEONY,WILLOW,NISHIKI -> {
-                    boolean longBurn=kind==WILLOW || kind==NISHIKI;
-                    double tail=switch(kind) {
-                        case SHIRAGIKU -> .6;
-                        case WILLOW -> 1.62;
-                        case NISHIKI -> .98;
-                        default -> 0;
-                    };
-                    sphere(rng,kind==WILLOW?275:234,kind==WILLOW?28:34,hue,hue,longBurn?3.85:2.5,tail);
-                    if(kind==PEONY || kind==NISHIKI) {
-                        int core=kind==PEONY?0x50ff94:0x967aff;
-                        sphere(rng,88,16,core,core,2.3,0);
-                    }
-                }
-            }
-            outerCount=stars.size();
-            sphere(rng,48,9,WHITE,WHITE,.38,0);
-            if(caliber.scale!=1) {
-                stars.replaceAll(this::scaled);
-                florets.replaceAll(f->{
-                    var petals=new ArrayList<>(f.petals);
-                    petals.replaceAll(this::scaled);
-                    var origin=f.delay<0?f.origin:center.lerp(f.origin,caliber.scale);
-                    return new Floret(origin,f.delay,f.color,petals);
-                });
-            }
+            // Outline shells are only readable face-on, so the launch crew aims them at the audience.
+            Vec3 view=MC.gameRenderer.getMainCamera().getPosition().subtract(center);
+            double yaw=view.horizontalDistanceSqr()<4?0:Math.atan2(view.x,view.z);
+            double lean=.42*Math.atan2(view.y,Math.max(1,view.horizontalDistance())),roll=rng.nextGaussian()*.09;
+            toward=new Vec3(Math.sin(yaw)*Math.cos(lean),Math.sin(lean),Math.cos(yaw)*Math.cos(lean));
+            Vec3 side=new Vec3(Math.cos(yaw),0,-Math.sin(yaw)),top=toward.cross(side);
+            across=side.scale(Math.cos(roll)).add(top.scale(Math.sin(roll)));
+            upright=toward.cross(across);
+
+            new Patterns(this,rng).build();
+            breakFire(rng);
+            double k=caliber.scale;
+            stars.forEach(s->s.scale(k));
+            fire.forEach(s->s.scale(Math.pow(k,.85)));
+            florets.replaceAll(f->{
+                f.petals.forEach(s->s.scale(k));
+                return new Floret(f.delay<0?f.origin:center.lerp(f.origin,k),f.delay,f.color,f.flash*Math.pow(k,.8),f.petals);
+            });
+            for(var s:stars) duration=Math.max(duration,s.expires());
+            for(var f:florets) for(var s:f.petals) duration=Math.max(duration,f.delay+s.expires());
         }
-        private Star scaled(Star s) {
-            return new Star(s.v.scale(caliber.scale),s.life,s.color,s.size*Math.sqrt(caliber.scale),
-                s.drag,s.ignition,s.drift,s.persistence,s.salt,s.endColor,s.spin);
+
+        Vec3 facing(double x,double y,double z) {
+            return across.scale(x).add(upright.scale(y)).add(toward.scale(z));
+        }
+
+        // Flame first escapes through the seam between the two hemispheres, then everywhere.
+        private void breakFire(Random rng) {
+            Vec3 pole=direction(rng.nextInt(9),9,rng.nextDouble()*Math.TAU);
+            for(int i=0;i<44;i++) {
+                Vec3 d=direction(i,44,i*2.399963+rng.nextGaussian()*.4);
+                if(i%2==0) d=d.subtract(pole.scale(d.dot(pole)*.9)).normalize();
+                double life=.13+.2*rng.nextDouble(),reach=(i%2==0?6.5:4.2)*(.5+.8*rng.nextDouble());
+                fire.add(new Star(d.scale(Star.muzzle(reach,11,life)),life,0xffd092,rng.nextInt()).snap(11)
+                    .size(1.6+rng.nextDouble()*1.6).wane(.85).tail(.11,0xffa040,2.4));
+            }
         }
 
         static Vec3 direction(int i,int count,double a) {
@@ -220,141 +162,166 @@ public final class Sky {
             return new Vec3(Math.cos(a)*r,y,Math.sin(a)*r);
         }
 
-        void sphere(Random rng,int count,double speed,int color,int endColor,double life,double trail) {
-            double rotation=rng.nextDouble()*6.28;
-            for(int i=0;i<count;i++) {
-                double a=i*2.399963+rotation+rng.nextGaussian()*.043;
-                var v=direction(i,count,a).scale(speed*(1+rng.nextGaussian()*.064));
-                double tail=trail;
-                if (kind==NISHIKI && rng.nextDouble()<.22) tail=0;
-                double duration=life*(.76+rng.nextDouble()*.39);
-                stars.add(new Star(v,duration,color,.68+rng.nextDouble()*.65,
-                    1.33+rng.nextDouble()*.24,rng.nextDouble()*.105,
-                    rng.nextGaussian()*.68,tail*(.56+.58*rng.nextDouble()),rng.nextInt(),endColor,null));
-            }
+        private boolean at(int age,double seconds) {
+            return age==caliber.riseTicks+(int)Math.round(seconds*20*pace);
         }
 
-        // Dark carriers continue outwards after the first flash. Their small flowers
-        // inherit a little of the carrier velocity and open within a few ticks.
-        void flowers(Random rng) {
-            int[] palette={0xff3656,0x5eff98,0x65baff,0xffba49,0xf478ff};
-            double rotation=rng.nextDouble()*Math.TAU;
-            for(int i=0;i<23;i++) {
-                Vec3 v=direction(i,23,rotation+i*2.399963+rng.nextGaussian()*.1).scale(26+12*rng.nextDouble());
-                double delay=.82+.19*rng.nextDouble();
-                Star carrier=new Star(v,.35,GOLD,.73,1.24,0,.35,.21,rng.nextInt(),GOLD,null);
-                stars.add(carrier);
-                int c=palette[i%palette.length];
-                List<Star> petals=new ArrayList<>();
-                double speed=6.3+3.2*rng.nextDouble();
-                double angle=rng.nextDouble()*Math.TAU;
-                for(int j=0;j<31;j++) {
-                    Vec3 out=direction(j,31,angle+j*2.399963).scale(speed*(1+.06*rng.nextGaussian()));
-                    petals.add(new Star(out.add(v.scale(.14)).add(0,-4,0),1.12+.36*rng.nextDouble(),
-                        c,.64+.4*rng.nextDouble(),1.63,.025,.2,.14,rng.nextInt(),c,null));
-                }
-                florets.add(new Floret(carrier.at(center,delay),delay,c,petals));
-            }
-        }
-
-        // A few heavy stars with broad, granular fronds, not a full spherical shell.
-        void palm(Random rng) {
-            double rotation=rng.nextDouble()*Math.TAU;
-            for(int i=0;i<13;i++) {
-                double a=rotation+i*2.399963;
-                Vec3 axis=new Vec3(Math.cos(a),.98-i*.116,Math.sin(a)).normalize().scale(28+6*rng.nextDouble());
-                for(int n=0;n<7;n++) {
-                    Vec3 v=axis.add(rng.nextGaussian()*.94,rng.nextGaussian()*.94,rng.nextGaussian()*.94);
-                    stars.add(new Star(v,3.05+rng.nextDouble()*.62,GOLD,n==0?2.2:1.05,
-                        1.04+rng.nextDouble()*.1,.04,.25,1.72+rng.nextDouble()*.52,rng.nextInt(),GOLD,null));
-                }
-            }
-        }
-
-        void bees(Random rng) {
-            for(int i=0;i<52;i++) {
-                Vec3 dir=direction(i,52,rng.nextDouble()*Math.TAU);
-                Vec3 u=dir.cross(new Vec3(0,1,0)).normalize();
-                Spin spin=new Spin(u,dir.cross(u),rng.nextDouble()*Math.TAU,(rng.nextBoolean()?1:-1)*(8+rng.nextDouble()*9));
-                stars.add(new Star(dir.scale(12+15*rng.nextDouble()),1.8+rng.nextDouble()*1.28,
-                    WHITE,1.1+rng.nextDouble()*.6,.86,.07+rng.nextDouble()*.31,rng.nextGaussian()*1.7,
-                    .38+rng.nextDouble()*.24,rng.nextInt(),0xcbeaff,spin));
-            }
-        }
-
-        void saturn(Random rng) {
-            // The tilted ring stays in world space, including from the side.
-            double tilt=.35+rng.nextDouble()*.22;
-            for(int i=0;i<126;i++) {
-                double a=Math.TAU*i/126;
-                Vec3 axis=new Vec3(Math.cos(a)*Math.cos(tilt),Math.cos(a)*Math.sin(tilt),Math.sin(a));
-                Vec3 v=axis.scale(35+.78*rng.nextGaussian()).add(0,.48*rng.nextGaussian(),0);
-                stars.add(new Star(v,2.22+.24*rng.nextDouble(),GOLD,1.23,1.38,.035,.23,0,rng.nextInt(),GOLD,null));
-            }
-            sphere(rng,154,13,hue,hue,2.34,0);
-        }
-
-        void heart(Random rng) {
-            // Equal flight drag preserves the notch and the pointed lower tip.
-            for(int i=0;i<106;i++) {
-                double a=Math.TAU*(i+.12*rng.nextDouble())/106;
-                double x=16*Math.pow(Math.sin(a),3);
-                double y=13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a)+2;
-                Vec3 v=new Vec3(2.06*x+.38*rng.nextGaussian(),2.18*y+.36*rng.nextGaussian(),rng.nextGaussian()*.86);
-                stars.add(new Star(v,2.23+rng.nextDouble()*.24,hue,1.22+rng.nextDouble()*.37,
-                    1.38,.08,.23,0,rng.nextInt(),hue,null));
-            }
-        }
-        final Reports reports;
         boolean tick() {
             int age=(int)(ticks-start)-1;
-            if (age==0) reports.emit(Festivals.Cue.LAUNCH,base);
-            if (age==caliber.riseTicks) {
-                reports.emit(Festivals.Cue.BURST,center);
-                Smoke.burst(this);
+            if(age==0) Smoke.muzzle(base,caliber.scale);
+            if(age==caliber.riseTicks) Smoke.burst(this);
+            // Sounds are prepared a moment before the event.
+            int cue=age+Reports.LEAD;
+            if(cue==0) {
+                reports.emit(LAUNCH,base);
+                Reports.whistle(this);
             }
-            if ((age==caliber.riseTicks+12 && (kind==WILLOW || kind==NISHIKI)) || (age==caliber.riseTicks+17 && kind==SENRIN)) reports.emit(Festivals.Cue.CRACKLE,center);
-            if(kind==THUNDER && age>=caliber.riseTicks) {
-                for(var f:florets) if(age-caliber.riseTicks==Math.round(f.delay*20))
-                    reports.emit(Festivals.Cue.CRACKLE,f.origin);
+            if(cue==caliber.riseTicks) reports.emit(BURST,center);
+            switch(kind) {
+                case NISHIKI -> { if(at(cue,1.7)) reports.emit(SIZZLE,center); }
+                case WILLOW,SILVER_FALLS,PALM -> { if(at(cue,1.1)) reports.emit(SIZZLE,center); }
+                case SENRIN -> { if(at(cue,1)) reports.emit(VOLLEY,center); }
+                case BEES,WANDERERS -> { if(at(cue,.3)) reports.emit(SWARM,center); }
+                case GIANT_SPARKLER -> { if(at(cue,.25) || at(cue,1.5)) reports.emit(CRACKLE,center); }
+                case THUNDER -> { for(var f:florets) if(at(cue,f.delay)) reports.emit(POP,f.origin); }
+                case RISING_FLOWERS -> {
+                    for(var f:florets) if(cue-caliber.riseTicks==Math.round(f.delay*20)) reports.emit(POP,f.origin);
+                }
+                default -> {}
             }
-            if(kind==RISING_FLOWERS && age<caliber.riseTicks)
-                for(var f:florets) if(age-caliber.riseTicks==Math.round(f.delay*20)) reports.emit(Festivals.Cue.CRACKLE,f.origin);
-            return age>caliber.riseTicks+143;
+            return age>caliber.riseTicks+20*(duration*pace+.2);
         }
+
+        // Drag and gravity bring the shell to rest at the top, where it should open.
         Vec3 rise(double t) {
-            double r=kind==DRAGON?Math.sin(Math.PI*t)*3.8:0;
-            return base.lerp(center,t*(1.58-.58*t)).add(Math.sin(t*14)*.09+r*Math.cos(32*t),0,r*Math.sin(32*t));
+            double r=kind==DRAGON?Math.sin(Math.PI*Math.min(1,t*1.05))*2.3:0;
+            double sway=.16*Math.sin(t*5+(seed&7));
+            return base.lerp(center,t*(2-t)).add(sway+r*Math.cos(27*t),0,sway*.6+r*Math.sin(27*t));
         }
+
+        private void climb(double age,double flight) {
+            // A rising comet for the shells that have one, a thread of sparks for the others.
+            boolean comet=kind==PALM || kind==DRAGON || kind==RISING_FLOWERS;
+            int ember=kind==DRAGON?0xe9f1ff:kind==SILVER_FALLS || kind==BEES?0xdfe6f2:0xffb26a;
+            double span=kind==DRAGON?1.5:comet?1.25:.62,wide=(comet?.34:.115)*Math.sqrt(caliber.scale);
+            if(age>flight+span) return;
+            int parts=kind==DRAGON?44:22;
+            double step=span/parts;
+            Vec3 q=null;
+            double before=0;
+            int tone=0;
+            for(int i=(int)(Math.min(age,flight)/step)+1;i>=0;i--) {
+                double release=Math.min(Math.min(age,flight),i*step),lag=age-release,f=lag/span;
+                if(f>1) break;
+                double noise=hash(i*7),energy=Math.pow(1-f,1.8)*(.3+.7*noise)*Math.min(1,.2+(flight-release)*2.6);
+                Vec3 p=rise(release/flight).add(.5*lag*lag,-.9*lag*lag,0);
+                int c=Star.cool(ember,f);
+                if(q!=null) ribbon(p,q,wide*(.6+1.5*f),c,energy*.8,tone,before*.8);
+                q=p;before=energy;tone=c;
+            }
+            double interval=(comet?.0065:.012)/detail;
+            int last=(int)(Math.min(age,flight)/interval);
+            for(int i=Math.max(0,(int)((age-span)/interval));i<=last;i++) {
+                double release=(i+hash(i))*interval,lag=age-release,life=span*(.2+.8*hash(i+5000));
+                if(lag<0 || lag>life || release>flight) continue;
+                double f=lag/life,out=lag*(comet?2.5:1.1);
+                Vec3 p=rise(release/flight).add((hash(i+9)-.5)*out+.4*lag,-1.7*lag*lag-.6*lag*hash(i+3),(hash(i+13)-.5)*out);
+                spark(p,(comet?.13:.085)*(.5+hash(i+17)),Star.cool(ember,f),(1-f)*(.5+.5*hash(i+(int)(age*30))));
+            }
+            if(age<flight) {
+                double bright=comet?1:.55*(1.15-age/flight);
+                spark(rise(age/flight),.24,WHITE,bright);
+                spark(rise(age/flight),.9,ember,bright*.32);
+            }
+        }
+
+        private double hash(int i) {
+            long x=(seed^i)*0x9e3779b97f4a7c15L;
+            x=(x^(x>>>29))*0xbf58476d1ce4e5b9L;
+            return ((x^(x>>>32))>>>11)*0x1.0p-53;
+        }
+
+        private void muzzle(double age) {
+            if(age>.5) return;
+            double k=Math.sqrt(caliber.scale);
+            spark(base.add(0,1.2*k,0),2.6*k,0xffc27a,Math.exp(-19*age));
+            spark(base.add(0,1.5*k,0),11*k,0xff9a4a,.2*Math.exp(-13*age));
+            for(int i=0;i<46;i++) {
+                double life=.14+.34*hash(i+300);
+                if(age>life) continue;
+                double run=-Math.expm1(-7*age)/7,speed=k*(16+30*hash(i+400)),a=hash(i+500)*Math.TAU,s=.03+.2*hash(i+600);
+                Vec3 p=base.add(Math.cos(a)*s*speed*run,speed*run-4*age*age,Math.sin(a)*s*speed*run);
+                spark(p,.1+.1*hash(i),Star.cool(0xffa050,age/life),1-age/life);
+            }
+        }
+
         void render(double age) {
             double flight=caliber.riseTicks/20.;
-            if(age<0 || age>flight+7) return;
-            double t=age-flight;
-            if(age<.16) spark(base,3,GOLD,1-age/.16);
-            for(int i=0;i<92;i++) {
-                double a=age-i*.012;
-                if(a<0 || a>flight) continue;
-                double f=1-i/92.;
-                spark(rise(a/flight).add(.09*Math.sin(41*a),-.009*i,.06*Math.cos(61*a)),.42*f+.12,GOLD,.56*f*f);
+            if(age<0) return;
+            muzzle(age);
+            climb(age,flight);
+            double t=age-flight,warped=t/pace;
+            for(var f:florets) f.draw(f.delay<0?t:warped);
+            if(t<0) return;
+            double power=kind==WILLOW || kind==SILVER_FALLS?.55:1,k=Math.pow(caliber.scale,.85);
+            if(t<.7) {
+                spark(center,k*(2.6+34*t),0xffe3bd,power*Math.exp(-17*t));
+                spark(center,k*(9+20*t),0xffb877,power*.42*Math.exp(-13*t));
+                spark(center,k*46,0xffcf9c,power*.10*Math.exp(-9*t));
+                for(var star:fire) star.draw(center,t);
             }
-            for(var flower:florets) flower.draw(t);
-            if(t<0) { spark(rise(age/flight),.92,WHITE,1);return; }
-            if(t<.5) spark(center,caliber.scale*(14+t*22),WHITE,Math.exp(-10*t));
-            for (var star:stars) star.draw(center,t);
-
+            for(var star:stars) star.draw(center,warped);
         }
     }
 
     static Vec3 eye,right,up;
     static BufferBuilder buffer;
+    // Share of loose sparks to draw. It falls when many large shells burn at once.
+    static double detail=1;
     static void spark(Vec3 p,double radius,int color,double alpha) {
+        if(alpha<.01) return;
+        // Below about a pixel, keep the size and dim the point, as a lens would.
+        double limit=p.distanceTo(eye)*.0019;
+        if(radius<limit) {
+            alpha*=Math.max(.25,radius/limit);
+            radius=limit;
+        }
         var r=right.scale(radius);
         quad(p.subtract(r),p.add(r),up.scale(radius),color,alpha,0,1);
     }
-    static void quad(Vec3 p,Vec3 q,Vec3 w,int rgb,double alpha,float a,float b) {
+    /** A spark smeared along its own motion. */
+    static void stroke(Vec3 from,Vec3 to,double radius,int color,double alpha) {
         if(alpha<.01) return;
-        int c=0xff000000 | (int)((rgb>>16&255)*alpha)<<16 | (int)((rgb>>8&255)*alpha)<<8 | (int)((rgb&255)*alpha);
-        texturedQuad(p,q,w,c,a,b);
+        Vec3 move=to.subtract(from),sight=to.subtract(eye).normalize();
+        Vec3 along=move.subtract(sight.scale(move.dot(sight)));
+        double length=along.length();
+        if(length<radius*.35) { spark(to,radius,color,alpha);return; }
+        radius=Math.max(radius,to.distanceTo(eye)*.0019);
+        Vec3 end=along.scale(radius/length);
+        quad(from.subtract(end),to.add(end),end.cross(sight),color,alpha,0,1);
+    }
+    /** Part of a continuous trail, with its own colour at each end. */
+    static void ribbon(Vec3 p,Vec3 q,double width,int c0,double a0,int c1,double a1) {
+        if(a0<.01 && a1<.01) return;
+        Vec3 sight=p.subtract(eye),w=q.subtract(p).cross(sight);
+        double length=w.length();
+        if(length<1e-7) return;
+        double limit=sight.length()*.0016;
+        if(width<limit) {
+            double dim=Math.max(.3,width/limit);
+            a0*=dim;a1*=dim;width=limit;
+        }
+        w=w.scale(width/length);
+        int start=lit(c0,a0),stop=lit(c1,a1);
+        vertex(p,w,-1,start,.5f,0);vertex(q,w,-1,stop,.5f,0);
+        vertex(q,w,1,stop,.5f,1);vertex(p,w,1,start,.5f,1);
+    }
+    private static int lit(int rgb,double a) {
+        a=Math.clamp(a,0,1);
+        return 0xff000000 | (int)((rgb>>16&255)*a)<<16 | (int)((rgb>>8&255)*a)<<8 | (int)((rgb&255)*a);
+    }
+    static void quad(Vec3 p,Vec3 q,Vec3 w,int rgb,double alpha,float a,float b) {
+        if(alpha>=.01) texturedQuad(p,q,w,lit(rgb,alpha),a,b);
     }
     static void texturedQuad(Vec3 p,Vec3 q,Vec3 w,int c,float a,float b) {
         vertex(p,w,-1,c,a,0);vertex(q,w,-1,c,b,0);
@@ -379,6 +346,9 @@ public final class Sky {
             RenderSystem.blendFunc(1,769); // screen blend to roll off overlapping highlights
             RenderSystem.setShaderTexture(0,GLOW);
             begin();
+            int burning=0;
+            for(var shell:shells) if(ticks-shell.start>=shell.caliber.riseTicks) burning+=shell.stars.size();
+            detail=Math.clamp(1500./Math.max(1,burning),.22,1);
             for (var shell:shells) shell.render((ticks-shell.start+partial)/20.);
             SparkShow.draw(partial);
             flush();

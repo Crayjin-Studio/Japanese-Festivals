@@ -83,18 +83,21 @@ public class Festivals {
         .map(kind -> kind.name().toLowerCase(Locale.ROOT))
         .map(name -> ITEMS.<Item>register(name, () -> new Caliber.SizedItem(16))).toList();
     enum Cue {
-        LAUNCH, LAUNCH_MID, LAUNCH_FAR, LAUNCH_INSIDE, LAUNCH_WATER,
-        BURST, BURST_MID, BURST_SOFT, DISTANT, BURST_INSIDE, BURST_WATER,
-        CRACKLE, CRACKLE_MID, CRACKLE_FAR, CRACKLE_INSIDE, CRACKLE_WATER,
-        ECHO, FACADE, REVERB, GLASS, SHOJI
+        LAUNCH, WHISTLE, BURST, BIG_BURST, RUMBLE, POP, VOLLEY, CRACKLE, SIZZLE, SWARM, ECHO, FACADE, GLASS, SHOJI,
+        ROLL(16), SCOOP(16), PRESS(16), PAPER(16), PACK(16), MALLET(16), JOIN(16), TAPE(16), BRUSH(16), IGNITE(24);
+
+        final float range;
+        Cue() { this(432); }
+        Cue(float range) { this.range=range; }
     }
     static final Map<Cue,DeferredHolder<SoundEvent,SoundEvent>> AUDIO=new EnumMap<>(Cue.class);
     static {
         for(var cue:Cue.values()) {
             String name=cue.name().toLowerCase(Locale.ROOT);
-            AUDIO.put(cue,SOUNDS.register(name,()->SoundEvent.createFixedRangeEvent(ResourceLocation.fromNamespaceAndPath(ID,name),432)));
+            AUDIO.put(cue,SOUNDS.register(name,()->SoundEvent.createFixedRangeEvent(ResourceLocation.fromNamespaceAndPath(ID,name),cue.range)));
         }
     }
+    static SoundEvent sound(Cue cue) { return AUDIO.get(cue).get(); }
     static final DeferredItem<Caliber.Gauge> GAUGE=ITEMS.register("gauge",Caliber.Gauge::new);
     static final DeferredBlock<Salvo> SALVO=BLOCKS.register("starmine",Salvo::new);
     static final DeferredItem<BlockItem> SALVO_ITEM=ITEMS.registerSimpleBlockItem(SALVO);

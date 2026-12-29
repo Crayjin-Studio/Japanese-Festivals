@@ -27,6 +27,8 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.joml.Matrix4f;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundSource;
 import java.util.HashMap;
 import java.util.Map;
 import static java.lang.Math.*;
@@ -36,6 +38,24 @@ import static net.japanesefestivals.BenchWork.Stage.*;
 public final class BenchScene implements BlockEntityRenderer<BenchWork> {
     private static final Map<UUID,BenchWork> workers=new HashMap<>();
     private static boolean pressed;
+    private static final Map<Object,long[]> heard=new HashMap<>();
+
+    /** Foley belongs to the picture: each viewer plays it on the frame where the hands touch. */
+    private static void listen(Object key,BenchWork.Stage stage,long started,Vec3 at,SoundSource source) {
+        var level=Minecraft.getInstance().level;
+        long age=level.getGameTime()-started;
+        var last=heard.get(key);
+        if(last==null || last[0]!=started || last[1]!=stage.ordinal()) heard.put(key,last=new long[]{started,stage.ordinal(),-1,0});
+        last[3]=level.getGameTime();
+        if(age>=0 && age<=stage.ticks+4) for(var beat:BenchMotion.beats(stage))
+            if(beat.tick()>last[2] && beat.tick()<=age && age-beat.tick()<4)
+                level.playLocalSound(at.x,at.y,at.z,Festivals.sound(beat.cue()),source,beat.gain(),
+                    beat.pitch()*(.96f+.08f*level.random.nextFloat()),false);
+        last[2]=max(last[2],age);
+    }
+    static void listen(BenchWork work) {
+        if(work.stage!=EMPTY) listen(work.getBlockPos(),work.stage,work.start,Vec3.atCenterOf(work.getBlockPos()),SoundSource.BLOCKS);
+    }
 
     @SubscribeEvent
     public static void register(EntityRenderersEvent.RegisterRenderers e) {
@@ -45,6 +65,16 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post e) {
         var mc=Minecraft.getInstance();
+        if(mc.level==null) heard.clear();
+        else if(!mc.isPaused()) {
+            for(Player p:mc.level.players()) if(p.getOffhandItem().getItem() instanceof HandTool tool) {
+                var progress=tool.read(p.getOffhandItem());
+                if(progress.stage()!=EMPTY) listen(p.getUUID(),progress.stage(),progress.started(),
+                    p.getEyePosition().add(p.getLookAngle().scale(.6)),SoundSource.PLAYERS);
+            }
+            long now=mc.level.getGameTime();
+            heard.values().removeIf(v->now-v[3]>100 || now<v[3]);
+        }
         if(!mc.options.keyUse.isDown()) pressed=false;
         workers.entrySet().removeIf(entry->{
             var w=entry.getValue();
@@ -93,8 +123,8 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
         float yaw=(float)toRadians(180-p.getViewYRot(partial));
         float pitch=(float)toRadians(-clamp(p.getViewXRot(partial),-50,55));
         return new Matrix4f().translation((float)origin.x,(float)origin.y,(float)origin.z)
-            .rotateY(yaw).rotateX(pitch).translate(mirror?.08f:-.08f,-.206f,-.76f)
-            .rotateX(.48f).scale(mirror?-.043f:.043f,.043f,.043f)
+            .rotateY(yaw).rotateX(pitch).translate(mirror?.08f:-.08f,-.215f,-.83f)
+            .rotateX(.48f).scale(mirror?-.05f:.05f,.05f,.05f)
             .translate(0,tool==Tool.TRAY?-1:tool==Tool.MOLD?-3:-4,0);
     }
 
@@ -159,14 +189,9 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
             var motion=motion(player,progress,partial);
             var local=new Matrix4f(pose.last().pose()).invert().mul(frame(player,tool.tool,partial));
             boolean mirror=player.getMainArm()==HumanoidArm.LEFT;
-            Vec3 grip=switch(tool.tool) {
-                case TRAY -> new Vec3(-5.5+motion.shake,1.3+motion.lift,motion.slide+2);
-                case MOLD -> new Vec3(-3.9,2.4,1.5);
-                default -> new Vec3(-3.3,2.2,1.5);
-            };
-            Vec3 left=tool.tool==Tool.MOLD?grip:grip.lerp(motion.left,motion.reach);
+            Vec3 left=motion.hold.lerp(motion.left,motion.reach);
             // Place the grip just outside the rim so the near wrist leaves the work visible.
-            left=left.add(-1.8,-.45,-.65);
+            left=left.add(-3.1,-.9,.1);
             if(mirror) {
                 aim(model.rightArm,model.rightSleeve,local,left,1,-1);
                 aim(model.leftArm,model.leftSleeve,local,motion.right,(float)motion.reach,1);
@@ -226,189 +251,486 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
         drawTool(w.tool,w.design,new BenchMotion(w,partial),false);
     }
 
+    private static final ResourceLocation SURFACES=ResourceLocation.fromNamespaceAndPath(Festivals.ID,"textures/workshop.png");
+    // Tiles of the surface sheet, drawn by tools/workshop.py.
+    private static final int CYPRESS=0,OAK=1,KRAFT=2,WASHI=3,BOARD=4,POWDER=5,GRAIN=6,CORD=7,HAIR=8,PLAIN=9,SHADOW=15;
+    private static final int PALE=0xd9b07c,DARK=0x7d5535,BROWN=0xc79a66,STRIP=0xcda671,BLACK=0x38332f;
+    private static final int[] PALETTE={0xfffaf1,0xff4557,0xffbd42,0xbf81ff,0xff6aba,0xff9030,
+            0xd3e7ff,0x64d7ff,0x76f795,0xff6695,
+            0xf5b96a,0xff6743,0xffdd80,0xa16cff,0xff55ad,0xffdbbc,0xcdeaff,0xffac24,0x78ffad,0xff9982,0xfff355,0xff8141,0x73ff92,0x62fff3};
+    private static final double[][] BALL=arc(1,-90,90,6),LOWER=arc(1,-90,0,8),UPPER=arc(1,0,90,8);
+
+    private BufferBuilder mesh;
+    private int tile;
+
     private void drawTool(Tool tool,int design,BenchMotion m,boolean handheld) {
         RenderSystem.enableDepthTest();
         RenderSystem.disableCull();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
         try {
-            RenderSystem.setShader(GameRenderer::getPositionColorShader);
-            mesh=Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
-            if(handheld && tool!=Tool.TRAY) {
-                int rim=tool==Tool.MOLD?0xb06646:0xb77740;
-                double height=tool==Tool.MOLD?3.9:2;
-                for(int i=0;i<20;i++) {
-                    double a=i*TAU/20;
-                    double x=3.55*cos(a),z=3.55*sin(a);
-                    box(x,height*.5,z,1.18,height,1.18,rim);
-                    box(x,height,z,1.23,.32,1.23,LIP);
-                    box(x,.36,z,1.26,.52,1.26,DARK);
-                }
-                box(0,.4,0,6,.68,6,DARK);
+            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+            RenderSystem.setShaderTexture(0,SURFACES);
+            mesh=Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_TEX_COLOR);
+            switch(tool) {
+                case TRAY -> pan(design,m);
+                case MOLD -> { if(handheld) moldStand();mold(m); }
+                case RACK -> rack(design,m);
+                case WHEEL -> { if(handheld) board();wheel(design,m); }
             }
-            if(m.stage!=EMPTY || tool==Tool.TRAY) animate(tool,design,m);
-            BufferUploader.drawWithShader(mesh.buildOrThrow());
+            var built=mesh.build();
+            if(built!=null) BufferUploader.drawWithShader(built);
         } finally {
+            RenderSystem.disableBlend();
             RenderSystem.enableCull();
         }
     }
 
-    private BufferBuilder mesh;
-    private static final int WOOD=0xb56939, DARK=0x613126, LIP=0xffbf6c;
-    private static final int[] PALETTE={0xfffaf1,0xff4557,0xffbd42,0xbf81ff,0xff6aba,0xff9030,
-            0xd3e7ff,0x64d7ff,0x76f795,0xff6695,
-            0xf5b96a,0xff6743,0xffdd80,0xa16cff,0xff55ad,0xffdbbc,0xcdeaff,0xffac24,0x78ffad,0xff9982,0xfff355,0xff8141,0x73ff92,0x62fff3};
+    // ---- geometry ----
 
-    private void vertex(double x,double y,double z,int rgb,float shade) {
-        float f=shade*light;
+    private static double[][] arc(double r,double lo,double hi,int n) {
+        var out=new double[n+1][];
+        for(int i=0;i<=n;i++) {
+            double a=toRadians(lo+(hi-lo)*i/n);
+            out[i]=new double[]{r*cos(a),r*sin(a)};
+        }
+        return out;
+    }
+    private static double[][] scaled(double[][] unit,double r) {
+        var out=new double[unit.length][];
+        for(int i=0;i<out.length;i++) out[i]=new double[]{unit[i][0]*r,unit[i][1]*r};
+        return out;
+    }
+    private static int mix(int a,int b,double f) {
+        int out=0;
+        for(int s=0;s<24;s+=8) out|=(int)round((a>>s&255)+((b>>s&255)-(a>>s&255))*clamp(f,0,1))<<s;
+        return out;
+    }
+
+    /** One soft window from the upper left, plus light returned by the bench. */
+    private void vertex(double x,double y,double z,double nx,double ny,double nz,double u,double v,int rgb,double shade) {
+        double sun=-.38*nx+.80*ny+.46*nz;
+        double f=min(1.08,(.57+.45*max(0,sun)+.07*max(0,-ny))*shade)*light;
         mesh.addVertex(matrix,(float)x,(float)y,(float)z)
-                .setColor((int)((rgb>>16&255)*f),(int)((rgb>>8&255)*f),(int)((rgb&255)*f),255);
+            .setUv((float)((tile%4+.03+.94*clamp(u,0,1))/4),(float)((tile/4+.03+.94*clamp(v,0,1))/4))
+            .setColor((int)min(255,(rgb>>16&255)*f),(int)min(255,(rgb>>8&255)*f),(int)min(255,(rgb&255)*f),255);
     }
 
-    private void box(double x,double y,double z,double width,double height,double depth,int rgb) {
-        double l=x-width/2,r=x+width/2,b=y-height/2,t=y+height/2,f=z+depth/2,n=z-depth/2;
-        for(int i=0;i<2;i++) {
-            double v=i==0?l:r;
-            float s=i==0?.88f:.62f;
-            vertex(v,b,f,rgb,s);vertex(v,t,f,rgb,s);vertex(v,t,n,rgb,s);vertex(v,b,n,rgb,s);
-            v=i==0?b:t; s=i==0?.46f:1;
-            vertex(l,v,n,rgb,s);vertex(r,v,n,rgb,s);vertex(r,v,f,rgb,s);vertex(l,v,f,rgb,s);
-            v=i==0?n:f; s=i==0?.55f:.81f;
-            vertex(l,b,v,rgb,s);vertex(r,b,v,rgb,s);vertex(r,t,v,rgb,s);vertex(l,t,v,rgb,s);
+    private void quad(Vec3 a,Vec3 b,Vec3 c,Vec3 d,double u,double v,int rgb,double shade) {
+        Vec3 n=b.subtract(a).cross(d.subtract(a)).normalize();
+        vertex(a.x,a.y,a.z,n.x,n.y,n.z,0,0,rgb,shade);
+        vertex(b.x,b.y,b.z,n.x,n.y,n.z,u,0,rgb,shade);
+        vertex(c.x,c.y,c.z,n.x,n.y,n.z,u,v,rgb,shade);
+        vertex(d.x,d.y,d.z,n.x,n.y,n.z,0,v,rgb,shade);
+    }
+
+    /** Rectangular bar whose grain follows its length. Width lies across the given side axis. */
+    private void beam(Vec3 from,Vec3 to,Vec3 side,double width,double depth,double taper,int rgb) {
+        Vec3 along=to.subtract(from).normalize();
+        Vec3 w=side.subtract(along.scale(side.dot(along))).normalize(),d=along.cross(w);
+        double u=min(1,to.distanceTo(from)/9);
+        var p=new Vec3[8];
+        for(int i=0;i<8;i++) {
+            double k=i<4?1:taper;
+            int q=i&3;
+            p[i]=(i<4?from:to).add(w.scale((q==1 || q==2?.5:-.5)*width*k)).add(d.scale((q>1?.5:-.5)*depth*k));
+        }
+        for(int q=0;q<4;q++) {
+            int n=(q+1)&3;
+            quad(p[n],p[n+4],p[q+4],p[q],u,min(1,(q%2==0?width:depth)/5),rgb,1);
+        }
+        quad(p[0],p[1],p[2],p[3],.2,.2,rgb,.9);
+        quad(p[7],p[6],p[5],p[4],.2,.2,rgb,.9);
+    }
+    private void slab(double x,double y,double z,double width,double height,double depth,int rgb) {
+        beam(new Vec3(x-width/2,y,z),new Vec3(x+width/2,y,z),new Vec3(0,0,1),depth,height,1,rgb);
+    }
+
+    /** Smooth surface of revolution about a vertical axis. Profile is {radius,height}, outside on the right. */
+    private void lathe(double x,double y,double z,double[][] profile,double angle,int segments,int rgb,double repeat,double shade) {
+        lathe(x,y,z,profile,angle,angle+TAU,segments,rgb,repeat,shade);
+    }
+    private void lathe(double x,double y,double z,double[][] profile,double from,double to,int segments,int rgb,double repeat,double shade) {
+        int n=profile.length-1;
+        double total=0,along=0;
+        var normal=new double[n][];
+        for(int i=0;i<n;i++) {
+            double dr=profile[i+1][0]-profile[i][0],dh=profile[i+1][1]-profile[i][1],length=max(1e-6,hypot(dr,dh));
+            normal[i]=new double[]{dh/length,-dr/length,length};
+            total+=length;
+        }
+        for(int i=0;i<n;i++) {
+            double[] low=blend(normal[i],i>0?normal[i-1]:normal[i]),high=blend(normal[i],i<n-1?normal[i+1]:normal[i]);
+            double v0=along/total,v1=(along+=normal[i][2])/total;
+            for(int s=0;s<segments;s++) {
+                double a=from+(to-from)*s/segments,b=from+(to-from)*(s+1)/segments;
+                double u0=fold(repeat*s/segments),u1=fold(repeat*(s+1)/segments);
+                ring(x,y,z,profile[i],low,a,u0,v0,rgb,shade);
+                ring(x,y,z,profile[i],low,b,u1,v0,rgb,shade);
+                ring(x,y,z,profile[i+1],high,b,u1,v1,rgb,shade);
+                ring(x,y,z,profile[i+1],high,a,u0,v1,rgb,shade);
+            }
+        }
+    }
+    private void ring(double x,double y,double z,double[] p,double[] n,double a,double u,double v,int rgb,double shade) {
+        vertex(x+p[0]*cos(a),y+p[1],z+p[0]*sin(a),n[0]*cos(a),n[1],n[0]*sin(a),u,v,rgb,shade);
+    }
+    private static double[] blend(double[] a,double[] b) {
+        if(a[0]*b[0]+a[1]*b[1]<.6) return a;
+        double x=a[0]+b[0],y=a[1]+b[1],l=hypot(x,y);
+        return new double[]{x/l,y/l};
+    }
+    private static double fold(double u) { return 1-abs(1-u%2); }
+
+    /** Matte, slightly uneven ball: a star is a kernel coated with damp composition, not a bead. */
+    private void star(double x,double y,double z,double size,int color,int seed) {
+        double k=1+.09*sin(seed*2.4);
+        tile=GRAIN;
+        lathe(x,y,z,scaled(BALL,size*k),seed*1.7,8,mix(color,0xffffff,.05*sin(seed*5.1)+.05),2,1);
+    }
+
+    private void shadow(double x,double y,double z,double r) {
+        tile=SHADOW;
+        vertex(x-r,y,z-r,0,1,0,0,0,0,1);vertex(x+r,y,z-r,0,1,0,1,0,0,1);
+        vertex(x+r,y,z+r,0,1,0,1,1,0,1);vertex(x-r,y,z+r,0,1,0,0,1,0,1);
+    }
+
+    /** A loose heap with an irregular foot. */
+    private void heap(double x,double y,double z,double r,double height,int color,double phase) {
+        if(r<=0) return;
+        tile=POWDER;
+        final int rings=4,n=20;
+        for(int i=0;i<rings;i++) for(int s=0;s<n;s++) {
+            int[][] corner={{i,s},{i,s+1},{i+1,s+1},{i+1,s}};
+            for(var c:corner) {
+                double f=c[0]/(double)rings,a=TAU*c[1]/n;
+                double q=r*f*(1+.09*f*(sin(3*a+phase)+.6*sin(7*a-phase*1.7)));
+                double slope=height/r*sin(PI*f)*1.5,px=q*cos(a),pz=q*sin(a);
+                vertex(x+px,y+height*(.5+.5*cos(PI*f)),z+pz,slope*cos(a),1,slope*sin(a),.5+px/r*.45,.5+pz/r*.45,color,.92);
+            }
         }
     }
 
-    // Bands of latitude, with independent inner and outer faces on open hemispheres.
-    private void band(double x,double y,double z,double r,double lo,double hi,
-                      double angle,int segments,int color,boolean inside) {
-        double r0=r*cos(lo),r1=r*cos(hi),y0=y+r*sin(lo),y1=y+r*sin(hi);
-        for(int i=0;i<segments;i++) {
-            double a=angle+TAU*i/segments,b=angle+TAU*(i+1)/segments;
-            double mid=(hi+lo)/2;
-            double diffuse=.78*sin(mid)+cos(mid)*(.36*sin((a+b)/2)-.48*cos((a+b)/2));
-            float s=(float)clamp(.68+.35*(inside?-diffuse:diffuse),.34,1);
-            vertex(x+r0*cos(a),y0,z+r0*sin(a),color,s);
-            vertex(x+r0*cos(b),y0,z+r0*sin(b),color,s);
-            vertex(x+r1*cos(b),y1,z+r1*sin(b),color,s);
-            vertex(x+r1*cos(a),y1,z+r1*sin(a),color,s);
+    /** Grains between a tipped vessel and the heap below. */
+    private void pour(Vec3 from,double floor,double age,int color,int count) {
+        tile=GRAIN;
+        for(int i=0;i<count;i++) {
+            double f=(age*.17+i*.618)%1,y=from.y-(from.y-floor)*f*f;
+            double x=from.x+.3*sin(i*7.3)*(.4+f),z=from.z+.3*cos(i*4.9)*(.4+f);
+            lathe(x,y,z,scaled(BALL,.09+.05*abs(sin(i*3.1))),i,4,color,1,1);
         }
     }
 
-    private void bead(double x,double y,double z,double size,int color) {
-        for(int i=-2;i<2;i++) band(x,y,z,size,i*PI/4,(i+1)*PI/4,0,7,color,false);
-        box(x-size*.34,y+size*.74,z+size*.44,size*.38,size*.28,size*.36,0xfff1c6);
-    }
-
-    private void bowl(double x,double y,boolean lid,double angle) {
-        for(int i=0;i<6;i++) {
-            double lo=(lid?i:-i-1)*PI/12,hi=lo+PI/12;
-            band(x,y,0,3.12,lo,hi,angle,24,0xd68d4f,false);
-            if(!lid) band(x,y,0,2.89,lo,hi,angle,24,0xffdd9c,true);
-        }
-        if(!lid) for(int i=0;i<24;i++) {
-            double a=i*TAU/24+angle,b=a+TAU/24;
-            vertex(x+3.12*cos(a),y,3.12*sin(a),LIP,1);
-            vertex(x+3.12*cos(b),y,3.12*sin(b),LIP,1);
-            vertex(x+2.89*cos(b),y,2.89*sin(b),LIP,1);
-            vertex(x+2.89*cos(a),y,2.89*sin(a),LIP,1);
-        }
-    }
+    // ---- materials ----
 
     private static int starColor(int design,int i) {
-        return switch(BenchWork.TYPES[design]) {
+        int flame=switch(BenchWork.TYPES[design]) {
             case SENRIN -> PALETTE[1+i%9];
             case SATURN, NISHIKI -> i<16?0xffbe54:PALETTE[design];
             case CHANGING, PEONY -> i<16?0xff445b:0x6effa7;
             default -> PALETTE[design];
         };
+        // Unlit composition is dull; charcoal and binder leave only a hint of its flame colour.
+        return mix(0x4a423c,flame,.52);
     }
 
-    private void animate(Tool tool,int design,BenchMotion m) {
-        switch(tool) {
-            case TRAY -> tray(design,m);
-            case MOLD -> {
-                if(m.stage==SHEET) box(0,4.24,0,8,.12,8,0xffefcc);
-                else {
-                    bowl(0,4.25,false,0);
-                    if(m.t<1) {
-                        double y=7.2-3.45*m.press;
-                        box(0,y,0,6,.72,6,WOOD);
-                        box(0,y+.85,0,4,1,1.2,DARK);
-                    }
-                }
-            }
-            case RACK -> {
-                bowl(0,4.84,false,0);
-                int groups=switch(m.stage) { case FIRST->1; case SECOND->2; case PACKED->3; default->0; };
-                fill(design,groups,m.t);
-            }
-            case WHEEL -> turn(design,m);
+    /** Pressed paper hemisphere with a visible wall. */
+    private void casing(double x,double y,boolean lid,double angle) {
+        tile=BOARD;
+        var shape=lid?UPPER:LOWER;
+        lathe(x,y,0,scaled(shape,3.12),angle,24,BROWN,4,1);
+        if(lid) return;
+        var inner=new double[LOWER.length][];
+        for(int i=0;i<inner.length;i++) {
+            var p=LOWER[inner.length-1-i];
+            inner[i]=new double[]{p[0]*2.86,p[1]*2.86};
         }
+        lathe(x,y,0,inner,angle,24,mix(BROWN,0xffffff,.16),4,.84);
+        lathe(x,y,0,new double[][]{{3.12,0},{2.86,0}},angle,24,0xe0bd8c,4,1);
     }
 
-    private void tray(int design,BenchMotion m) {
-        double x=m.shake,z=m.slide,y=m.lift+.9;
-        box(x,y,z,11.5,.62,10,DARK);
-        box(x,y+.32,z,11,.1,9.5,0x9e5931);
-        for(int sign:new int[]{-1,1}) {
-            box(x+sign*5.5,y+.65,z,.5,1.14,10,WOOD);
-            box(x,y+.65,z+sign*4.75,10.55,1.14,.5,LIP);
+    // ---- star pan ----
+
+    private void pan(int design,BenchMotion m) {
+        var base=matrix;
+        matrix=new Matrix4f(base).translate((float)m.pan.x,(float)m.pan.y,(float)m.pan.z)
+            .rotateZ((float)m.tiltZ).rotateX((float)m.tiltX);
+        tile=CYPRESS;
+        lathe(0,0,0,new double[][]{{0,.25},{5.1,.25},{5.45,.45},{5.8,2.05},{5.62,2.2},{5.42,2.05},{5.12,.8},{4.8,.62},{0,.62}},0,32,PALE,8,1);
+        tile=CORD;
+        lathe(0,0,0,new double[][]{{5.6,.82},{5.74,.86},{5.82,1.12},{5.72,1.18}},0,32,0xb98a50,8,.9);
+        lathe(0,0,0,new double[][]{{5.70,1.5},{5.82,1.54},{5.9,1.78},{5.8,1.84}},0,32,0xb98a50,8,.9);
+        if(m.stage!=EMPTY) {
+            double heading=3*TAU*m.t-PI/2;
+            Vec3 drift=new Vec3(cos(heading),0,sin(heading)).scale(.85*m.swirl);
+            int dye=mix(0xcbbfb0,PALETTE[design],.62);
+            contents(design,m,drift,dye);
         }
-        if(m.stage==EMPTY) return;
+        matrix=base;
+    }
+
+    private void contents(int design,BenchMotion m,Vec3 drift,int dye) {
+        boolean first=m.stage==TINT,mixing=m.stage==MIX;
+        double floor=.64;
+        if(first) {
+            heap(-.4,floor,.2,4.1*sqrt(m.powder*2),.95*m.powder*2,dye,1);
+        } else {
+            int composition=mix(dye,BLACK,.48);
+            double r=mixing?4.1+.5*m.blend:1.2+3.5*sqrt(m.powder);
+            heap(drift.x-.2,floor,drift.z+.1,r,(mixing?1.0-.35*m.blend:.12+.55*m.powder),
+                mixing?mix(dye,composition,m.blend):composition,1+m.orbit);
+            double black=mixing?(2*m.powder-1)*(1-m.blend):0;
+            if(black>.02) heap(.9,floor+.55,.6,2.5*sqrt(black),.75*black,BLACK,3);
+        }
+        if((first && m.t<.92) || (mixing && m.t<.4)) {
+            // A folded sheet of paper makes the chute.
+            Vec3 v=m.tool;
+            tile=WASHI;
+            Vec3 lip=v.add(-1.3,-.65,-.35),end=v.add(3.2,1.15,1.6),up=new Vec3(-.25,.75,.75),down=new Vec3(-.25,.75,-.75);
+            quad(lip,end,end.add(up),lip.add(up.scale(.72)),1,.5,0xf4ead6,1);
+            quad(lip,end,end.add(down),lip.add(down.scale(.72)),1,.5,0xf4ead6,1.02);
+            if(m.t>.12) pour(lip,floor+.6,m.age,first?dye:BLACK,26);
+        } else if(mixing && m.t<1) {
+            // Broad wooden rake.
+            Vec3 v=m.tool,g=m.right.add(.3,.9,.6);
+            tile=OAK;
+            beam(v.add(0,-.7,0),v.add(.1,.2,.18),new Vec3(1,0,-.4),2.3,.24,1,PALE);
+            beam(v,g.add(g.subtract(v).normalize()),new Vec3(1,0,0),.36,.36,.9,PALE);
+        }
+        if(first || mixing) return;
+
         int taken=switch(m.stage) { case SCOOP_ONE->1; case SCOOP_TWO->2; case SCOOP_THREE->3; default->0; };
-        double growth=switch(m.stage) { case TINT,MIX->0; case ROLLED->m.t/2; case READY->.5+m.t/2; default->1; };
-        boolean scooping=taken>0 && m.t<1;
-        if(scooping) {
-            Vec3 v=m.scoop;
-            box(v.x,v.y,v.z,4.4,.24,2.55,LIP);
-            box(v.x,v.y+.24,v.z+1.15,4.4,.46,.25,WOOD);
-            box(v.x,v.y+.32,v.z+2.6,.62,.54,3.1,DARK);
+        boolean lifting=taken>0 && m.t<1;
+        double size=.13+.36*m.growth;
+        shadow(drift.x,floor+.16,drift.z,5);
+        for(int i=0;i<36;i++) {
+            int group=i%3;
+            boolean mine=group==taken-1;
+            if(group<taken-1 || (mine && !lifting)) continue;
+            double r=4.55*sqrt((i+.5)/36),a=i*2.399963+m.orbit*(1-.28*r/4.55);
+            double x=r*cos(a)+drift.x,z=r*sin(a)+drift.z,far=hypot(x,z),limit=4.95-size;
+            if(far>limit) { x*=limit/far;z*=limit/far; }
+            double hop=m.swirl*.28*pow(max(0,sin(m.age*1.4+i*2.1)),3);
+            Vec3 at=new Vec3(x,floor+.1+size+hop,z);
+            if(mine) {
+                int k=i/3;
+                Vec3 inside=m.tool.add((k%3-1)*.82+.2*(k/9),.5+(k>=9?.62:0),(k/3%3-1)*.78);
+                at=at.lerp(inside,ease((m.t-.18)/.2));
+            }
+            star(at.x,at.y,at.z,size,mix(BLACK,starColor(design,i%24),.3+.7*m.growth),i);
         }
-        for(int i=0;i<24;i++) {
-            int group=i/8;
-            if(group<taken-1 || (group<taken && !scooping)) continue;
-            double size=.24+.29*growth;
-            Vec3 pt=new Vec3(x*.67+(i%4-1.5)*2.28,y+.4+size,z+(i/4-2.5)*1.42+.15*x*cos(i));
-            if(group<taken) pt=pt.lerp(m.scoop.add(i%4-1.5,.13+size,i/4%2-.5),ease(m.t/.46));
-            bead(pt.x,pt.y,pt.z,size,m.stage==TINT?PALETTE[design]:starColor(design,i));
+        if(lifting) {
+            Vec3 v=m.tool;
+            tile=OAK;
+            lathe(v.x,v.y,v.z,new double[][]{{0,-.16},{1.35,-.1},{1.72,.62},{1.58,.64},{1.24,.04},{0,0}},0,18,0xcf9f5e,4,1);
+            beam(v.add(.3,.45,1.4),m.right.add(.1,.25,.8),new Vec3(1,0,0),.58,.34,.85,0xc08d50);
         }
     }
 
-    private void fill(int design,int groups,double t) {
-        for(int i=0;i<groups*8;i++) {
-            double a=(i%16)*TAU/(i<16?16:8),r=i<16?2.34:1.34;
-            Vec3 target=new Vec3(r*cos(a),i<16?4.66:3.03,r*sin(a));
-            Vec3 from=new Vec3(2.8+(i%4-1.5)*.65,7.1,i/4%2-.5);
-            Vec3 v=i/8==groups-1?from.lerp(target,ease((t-.04*(i%8))/.66)):target;
-            bead(v.x,v.y,v.z,.43,starColor(design,i));
+    // ---- paper half shell ----
+
+    private void moldStand() {
+        tile=OAK;
+        lathe(0,0,0,new double[][]{{0,0},{3.3,0},{3.75,.35},{3.6,.8},{3.72,3.4},{4.2,3.8},{4.2,4.2},{3.95,4.32},{3.28,4.24}},0,28,0xb07a48,7,1);
+        var hollow=new double[LOWER.length][];
+        for(int i=0;i<hollow.length;i++) {
+            var p=LOWER[hollow.length-1-i];
+            hollow[i]=new double[]{p[0]*3.26,p[1]*3.26};
+        }
+        lathe(0,4.24,0,hollow,0,28,0x9a683c,7,.74);
+    }
+
+    private void mold(BenchMotion m) {
+        if(m.stage==EMPTY) return;
+        double form=m.stage==SHEET?0:m.form,drop=m.stage==SHEET?3.2*(1-m.during(0,.75)):0;
+        // Damp paper first lies on the rim, then takes the hollow's shape without changing its size.
+        final int rings=8,n=32;
+        tile=form<.6?WASHI:BOARD;
+        int color=mix(0xf0e2c5,BROWN,form);
+        for(int i=0;i<rings;i++) for(int s=0;s<n;s++) {
+            int[][] corner={{i,s},{i,s+1},{i+1,s+1},{i+1,s}};
+            for(var c:corner) {
+                double f=c[0]/(double)rings,a=TAU*c[1]/n,theta=f*PI/2;
+                double pleat=.10*f*sin(PI*form)*sin(a*8)+.05*f*(1-form)*sin(a*3+1);
+                double r=f*4.35*(1-form)+3.04*sin(theta)*form;
+                double y=4.42*(1-form)+(4.25-3.04*cos(theta))*form+pleat+drop;
+                double tilt=form*sin(theta)*.9;
+                vertex(r*cos(a),y,r*sin(a),-tilt*cos(a),1-.55*tilt,-tilt*sin(a),.5+.48*f*cos(a),.5+.48*f*sin(a),color,1-.16*form*(1-f));
+            }
+        }
+        if(m.stage==PRESSED && m.t<1) {
+            Vec3 v=m.tool;
+            tile=OAK;
+            lathe(v.x,v.y,v.z,scaled(LOWER,2.84),0,24,PALE,6,1);
+            lathe(v.x,v.y,v.z,new double[][]{{2.84,0},{2.84,.5},{2.6,.7},{.85,.86},{.62,1.3},{.6,2.6},{.95,3.1},{.8,3.6},{0,3.75}},0,20,PALE,5,1);
         }
     }
 
-    private void turn(int design,BenchMotion m) {
-        double y=5.1,angle=m.wrap*TAU*1.5;
-        bowl(0,y,false,angle);
+    // ---- packing ----
+
+    private void rack(int design,BenchMotion m) {
+        double y=4.84;
+        if(m.stage==CASE) y+=4*m.cover;
+        casing(0,y,false,0);
+        int groups=switch(m.stage) { case FIRST->1; case SECOND->2; case PACKED->3; default->0; };
+        packed(design,groups,m,y);
+        if(m.stage!=PACKED || m.t>=1) return;
+        Vec3 v=m.tool;
+        if(m.t<.61) {
+            // Bursting charge: husks coated with black powder, poured from a paper cup.
+            tile=KRAFT;
+            Vec3 lip=v.add(-.75,-.45,-.1);
+            lathe(v.x+.3,v.y-.2,v.z+.2,new double[][]{{0,-.1},{.75,-.1},{1.15,1.5},{1.02,1.5},{.66,.05}},0,14,STRIP,3,1);
+            if(m.t>.26) pour(lip,3.2+1.4*m.charge,m.age,BLACK,34);
+        } else mallet(v,new Vec3(0,1,0),m.right);
+    }
+
+    private void mallet(Vec3 face,Vec3 axis,Vec3 grip) {
+        tile=OAK;
+        Vec3 back=face.add(axis.scale(1.9)),middle=face.add(axis.scale(.95));
+        Vec3 out=grip.subtract(middle).normalize();
+        beam(face,back,out,1.25,1.25,1,0xc89057);
+        beam(middle,middle.add(out.scale(grip.distanceTo(middle)+1)),axis,.5,.5,.9,PALE);
+    }
+
+    /** Stars line the wall one by one; the charge then holds them there. */
+    private void packed(int design,int groups,BenchMotion m,double y) {
+        if(groups==0) return;
+        for(int i=0;i<30;i++) {
+            // Rim, middle and bottom rows, in the order the hand travels round.
+            int row=i<16?0:i<26?1:2,k=row==0?i:row==1?i-16:i-26;
+            double order=row==0?k:row==1?k*1.6:k*4;
+            int group=(int)order/8;
+            if(group>=min(groups,2)) continue;
+            double a=BenchMotion.ring(order),latitude=toRadians(row==0?-9:row==1?-43:-74),r=2.4;
+            Vec3 at=new Vec3(r*cos(latitude)*cos(a),y+r*sin(latitude),r*cos(latitude)*sin(a));
+            if(group==groups-1 && m.t<1) {
+                double drop=(m.t-.08-.1*(order%8+(row==0?0:.5)))/.09;
+                if(drop<0) continue;
+                Vec3 from=new Vec3(2.5*cos(a),6,2.5*sin(a));
+                double f=clamp(drop,0,1);
+                at=new Vec3(from.x+(at.x-from.x)*f,from.y+(at.y-from.y)*f*f,from.z+(at.z-from.z)*f);
+            }
+            star(at.x,at.y,at.z,.445,starColor(design,row==0?i:i-10),i);
+        }
+        if(groups<3) return;
+        double charge=m.stage==PACKED?m.charge:1;
+        for(int i=0;i<7;i++) {
+            double a=i*TAU/6,r=i==6?0:.95,f=m.stage==PACKED?ease((m.t-.03-.012*i)/.12):1;
+            if(f>0 && charge<.8) star(r*cos(a),y-1.75+(1-f)*3.2,r*sin(a),.42,starColor(design,16+i),i+40);
+        }
+        if(charge>0) {
+            double level=y-2.2+2.0*charge;
+            // Tapping settles the heap level with the seam.
+            double loose=m.stage==PACKED?.75-.55*m.during(.62,.95):.2;
+            heap(0,level-.15,0,min(2.02,1.1+1.1*charge),loose,BLACK,2);
+            if(charge>.6) {
+                tile=WASHI;
+                lathe(0,level-.2,0,new double[][]{{1.98,0},{2.1,.42*ease((charge-.6)/.4)}},0,20,0xe9dcc2,4,.92);
+            }
+        }
+    }
+
+    // ---- closing and pasting ----
+
+    private void board() {
+        tile=CYPRESS;
+        slab(0,.2,0,16,.4,8.4,0xc99b66);
+        shadow(0,.43,0,5);
+        tile=OAK;
+        lathe(0,.4,0,new double[][]{{0,0},{2.9,0},{3,.3},{2.5,.75},{2.35,1.5},{2.7,2.1},{2.6,2.3},{2.05,2.2},{1.8,1.8}},0,24,DARK,6,1);
+    }
+
+    private void wheel(int design,BenchMotion m) {
+        if(m.stage==EMPTY) return;
+        double y=5.1+(m.stage==OPEN || m.stage==MOUNTED?4*m.cover:0),angle=m.turn;
+        casing(0,y,false,angle);
         if(m.close<1) {
-            fill(design,3,1);
-            bowl(-5*(1-m.close),2.1+3*m.close+3.5*sin(m.close*PI),true,0);
+            packed(design,3,m,y);
+            Vec3 v=m.lid();
+            if(m.close<.02) shadow(v.x,.44,v.z,4.2);
+            casing(v.x,v.y+(m.stage==OPEN?4*m.cover:0),true,0);
             return;
         }
-        bowl(0,y,true,angle);
-        if(m.stage==PAPER || m.stage==HALF) box(4.5,2.16,0,2.38,.18,6,0xffefd4);
-        for(int i=0;i<12;i++) {
-            double lo=(i-6)*PI/12,f=ease(m.wrap*12-i);
-            if(f==0) continue;
-            int paper=i==5||i==6?PALETTE[design]:i%2==0?0xffd597:0xf1b975;
-            band(0,y,0,3.17,lo,lo+f*PI/12,angle,24,paper,false);
+        casing(0,y,true,angle);
+        tile=KRAFT;
+        if(m.tape>0) {
+            // Tape leaves the hand at the front right while the ball turns once beneath it.
+            double contact=PI*.32-PI;
+            lathe(0,y,0,arc(3.16,-7,7,2),angle+contact-TAU*m.tape,angle+contact,max(1,(int)ceil(28*m.tape)),0xd8b684,6,1);
+            if(m.stage==JOINED && m.t<1) {
+                double a=PI*.32;
+                Vec3 on=new Vec3(3.17*cos(a),y,3.17*sin(a)),end=m.right;
+                beam(on,end,new Vec3(0,1,0),.76,.03,1,0xd8b684);
+            }
         }
-        if((m.stage==HALF || m.stage==FINISHED) && m.t<1) {
-            Vec3 v=m.right;
-            box(v.x-1.38,v.y-.16,1.32,1.35,.57,1.74,0xffedc5);
-            box(v.x+.95,v.y,1.6,4.14,.48,1.28,WOOD);
+        if(m.stage==JOINED && m.t>.38 && m.t<.74) mallet(m.tool,new Vec3(.86,.45,.18).normalize(),m.right);
+        strips(design,y,m);
+    }
+
+    private void strips(int design,double y,BenchMotion m) {
+        double k=m.wrap*BenchMotion.STRIPS;
+        int laid=(int)min(floor(k),BenchMotion.STRIPS);
+        double local=k-laid;
+        for(int s=0;s<BenchMotion.STRIPS && s<k;s++) {
+            double stroke=s<laid?1:ease(local/.72);
+            if(stroke<=.01) continue;
+            double centre=PI/2-PI-TAU*s/BenchMotion.STRIPS+m.turn,half=TAU/BenchMotion.STRIPS*.64;
+            // Each sheet overlaps the one before. Fresh paste darkens it until the brush has passed.
+            tile=KRAFT;
+            double fresh=s<laid?.3:1;
+            int color=mix(s%2==0?STRIP:0xd3ae7b,0x8d6940,.34*fresh);
+            lathe(0,y,0,arc(3.185+.012*s,86-168*stroke,86,(int)ceil(1+13*stroke)),centre-half,centre+half,6,color,1,1);
         }
-        double finish=ease((m.wrap-.90)/.10);
-        if(finish>0) {
-            box(0,y+3.16,0,1.25,.46*finish,1.25,DARK);
-            for(int i=0;i<7;i++) box(.025*i*i,y+3.31+.19*i*finish,0,.34,.27,.29,0x78441f);
-            box(0,y,3.18,1.44,1.54*finish,.12,0xb73429);
-            box(0,y,3.26,.74,.72*finish,.1,0xffce64);
+        int left=BenchMotion.STRIPS-(int)ceil(k-.01);
+        if((m.stage==PAPER || m.stage==HALF || m.stage==FINISHED) && left>0) {
+            double drop=m.stage==PAPER?4*(1-m.during(0,.7)):0;
+            if(drop<.1) shadow(5.4,.45,.2,3.3);
+            tile=KRAFT;
+            for(int i=0;i<left;i++) {
+                double a=.05*sin(i*2.3);
+                Vec3 c=new Vec3(5.4+.12*sin(i*4.1),.5+.07*i+drop,.2);
+                Vec3 d=new Vec3(sin(a),0,cos(a)).scale(3.1);
+                beam(c.subtract(d),c.add(d),new Vec3(1,0,0),1.9,.05,1,i%2==0?STRIP:0xd3ae7b);
+            }
         }
+        boolean brushing=(m.stage==HALF && m.t<1) || (m.stage==FINISHED && m.t<.7);
+        if(brushing) brush(m.tool,m.right);
+        double finish=m.finish;
+        if(finish<=0) return;
+
+        // The lifting loop is tied in at the crown. It also turns the ball fuse-down in the mortar.
+        tile=CORD;
+        double rise=ease(finish/.55);
+        Vec3 last=null;
+        for(int i=0;i<=10;i++) {
+            double a=PI*i/10;
+            Vec3 at=new Vec3(.82*cos(a),y+3.02+1.35*rise*sin(a),.12*cos(a));
+            if(last!=null) beam(last,at,new Vec3(0,0,1),.34,.34,1,0xb58b52);
+            last=at;
+        }
+        lathe(0,y+3.0,0,new double[][]{{1.2,0},{1.05,.3},{.6,.42},{0,.44}},0,14,0xb58b52,3,.95);
+        double label=ease((finish-.5)/.35);
+        if(label<=0) return;
+        tile=WASHI;
+        double centre=PI/2,half=.40*label;
+        lathe(0,y,0,arc(3.31,-19,19,5),centre-half,centre+half,6,0xf3ead5,1,1);
+        tile=PLAIN;
+        // Colour of the design, then the maker's vermilion seal.
+        lathe(0,y,0,arc(3.33,9,14,2),centre-half*.86,centre+half*.86,6,mix(PALETTE[design],0x8a7f72,.18),1,1);
+        lathe(0,y,0,arc(3.33,-13,-4,2),centre-half*.80,centre-half*.34,3,0xb8402f,1,1);
+        for(int i=0;i<3;i++)
+            lathe(0,y,0,arc(3.33,4.4-i*5.4,5.4-i*5.4,1),centre-half*.10,centre+half*(i==1?.5:.7),3,0x3c3530,1,1);
+    }
+
+    /** Flat paste brush, bristles bent by the stroke. */
+    private void brush(Vec3 tip,Vec3 grip) {
+        Vec3 along=grip.subtract(tip).normalize(),side=new Vec3(1,0,0);
+        Vec3 heel=tip.add(along.scale(1.25)),neck=heel.add(along.scale(.75));
+        tile=HAIR;
+        beam(neck,tip.add(0,-.1,0),side,1.9,.55,.82,0xe7d3ab);
+        tile=OAK;
+        beam(heel,neck.add(along.scale(.55)),side,2.05,.62,.8,PALE);
+        beam(neck.add(along.scale(.5)),grip.add(along.scale(1.2)),side,.95,.42,.75,PALE);
     }
 }

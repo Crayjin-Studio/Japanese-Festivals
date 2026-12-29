@@ -66,11 +66,11 @@ final class SparkShow {
                     MC.level.getBlockState(p.below()).isFaceSturdy(MC.level,p.below(),Direction.UP)) s.mouse=next;
                 else s.heading+=Math.PI*.88;
             }
-            if(t%23==2 && s.type!=SENKO && t<s.duration-20) {
-                var p=s.mouse;
-                Reports.sparks(p,
-                    s.type==NIAGARA?.34f:.13f,1.2f+(float)s.unit(t)*.48f);
-            }
+            if(s.type==SENKO || t>=s.duration-20) continue;
+            float tone=.92f+(float)s.unit(t)*.2f;
+            // Overlap long recordings instead of looping a short one.
+            if(t%46==2) Reports.ground(Festivals.Cue.SIZZLE,s.mouse.add(0,s.type==NIAGARA?6:1,0),s.type==NIAGARA?.62f:s.type==MOUSE?.34f:.44f,tone*(s.type==NIAGARA?.84f:1.1f));
+            if(t%51==25) Reports.ground(Festivals.Cue.CRACKLE,s.mouse,s.type==NIAGARA?.3f:.2f,tone*1.15f);
         }
     }
     private double unit(int i) {
@@ -126,7 +126,12 @@ final class SparkShow {
                 if(rows[y].charAt(x)!='#' || t<x*.045) continue;
                 Vec3 pos=plane((x-(rows[y].length()-1)*.5)*.59,2+(rows.length-y)*.59);
                 int color=type==LETTERS?GOLD:y<4?0xff5129:WHITE;
-                glow(pos,.41,color,(.72+.28*unit(31*x+y+(int)(t*22)))*Math.min(1,remaining*2));
+                // Each lance is a small paper tube tied on by hand, burning almost white at its mouth.
+                pos=pos.add(0,.07*(unit(x*17+y*3)-.5),0).add(axis.scale(.07*(unit(x*5+y*23)-.5)));
+                double flame=(.78+.22*unit(31*x+y+(int)(t*22)))*Math.min(1,remaining*2);
+                spark(pos,.3,color,flame);
+                spark(pos,1.25,color,flame*.24);
+                spark(pos,.15,WHITE,flame*.85);
                 double f=(t*2+unit(x*79+y))%1;
                 spark(pos.add(.17*f,-.69*f*f,0),.16,color,1-f);
             }
@@ -140,54 +145,108 @@ final class SparkShow {
             }
             return;
         }
-        int count=type==NIAGARA?2700:type==JET?240:670;
-        double lifetime=type==NIAGARA?1.64:type==ARCH?1.55:type==WHEEL?.85:type==JET?1.18:2.1;
+        if(type==NIAGARA) { curtain(t,remaining);return; }
+        int count=type==JET?300:760;
+        double lifetime=type==ARCH?1.55:type==WHEEL?.85:type==JET?1.18:2.1;
         for(int i=0;i<count;i++) {
             double age=(t+lifetime*unit(i))%lifetime, born=t-age;
             if(born<0 || remaining+age<lifetime*.65) continue;
             int k=i*7+(int)Math.floor(born/lifetime+.00001)*257;
-            double u=unit(k),v=unit(k+1),w=unit(k+2),f=age/lifetime;
-            double x,y,z=(w-.5)*age;
-            int color=u<.29?WHITE:GOLD;
-            switch(type) {
-                case NIAGARA -> {
-                    x=(Math.floor(v*85)-42)/3.+.065*(u-.5);
-                    if(born<(x+14)*.035) continue;
-                    y=12-age*(1+2*u)-4.9*age*age;
-                    x+=age*(w-.34)*.68+.16*age*age;
-                    color=u<.5?0xffc26b:WHITE;
-                }
-                case WHEEL -> {
-                    double a=born*8+Math.sin(born)+(i%4)*Math.PI/2;
-                    double r=2+age*v;
-                    x=r*Math.cos(a)-age*(4+u*3)*Math.sin(a);
-                    y=6+r*Math.sin(a)+age*(4+u*3)*Math.cos(a)-4.9*age*age;
-                    color=i%2==0?0xff6945:WHITE;
-                }
-                case ARCH -> {
-                    x=(i%2==0?-1:1)*(6-age*(7.6+.55*u));
-                    y=age*(7.46+.6*v-4.9*age);
-                }
-                default -> {
-                    double a=v*Math.TAU;
-                    double spread=type==JET?1.1:3+Math.sin(3*born);
-                    double speed=type==JET?5.5+1.8*u:9+3*u;
-                    x=age*spread*Math.cos(a)*w;
-                    z=age*spread*Math.sin(a)*w;
-                    y=age*(speed-4.9*age);
-                    if(type==JET) color=RAIN[(int)(born*1.4)%5];
-                }
-            }
-            if(y<0) continue;
-            Vec3 p=plane(x,y).add(-axis.z*z,0,axis.x*z);
-            double alpha=(1-f*f)*Math.min(1,remaining*2);
-            glow(p,.085+.12*unit(k+3),color,alpha);
-            if(type==NIAGARA) {
-                double length=Math.min(12-y,.04+(.06+.055*u)*(1+9.8*age));
-                quad(p,p.add(0,length,0),axis.scale(.081),color,alpha*.67,0,1);
-                if(y<.6) spark(p.add(0,.07-y,0),.46,GOLD,alpha*.72);
-            } else if(type==ARCH) spark(p.add(0,.09,0),.102,color,alpha*.48);
+            double f=age/lifetime;
+            Vec3 p=flight(i,k,age,born);
+            if(p.y<origin.y) continue;
+            // The eye joins about a thirtieth of a second of motion into a short streak.
+            Vec3 before=flight(i,k,Math.max(0,age-.034),born);
+            int color=type==JET?RAIN[(int)(born*1.4)%5]:type==WHEEL?(i%2==0?0xff6945:WHITE):unit(k)<.29?WHITE:GOLD;
+            double alpha=(1-f*f)*Math.min(1,remaining*2),size=.05+.07*unit(k+3);
+            stroke(before,p,size,Star.blend(color,0xffa04a,f*f*(type==JET?.1:.6)),alpha);
+            if(i%3==0) spark(p,size*3.2,color,alpha*.2);
         }
+        if(type==WHEEL) for(int i=0;i<4;i++) {
+            double a=t*8+Math.sin(t)+i*Math.PI/2;
+            glow(plane(2*Math.cos(a),6+2*Math.sin(a)),.3,i%2==0?0xffa080:WHITE,Math.min(1,remaining*2));
+        }
+        else if(type!=ARCH) {
+            glow(origin.add(0,.12,0),.34,type==JET?RAIN[(int)(t*1.4)%5]:0xffe2a8,(.8+.2*unit((int)(t*25)))*Math.min(1,remaining*2));
+        }
+    }
+
+    private Vec3 flight(int i,int k,double age,double born) {
+        double u=unit(k),v=unit(k+1),w=unit(k+2),x,y,z=(w-.5)*age;
+        switch(type) {
+            case WHEEL -> {
+                double a=born*8+Math.sin(born)+(i%4)*Math.PI/2,r=2+age*v;
+                x=r*Math.cos(a)-age*(4+u*3)*Math.sin(a);
+                y=6+r*Math.sin(a)+age*(4+u*3)*Math.cos(a)-4.9*age*age;
+            }
+            case ARCH -> {
+                x=(i%2==0?-1:1)*(6-age*(7.6+.55*u));
+                y=age*(7.46+.6*v-4.9*age);
+            }
+            default -> {
+                double a=v*Math.TAU,spread=type==JET?1.1:3+Math.sin(3*born),speed=type==JET?5.5+1.8*u:9+3*u;
+                x=age*spread*Math.cos(a)*w;
+                z=age*spread*Math.sin(a)*w;
+                y=age*(speed-4.9*age);
+            }
+        }
+        return plane(x,y).add(-axis.z*z,0,axis.x*z);
+    }
+
+    /**
+     * Niagara: aluminium lances hang side by side from a sagging wire and light one after another.
+     * Near the wire their showers merge into one sheet. Lower down it parts into streaks that fall at a steady speed.
+     */
+    private void curtain(double t,double remaining) {
+        final int lances=57;
+        for(int n=0;n<lances;n++) {
+            double x=(n-(lances-1)*.5)*.5,lit=t-(x+14)*.035;
+            if(lit<0) continue;
+            double strength=Math.min(1,lit*2.5)*Math.clamp((remaining-1.2*unit(n+900))*1.4,0,1)*(.7+.3*unit(n*31+(int)(t*24)));
+            if(strength<=0) continue;
+            double top=12-.85*(1-x*x/196)-.05*unit(n+700);
+            Vec3 mouth=plane(x,top);
+            spark(mouth,.3,WHITE,strength);
+            spark(mouth,1.3,0xffdca0,.42*strength);
+            for(int h=0;h<2;h++) {
+                double side=x+(h-.5)*.25+.06*Math.sin(t*3.1+n*1.7+h*2),reach=Math.min(1,lit/1.5);
+                double sway=gust(t,x);
+                Vec3 a=plane(side,top),b=plane(side+.5*sway,top-3.1*reach),c=plane(side+1.9*sway,top-7.2*reach),d=plane(side+3.6*sway,top-11*reach);
+                double pulse=.75+.25*Math.sin(t*9.3+n*2.39+h);
+                ribbon(a,b,.62,0xfff0d2,.50*strength,0xffdda4,.27*strength*pulse);
+                ribbon(b,c,.72,0xffdda4,.27*strength*pulse,0xffbd70,.10*strength);
+                ribbon(c,d,.80,0xffbd70,.10*strength,0xffa050,.015*strength);
+            }
+            for(int i=0;i<92;i++) {
+                int id=n*96+i;
+                double period=2.35,phase=(t+period*unit(id))%period,born=t-phase;
+                if(born<(x+14)*.035 || remaining+phase<.35) continue;
+                int k=id*5+(int)Math.floor(born/period+.00001)*7919+6000;
+                double burn=period*(.45+.55*Math.sqrt(unit(k)));
+                if(phase>burn) continue;
+                Vec3 p=fall(x,top,k,phase,t);
+                double f=phase/burn,power=strength*(1-f*f*f);
+                if(p.y<origin.y+.05) {
+                    // Sparks scatter briefly on the ground instead of vanishing in the air.
+                    if(i%4==0) spark(new Vec3(p.x,origin.y+.06,p.z),.16+.2*unit(k+6),GOLD,power*.5);
+                    continue;
+                }
+                stroke(fall(x,top,k,Math.max(0,phase-.05-.07*unit(k+7)),t),p,.045+.035*unit(k+3),f<.35?0xfff2da:Star.blend(0xffe0a4,0xff9a45,f),power);
+            }
+            if(n%4==0) {
+                spark(plane(x,.1),1.6,0xffb45e,.12*strength);
+                spark(plane(x,8.6),3.3,0xffcf92,.055*strength);
+            }
+        }
+    }
+    private double gust(double t,double x) { return .16*Math.sin(t*.9+x*.22)+.1*Math.sin(t*1.9+x*.51+unit(3)*6); }
+    private Vec3 fall(double x,double top,int k,double age,double t) {
+        // Light sparks reach terminal speed within half a second.
+        double settle=.45*(1-Math.exp(-age/.45)),speed=6.6+1.8*unit(k+1);
+        double y=top-speed*(age-settle)-(1+1.6*unit(k+2))*settle;
+        double out=(unit(k+4)-.5)*1.5*settle+gust(t-age*.5,x)*age*age*.75+(unit(k+5)-.5)*.35*age;
+        double deep=(unit(k+6)-.5)*(1.1*settle+.25*age);
+        return plane(x+out,y).add(-axis.z*deep,0,axis.x*deep);
     }
 
     private static void stream(Vec3 p,Vec3 dir,double t,boolean rainbow) {

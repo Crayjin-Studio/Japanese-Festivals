@@ -5,6 +5,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.*;
@@ -39,6 +40,10 @@ final class FireworkBench extends Block implements EntityBlock {
 
     @Override public BenchWork newBlockEntity(BlockPos pos,BlockState state) {
         return new BenchWork(pos,state);
+    }
+
+    @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level,BlockState state,BlockEntityType<T> type) {
+        return level.isClientSide && tool==Tool.RACK && type==Festivals.WORK.get()?(l,pos,s,work)->BenchScene.listen((BenchWork)work):null;
     }
 
     @Override protected void onRemove(BlockState state,Level level,BlockPos pos,BlockState next,boolean moving) {

@@ -11,8 +11,8 @@
 | 白 | 八重芯菊 | 外側の菊に赤と緑の二重の芯 |
 | 赤 | 三重芯菊 | 内側に青まで三層の色 |
 | 黄 | 四重芯菊 | 四層の芯と尾を引く金の外輪 |
-| 紫 | 万華鏡 | 八方向に色を配した花びら |
-| 赤紫 | 飛遊星 | 開いた後に再び光って曲がる星 |
+| 紫 | 万華鏡 | 同じ色の星を束ねた13枚の花びら |
+| 赤紫 | 飛遊星 | 自分の噴射でほぼまっすぐ走る色付きの星 |
 | 橙 | 花雷 | 離れた場所で次々とはぜる閃光と音 |
 | 薄灰 | 銀滝 | 長く垂れる銀白の光 |
 | 空色 | ひまわり | 赤い花芯と黄橙の花弁 |
@@ -106,5 +106,11 @@
 - ギミックの[ナイアガラ効果](https://www.gimmick.co.jp/archives/projects/niagara)と[文字花火効果](https://www.gimmick.co.jp/archives/projects/wordfirework)を参考に、火の粉が流れ落ちる幕と、定位置で燃える文字を描き分けました。
 - [長岡まつり大花火大会のプログラム](https://nagaokamatsuri.com/august_2/) のナイアガラ、正三尺玉、フェニックスのように、地上と上空で規模の違う演出を組み合わせられます。
 - [筒井時正玩具花火製造所「線香花火 筒井時正」](https://tsutsuitokimasa.jp/senkohanabi-tokimasa) の4つの表情を、火花の本数、方向、枝分かれと色の変化で表しました。
+
+### v0.2.0で参照した資料
+
+- 開花と星の動き：[日本煙火協会『花火入門』](https://www.hanabi-jpa.jp/booklet2024/pageindices/index13.html)、[広島みなと夢花火大会「花火辞典」](https://www.minato-yumehanabi.com/dictionary/)、磯谷煙火店の解説、新井充氏の花火解説（jprime.jp）、Ooki ほか（2006）と Wakabayashi ほか（2006、Science and Technology of Energetic Materials 67）の打揚花火の計測。
+- 製作工程：[齊木煙火本店](https://saikienkahonten.co.jp/flow)、[太洋花火](https://www.taiyohanabi.com/process/)、西日本花火、髙城煙火店、なにわ淀川花火大会の各解説。
+- 音：[録音の出典一覧](../tools/recordings/SOURCES.md)。空間の響きは [Media Systems](https://github.com/haruyq/Media-Systems)。
 
 花火は周囲のプレイヤーに演出を送る方式です。演出開始後に範囲へ入った場合や再接続した場合は途中から再生されません。火花は地形を破壊せず、引火や爆発ダメージもありません。

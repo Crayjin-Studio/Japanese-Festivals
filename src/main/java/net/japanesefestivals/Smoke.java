@@ -8,6 +8,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import static net.japanesefestivals.Sky.*;
 import static net.japanesefestivals.Festivals.Shell.*;
+import net.minecraft.core.particles.ParticleTypes;
 
 /** Client-side smoke from a single break. Coordinates and light positions are in world space. */
 final class Smoke {
@@ -32,7 +33,7 @@ final class Smoke {
         Random rng = new Random(shell.seed ^ 0x73cc107aL);
         // The residue from the casing stays near the break. Smaller streaks follow the stars.
         for (int i=0; i<42*Math.sqrt(shell.caliber.scale); i++) {
-            Vec3 direction = shell.stars.get(rng.nextInt(shell.outerCount)).v().normalize();
+            Vec3 direction = Bloom.direction(rng.nextInt(64),64,rng.nextDouble()*Math.TAU);
             double radius = i<7 ? 2+rng.nextDouble()*6 : 9+rng.nextDouble()*12;
             double size = i<7 ? 6.3 : 4.6;
             for(int j=0;j<4;j++) {
@@ -43,6 +44,17 @@ final class Smoke {
             }
         }
 
+    }
+
+    /** Lift charge smoke rolls out of the tube and hangs around it. */
+    static void muzzle(Vec3 base,double scale) {
+        var rng=MC.level.random;
+        for(int i=0;i<10+8*scale;i++) {
+            double a=rng.nextDouble()*Math.TAU,s=rng.nextDouble()*.05*scale;
+            MC.level.addAlwaysVisibleParticle(i%3==0?ParticleTypes.CAMPFIRE_COSY_SMOKE:ParticleTypes.LARGE_SMOKE,true,
+                base.x+Math.cos(a)*.3,base.y+rng.nextDouble()*scale,base.z+Math.sin(a)*.3,
+                Math.cos(a)*s,.02+rng.nextDouble()*.13*Math.sqrt(scale),Math.sin(a)*s);
+        }
     }
 
     static void clear() { clouds.clear(); }
@@ -57,10 +69,9 @@ final class Smoke {
         for (var b : shells) {
             double age = (now-b.start-b.caliber.riseTicks)/20;
             if (age<0 || age>4) continue;
-            double expansion = 1-Math.exp(-1.45*age);
-            double flash = 3.15*Math.exp(-7*age);
+            double flash = 2.6*Math.exp(-7*age);
             if (flash>.005) lights.add(new Light(b.center,0,flash,0xffd3a5));
-            double power = 1.06*Math.exp(-1.08*age)*Math.min(1,age*12);
+            double power = .4*Math.exp(-1.1*age)*Math.min(1,age*12);
             if (b.kind==SENRIN) {
                 // Sample a few local lights to limit the cost of simultaneous volleys.
                 for (int i=0;i<b.florets.size();i+=4) {
@@ -71,16 +82,17 @@ final class Smoke {
                 }
                 continue;
             }
-            int hue=b.kind==CHANGING?tint(b.hue,0x54ffad,age):b.hue;
-            lights.add(new Light(b.center,(b.kind==WILLOW?19:23)*expansion*b.caliber.scale,power,b.kind==SATURN?GOLD:hue));
-            int core=switch(b.kind) {
-                case PEONY -> 0x72ffb0;
-                case NISHIKI -> 0xac88ff;
-                case CHANGING -> tint(0x54ffad,b.hue,age);
-                case SATURN -> b.hue;
-                default -> 0;
-            };
-            if (core!=0) lights.add(new Light(b.center,10*expansion*b.caliber.scale,power*.65,core));
+            // Two representative stars tint the smoke. They follow the colour change of the real ones.
+            int count=b.stars.size();
+            if(count==0) continue;
+            for(int index:new int[]{0,count-1}) {
+                var star=b.stars.get(index);
+                double local=age/b.pace;
+                double reach=b.stars.get(index).at(Vec3.ZERO,local).length();
+                double part=index==0?power:power*.6;
+                if(local<star.life) lights.add(new Light(b.center,reach,part,local<star.turn?star.color:star.tip));
+                if(count==1) break;
+            }
         }
 
         // The density sprite has opaque alpha. Multiply the background by its transmission,
@@ -133,8 +145,8 @@ final class Smoke {
             double angle=puff.angle+puff.spin*t;
             var u=right.scale(radius*Math.cos(angle)).add(up.scale(radius*Math.sin(angle)));
             var v=up.scale(radius*Math.cos(angle)).subtract(right.scale(radius*Math.sin(angle)));
-            double ambient = .17+.39*day;
-            double red=ambient*.86,green=ambient*.9,blue=ambient;
+            double ambient = .05+.51*day;
+            double red=ambient*.94,green=ambient*.96,blue=ambient;
             for (var light:lights) {
                 double d=Math.abs(pos.distanceTo(light.origin)-light.radius);
                 double power=light.power/(1+d*d/155);
@@ -144,7 +156,8 @@ final class Smoke {
             }
             // Compress intense light equally across channels so the flash keeps its tint.
             double scale=25.5/(1+.88*Math.max(red,Math.max(green,blue)));
-            int rgb=(int)(red*scale)<<16 | (int)(green*scale)<<8 | (int)(blue*scale);
+            // These are small numbers: truncation alone would turn neutral smoke green.
+            int rgb=(int)Math.round(red*scale)<<16 | (int)Math.round(green*scale)<<8 | (int)Math.round(blue*scale);
             visible.add(new Billow(pos.subtract(u),pos.add(u),v,density,rgb));
         }
     }

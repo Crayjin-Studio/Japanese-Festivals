@@ -5,7 +5,7 @@ import net.minecraft.core.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.sounds.*;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -20,12 +20,12 @@ final class BenchWork extends BlockEntity {
     // both the next legal gesture and exactly what can be recovered on removal.
     enum Stage {
         EMPTY(null,0,""),
-        TINT(Tool.TRAY,7,"powder"), MIX(Tool.TRAY,8,"roll"), ROLLED(Tool.TRAY,14,"again"), READY(Tool.TRAY,14,"scoop"),
-        SCOOP_ONE(Tool.TRAY,10,"scoop"), SCOOP_TWO(Tool.TRAY,10,"scoop"), SCOOP_THREE(Tool.TRAY,10,"dye"),
-        SHEET(Tool.MOLD,7,"press"), PRESSED(Tool.MOLD,13,"take_case"),
-        CASE(Tool.RACK,7,"stars"), FIRST(Tool.RACK,12,"stars"), SECOND(Tool.RACK,12,"stars"), PACKED(Tool.RACK,12,"take_filled"),
-        OPEN(Tool.WHEEL,8,"close"), JOINED(Tool.WHEEL,14,"paper"), MOUNTED(Tool.WHEEL,7,"paper"),
-        PAPER(Tool.WHEEL,7,"left"), HALF(Tool.WHEEL,14,"right"), FINISHED(Tool.WHEEL,14,"take");
+        TINT(Tool.TRAY,14,"powder"), MIX(Tool.TRAY,22,"roll"), ROLLED(Tool.TRAY,30,"again"), READY(Tool.TRAY,30,"scoop"),
+        SCOOP_ONE(Tool.TRAY,16,"scoop"), SCOOP_TWO(Tool.TRAY,16,"scoop"), SCOOP_THREE(Tool.TRAY,16,"dye"),
+        SHEET(Tool.MOLD,12,"press"), PRESSED(Tool.MOLD,26,"take_case"),
+        CASE(Tool.RACK,10,"stars"), FIRST(Tool.RACK,26,"stars"), SECOND(Tool.RACK,26,"stars"), PACKED(Tool.RACK,42,"take_filled"),
+        OPEN(Tool.WHEEL,12,"close"), JOINED(Tool.WHEEL,38,"paper"), MOUNTED(Tool.WHEEL,10,"paper"),
+        PAPER(Tool.WHEEL,12,"left"), HALF(Tool.WHEEL,30,"right"), FINISHED(Tool.WHEEL,44,"take");
         final FireworkBench.Tool tool;
         final int ticks;
         final String hint;
@@ -47,25 +47,25 @@ final class BenchWork extends BlockEntity {
         p.displayClientMessage(Component.translatable("bench.japanese_festivals."+key),true);
     }
 
-    private void change(Player p,Stage next,SoundEvent sound) {
+    private void change(Player p,Stage next) {
         owner=p.getUUID();
         start=level.getGameTime();
         right=p.getDirection().getClockWise();
         stage=next;
         setChanged();
         level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2);
-        level.playSound(null,worldPosition,sound,SoundSource.BLOCKS,.46f,1.12f);
         if(next!=Stage.EMPTY) tell(p,next.hint);
     }
 
     private void put(Player p,int amount,Stage next) {
         p.getMainHandItem().consume(amount,p);
-        change(p,next,SoundEvents.BUNDLE_INSERT);
+        change(p,next);
     }
 
     private void collect(Player p) {
         var stacks=contents();
-        change(p,Stage.EMPTY,SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT);
+        change(p,Stage.EMPTY);
+        level.playSound(null,worldPosition,sound(Cue.JOIN),SoundSource.BLOCKS,.35f,1.1f);
         stacks.forEach(stack->p.getInventory().placeItemBackInInventory(stack,false));
     }
 
