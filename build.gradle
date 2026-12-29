@@ -4,6 +4,8 @@ plugins {
 }
 group = "net.japanesefestivals"
 version = mod_version
+// Signatures of the public API of Media Systems, an optional companion. Compiled against, never shipped.
+sourceSets { mediaSystemsApi }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 neoForge {
     version = "21.1.268"
@@ -12,6 +14,8 @@ neoForge {
         client {
             client()
             programArguments.addAll("--width","1280","--height","720")
+            // A second game folder, for testing beside other mods
+            if (project.hasProperty("gameDir")) gameDirectory = file(project.property("gameDir"))
             if (project.hasProperty("shot")) systemProperty "festival.shot", "true"
             if (project.hasProperty("sky")) { systemProperty "festival.shot", "true"; systemProperty "festival.sky", project.property("sky") ?: "0-24" }
             if (project.hasProperty("followup")) systemProperty "festival.followup", "true"
@@ -22,6 +26,7 @@ neoForge {
         }
         server { server(); programArgument "--nogui" }
     }
+    addModdingDependenciesTo(sourceSets.mediaSystemsApi)
 }
 processResources { filesMatching("META-INF/neoforge.mods.toml") { expand(version: project.version) } }
 jar { exclude "**/Showcase*" }
@@ -29,6 +34,7 @@ jar { exclude "**/Showcase*" }
 // FirstPersonAPI is used only by the physical client. Do not bundle third-party mods.
 repositories { maven { url = "https://api.modrinth.com/maven"; content { includeGroup "maven.modrinth" } } }
 dependencies {
+    compileOnly sourceSets.mediaSystemsApi.output
     def localFpm = file("run/mods/firstperson-neoforge-2.8.0-mc1.21.1.jar")
     compileOnly(localFpm.exists() ? files(localFpm) : "maven.modrinth:first-person-model:UnFqHSAN")
 }

@@ -41,6 +41,8 @@ public final class AcousticMaterialRegistry {
     }
 
     public static Material of(BlockState state) {
+        Material shared = MediaSystems.material(state);
+        if (shared != null) return shared;
         return CACHE.computeIfAbsent(state, AcousticMaterialRegistry::classify);
     }
 

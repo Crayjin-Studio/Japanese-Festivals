@@ -36,11 +36,12 @@ def swap(text, old, new):
 def convert(name):
     text = (java / f'{name}.java').read_text()
     if name.endswith('AcousticProbe'):
-        text = swap(text, '''            // Wall-mounted thin acoustic foam panels do not block open room air space
-            if (st.getBlock() instanceof AcousticPanelBlock) {
-                return false;
-            }
-''', '')
+        text = swap(text, 'st.getBlock() instanceof AcousticPanelBlock', 'Soundproofing.panel(st)')
+    # With Media Systems installed as well, both engines share what is known about blocks, zones and the room.
+    if name.endswith('AcousticMaterialRegistry'):
+        text = swap(text, '        return CACHE.computeIfAbsent(', '''        Material shared = MediaSystems.material(state);
+        if (shared != null) return shared;
+        return CACHE.computeIfAbsent(''')
     if name.endswith('SpatialAudioClient'):
         text = cut(text, '    public static void register() {', '    public static SpatialAudioMixer mixer()', '''    /** Called once per client tick, after new sounds have been added. */
     public static void tick() {
@@ -68,6 +69,10 @@ def convert(name):
         # Fireworks need every voice. Arrival times are scheduled by Reports beyond the engine's 350 ms limit.
         text = cut(text, '        // Sync live configuration values', '        // Refresh category volumes',
                    '        MIXER.configure(SpatialAudioMixer.MAX_INDIVIDUAL_VOICES_LIMIT, 128, false, 40.0f, 1.0f);\n\n')
+        text = swap(text, 'AcousticZoneRegistry.applyOverrides(', 'MediaSystems.room(')
+        text = swap(text, '''        } else if (moved) {
+''', '''        } else {
+''')
         text = swap(text, ', Workers.LIGHT)', ', net.minecraft.Util.backgroundExecutor())')
     text = re.sub(r'^package .*;', f'package {package};', text, count=1, flags=re.M)
     text = re.sub(r'^import org\.haruyq\.mediasystems\.(?:\w+\.)*?(?=[A-Z])([\w.]+);\n',

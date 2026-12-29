@@ -25,5 +25,11 @@ type="required"
 versionRange="[2.8.0,)"
 ordering="AFTER"
 side="CLIENT"
+[[dependencies.japanese_festivals]]
+modId="media_systems"
+type="optional"
+versionRange="*"
+ordering="AFTER"
+side="CLIENT"
 [[mixins]]
 config="japanese_festivals.mixins.json"

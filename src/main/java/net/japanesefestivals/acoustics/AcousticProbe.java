@@ -234,6 +234,10 @@ public final class AcousticProbe {
             if (st.getBlock() instanceof DoorBlock && st.hasProperty(DoorBlock.OPEN)) {
                 return !st.getValue(DoorBlock.OPEN);
             }
+            // Wall-mounted thin acoustic foam panels do not block open room air space
+            if (Soundproofing.panel(st)) {
+                return false;
+            }
             if (st.is(Soundproofing.BLOCKS)) {
                 return !st.getShape(c, scratch).isEmpty();
             }

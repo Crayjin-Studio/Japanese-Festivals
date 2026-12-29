@@ -107,7 +107,7 @@ public class Showcase {
             verify(SpatialAudioClient.stats().lastBlockMicros()<5000,"render time");
         }
         if(t==760) verify(SpatialAudioClient.stats().registeredSpeakers()==0,"released voices");
-        if(t==770) mc.stop();
+        if(t>=770 && (!net.neoforged.fml.ModList.get().isLoaded("media_systems") || ShowcaseCompanion.tick(mc,t-770))) mc.stop();
     }
 
     /** Fires designs in pairs and photographs the climb, the break and the whole fall of the stars. */

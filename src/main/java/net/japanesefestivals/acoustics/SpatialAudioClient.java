@@ -213,7 +213,7 @@ public final class SpatialAudioClient {
                         if (snapshot != null && error == null) {
                             latestRawProbe = snapshot;
                             AcousticZoneRegistry.updateLatestProbe(level, snapshot.profile());
-                            RoomProfile effective = AcousticZoneRegistry.applyOverrides(level, probePos, snapshot.profile());
+                            RoomProfile effective = MediaSystems.room(level, probePos, snapshot.profile());
                             lastAppliedProfile = effective;
                             Snapshot finalSnap = effective.equals(snapshot.profile())
                                     ? snapshot
@@ -221,10 +221,10 @@ public final class SpatialAudioClient {
                             MIXER.setAcousticSnapshot(finalSnap);
                         }
                     });
-        } else if (moved) {
+        } else {
             // Only push immediately if an AcousticZone override actually changed the effective profile
             Snapshot raw = latestRawProbe;
-            RoomProfile effective = AcousticZoneRegistry.applyOverrides(mc.level, ear, raw.profile());
+            RoomProfile effective = MediaSystems.room(mc.level, ear, raw.profile());
             if (!effective.equals(lastAppliedProfile)) {
                 lastAppliedProfile = effective;
                 MIXER.setAcousticSnapshot(new Snapshot(ear, effective, raw.earlyTaps(), raw.computedNanos()));

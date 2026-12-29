@@ -2,7 +2,7 @@
 
 日本の夜空に打ち上げる花火を作る、Japanese Hot Springs シリーズの独立したMODです。Minecraft Java 1.21.1、NeoForge 21.1.268 以降、Java 21 向け。クライアントとサーバーの両方に導入してください。Japanese Hot Springs や Create は不要です。
 
-[0.2.0 JAR](dist/japanese-festivals-0.2.0.jar) ・ [SHA-256](dist/SHA256SUMS) ・ [開発ロードマップ](docs/roadmap.md)
+[0.2.1 JAR](dist/japanese-festivals-0.2.1.jar) ・ [SHA-256](dist/SHA256SUMS) ・ [開発ロードマップ](docs/roadmap.md)
 
 [全24種・7号数とスターマイン、仕掛け・手持ち・地上花火の作り方](docs/hanabi.md)
 
@@ -180,7 +180,7 @@
 
 ### 空間の響き
 
-音の伝わり方には [Media Systems](https://github.com/haruyq/Media-Systems)（MIT License、haruyq 作）の空間音響エンジンを取り込んでいます。Media Systems 本体の導入は不要で、一緒に入れても競合しないようパッケージを分けています。
+音の伝わり方には [Media Systems](https://github.com/haruyq/Media-Systems)（MIT License、haruyq 作）の空間音響エンジンを取り込んでいます。Media Systems 本体の導入は不要です。一緒に入れた場合は連携します（[下記](#media-systems-と一緒に使う)）。
 
 - 周囲のブロックへ音線を飛ばし、壁や斜面からの初期反射と、広さや材質に応じた残響をその場で計算します。
 - 壁の陰では音がこもり、戸口や窓が開いていれば、そこから回り込んで聞こえます。ブロックを置いたり壊したりすると響きも変わります。
@@ -193,5 +193,16 @@
 - **窓際**　大玉が開くと、耳から6ブロック以内のガラスや板ガラスが鳴ります。Japanese Hot Springs を入れると障子と障子窓からも木枠と紙の震える音がします。ほかのMODの障子はブロックタグ `japanese_festivals:shoji` で指定できます。
 
 音量は「ブロック」の設定で調整できます。低音の聞こえ方はスピーカーやヘッドホンによって変わります。
+
+### Media Systems と一緒に使う
+
+v0.2.1 から、[Media Systems](https://github.com/haruyq/Media-Systems) を同時に導入すると自動で連携します。設定は不要です。
+
+- 会場で音楽や映像を流しながら、スターマインを打ち上げられます。花火の音は専用のミキサーで鳴るため、Media Systems の同時再生数を使わず、音楽を止めません。
+- 防音シート、吸音パネル、防音ドアが花火の音にも効きます。
+- ほかの Mod が Media Systems に登録した材質や音響ゾーンも、花火の響きに反映されます。
+- Media Systems 側で空間音響を無効にした場合や、連携用の API が異なる版では、それぞれが独立して動作します。
+
+音楽の音量は Media Systems 側、花火の音量は「ブロック」で別々に調整できます。
 
 音声だけを再生成するには `python3 tools/acoustics.py` を実行します。空間音響エンジンを新しい版に更新するには、Media Systems を取得して `python3 tools/import_media_systems.py <取得先>` を実行します。同梱ソフトウェアの権利表示は [NOTICE.md](NOTICE.md) にあります。
