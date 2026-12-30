@@ -10,7 +10,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.network.PacketDistributor;
 import static net.japanesefestivals.Festivals.*;
 
 final class Novelty extends Item {
@@ -35,7 +34,7 @@ final class Novelty extends Item {
             return InteractionResult.FAIL;
         if(level instanceof ServerLevel server) {
             var shot=new Shot(pos,-1-type.ordinal(),level.random.nextLong(),0,0,0,p.getDirection().get2DDataValue());
-            PacketDistributor.sendToPlayersNear(server,null,pos.getX(),pos.getY(),pos.getZ(),160,shot);
+            show(server,pos,shot);
             context.getItemInHand().consume(1,p);
             level.playSound(null,pos,Festivals.sound(Festivals.Cue.IGNITE),SoundSource.BLOCKS,.66f,1);
         }

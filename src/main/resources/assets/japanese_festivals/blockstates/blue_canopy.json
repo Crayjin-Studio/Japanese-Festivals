@@ -1,0 +1,250 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/blue_canopy_0"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "tier": "0",
+        "post": "true"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/canopy_post_0"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/blue_canopy_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "tier": "0",
+        "post": "true"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/canopy_post_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/blue_canopy_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "tier": "0",
+        "post": "true"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/canopy_post_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "tier": "0"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/blue_canopy_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "tier": "0",
+        "post": "true"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/canopy_post_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/blue_canopy_1"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "tier": "1",
+        "post": "true"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/canopy_post_1"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/blue_canopy_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "tier": "1",
+        "post": "true"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/canopy_post_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/blue_canopy_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "tier": "1",
+        "post": "true"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/canopy_post_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "tier": "1"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/blue_canopy_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "tier": "1",
+        "post": "true"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/canopy_post_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/blue_canopy_2"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "tier": "2",
+        "post": "true"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/canopy_post_2"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/blue_canopy_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "tier": "2",
+        "post": "true"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/canopy_post_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/blue_canopy_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "tier": "2",
+        "post": "true"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/canopy_post_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "tier": "2"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/blue_canopy_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "tier": "2",
+        "post": "true"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/canopy_post_2",
+        "y": 270
+      }
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "blue_sheet": "japanese_festivals:block/fair/blue_sheet",
+    "particle": "#blue_sheet"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        0.5,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#blue_sheet"
+        },
+        "south": {
+          "texture": "#blue_sheet"
+        },
+        "east": {
+          "texture": "#blue_sheet"
+        },
+        "west": {
+          "texture": "#blue_sheet"
+        },
+        "up": {
+          "texture": "#blue_sheet"
+        },
+        "down": {
+          "texture": "#blue_sheet"
+        }
+      }
+    }
+  ]
+}

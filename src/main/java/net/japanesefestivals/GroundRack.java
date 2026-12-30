@@ -17,7 +17,6 @@ import net.minecraft.world.level.block.state.*;
 import net.minecraft.world.level.block.state.properties.*;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.*;
-import net.neoforged.neoforge.network.PacketDistributor;
 import static net.japanesefestivals.Festivals.*;
 
 /**
@@ -206,7 +205,7 @@ final class GroundRack extends Block implements EntityBlock {
         var right=lead.getBlockState().getValue(FACING).getClockWise();
         var shots=plan(level,centre,right,lead.mode,loads);
         for(var rack:row) { rack.loads.clear();rack.changed(); }
-        for(var shot:shots) PacketDistributor.sendToPlayersNear(level,null,centre.getX(),centre.getY(),centre.getZ(),320,shot);
+        for(var shot:shots) show(level,centre,shot);
         level.playSound(null,centre,Festivals.sound(Cue.IGNITE),SoundSource.BLOCKS,1,.9f);
         return true;
     }

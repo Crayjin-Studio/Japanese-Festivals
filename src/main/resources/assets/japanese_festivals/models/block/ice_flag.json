@@ -1,0 +1,110 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "ice_flag": "japanese_festivals:block/fair/ice_flag",
+    "bamboo_pole": "japanese_festivals:block/fair/bamboo_pole",
+    "particle": "#ice_flag"
+  },
+  "elements": [
+    {
+      "from": [
+        1,
+        1.5,
+        14.8
+      ],
+      "to": [
+        15,
+        15.5,
+        15.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#ice_flag",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#ice_flag",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#ice_flag",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#ice_flag",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#ice_flag",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#ice_flag",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        15.2,
+        14.5
+      ],
+      "to": [
+        16,
+        16,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#bamboo_pole"
+        },
+        "south": {
+          "texture": "#bamboo_pole"
+        },
+        "east": {
+          "texture": "#bamboo_pole"
+        },
+        "west": {
+          "texture": "#bamboo_pole"
+        },
+        "up": {
+          "texture": "#bamboo_pole"
+        },
+        "down": {
+          "texture": "#bamboo_pole"
+        }
+      }
+    }
+  ]
+}

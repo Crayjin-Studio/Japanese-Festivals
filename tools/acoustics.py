@@ -104,7 +104,7 @@ def generate(root, ns):
     for old in folder.glob('*.ogg'):
         old.unlink()
     events, jobs = {}, []
-    foley = {'roll', 'scoop', 'press', 'paper', 'mallet', 'tape', 'brush', 'join', 'ignite', 'pack'}
+    foley = {'roll', 'scoop', 'press', 'paper', 'mallet', 'tape', 'brush', 'join', 'ignite', 'pack', 'taiko_rim', 'cork'}
     quiet = foley | {'echo', 'facade', 'rumble'}
 
     def save(key, x, peak=.97, drive=1., release=.25, floor=30):
@@ -114,7 +114,7 @@ def generate(root, ns):
         name = f"{key}{len(event['sounds'])}"
         entry = dict(name=f'{ns}:{name}')
         if key not in foley and key != 'rumble':
-            entry['attenuation_distance'] = 432
+            entry['attenuation_distance'] = 80 if key == 'taiko' else 432
         event['sounds'].append(entry)
         channels = np.atleast_2d(x)
         channels = np.array([high(c, floor) for c in channels])
@@ -171,6 +171,18 @@ def generate(root, ns):
             t = np.arange(len(x)) / SR
             ears.append(level(x * np.minimum(1, t / .14) ** 1.3 * np.exp(-t / 2.4), .7, 2.2))
         save('rumble', np.array(ears), .7, 1., 2.8)
+
+    # Festival drum: hand drums slowed to the size of a barrel, with the stick on top and the hollow body below.
+    for skin, rate in [('drum_a', .3), ('drum_b', .25), ('drum_a', .27)]:
+        x = mix(1.6, (decay(low(speed(hit(skin), rate), 900), .5), 1, 0),
+                (decay(low(speed(hit('drum_c'), .46), 420), .55), .8, .002),
+                (decay(speed(hit('tap_b'), .7), .05), .16, 0))
+        save('taiko', x, .92, 1.4, .5, 45)
+    for i in range(3):
+        save('taiko_rim', mix(.4, (speed(hit(f'tap_{"acd"[i]}'), 1.05), 1, 0), (decay(speed(hit('drum_a'), .8), .08), .3, 0)), .7, 1.2, .1, 120)
+    # A cork leaving the barrel of a toy rifle: the pop of a real stopper and a short push of air.
+    for rate in (.82, .9, .76):
+        save('cork', mix(.35, (decay(speed(cut('stopper', 0, .4, .0008, .2), rate), .07), 1, 0), (decay(low(speed(hit('drum_c'), 1.1), 600), .06), .4, .001)), .8, 1.3, .1, 90)
 
     # Returns from terrain and walls.
     for i, name in enumerate(['valley', 'boom_deep', 'boom_night']):

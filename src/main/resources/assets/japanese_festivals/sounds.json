@@ -96,6 +96,49 @@
       }
     ]
   },
+  "taiko": {
+    "sounds": [
+      {
+        "name": "japanese_festivals:taiko0",
+        "attenuation_distance": 80
+      },
+      {
+        "name": "japanese_festivals:taiko1",
+        "attenuation_distance": 80
+      },
+      {
+        "name": "japanese_festivals:taiko2",
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.japanese_festivals.taiko"
+  },
+  "taiko_rim": {
+    "sounds": [
+      {
+        "name": "japanese_festivals:taiko_rim0"
+      },
+      {
+        "name": "japanese_festivals:taiko_rim1"
+      },
+      {
+        "name": "japanese_festivals:taiko_rim2"
+      }
+    ]
+  },
+  "cork": {
+    "sounds": [
+      {
+        "name": "japanese_festivals:cork0"
+      },
+      {
+        "name": "japanese_festivals:cork1"
+      },
+      {
+        "name": "japanese_festivals:cork2"
+      }
+    ]
+  },
   "echo": {
     "sounds": [
       {

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CWC",
+    "SSS"
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:green_wool"
+    },
+    "W": {
+      "item": "minecraft:white_wool"
+    },
+    "S": {
+      "item": "minecraft:stick"
+    }
+  },
+  "result": {
+    "id": "japanese_festivals:green_canopy",
+    "count": 6
+  }
+}

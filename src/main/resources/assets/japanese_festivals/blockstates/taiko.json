@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "japanese_festivals:block/taiko"
+    },
+    "facing=east": {
+      "model": "japanese_festivals:block/taiko",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "japanese_festivals:block/taiko",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "japanese_festivals:block/taiko",
+      "y": 270
+    }
+  }
+}

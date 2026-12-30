@@ -1,0 +1,203 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "pale_wood": "japanese_festivals:block/fair/pale_wood",
+    "candy_bags": "japanese_festivals:block/fair/candy_bags",
+    "particle": "#pale_wood"
+  },
+  "render_type": "minecraft:cutout",
+  "elements": [
+    {
+      "from": [
+        1,
+        0,
+        7
+      ],
+      "to": [
+        2,
+        16,
+        9
+      ],
+      "faces": {
+        "north": {
+          "texture": "#pale_wood"
+        },
+        "south": {
+          "texture": "#pale_wood"
+        },
+        "east": {
+          "texture": "#pale_wood"
+        },
+        "west": {
+          "texture": "#pale_wood"
+        },
+        "up": {
+          "texture": "#pale_wood"
+        },
+        "down": {
+          "texture": "#pale_wood"
+        }
+      }
+    },
+    {
+      "from": [
+        14,
+        0,
+        7
+      ],
+      "to": [
+        15,
+        16,
+        9
+      ],
+      "faces": {
+        "north": {
+          "texture": "#pale_wood"
+        },
+        "south": {
+          "texture": "#pale_wood"
+        },
+        "east": {
+          "texture": "#pale_wood"
+        },
+        "west": {
+          "texture": "#pale_wood"
+        },
+        "up": {
+          "texture": "#pale_wood"
+        },
+        "down": {
+          "texture": "#pale_wood"
+        }
+      }
+    },
+    {
+      "from": [
+        1,
+        15,
+        7
+      ],
+      "to": [
+        15,
+        16,
+        9
+      ],
+      "faces": {
+        "north": {
+          "texture": "#pale_wood"
+        },
+        "south": {
+          "texture": "#pale_wood"
+        },
+        "east": {
+          "texture": "#pale_wood"
+        },
+        "west": {
+          "texture": "#pale_wood"
+        },
+        "up": {
+          "texture": "#pale_wood"
+        },
+        "down": {
+          "texture": "#pale_wood"
+        }
+      }
+    },
+    {
+      "from": [
+        1,
+        0,
+        5
+      ],
+      "to": [
+        15,
+        1,
+        11
+      ],
+      "faces": {
+        "north": {
+          "texture": "#pale_wood"
+        },
+        "south": {
+          "texture": "#pale_wood"
+        },
+        "east": {
+          "texture": "#pale_wood"
+        },
+        "west": {
+          "texture": "#pale_wood"
+        },
+        "up": {
+          "texture": "#pale_wood"
+        },
+        "down": {
+          "texture": "#pale_wood"
+        }
+      }
+    },
+    {
+      "from": [
+        1.5,
+        1,
+        6.4
+      ],
+      "to": [
+        14.5,
+        15,
+        6.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#candy_bags",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#candy_bags",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        1.5,
+        1,
+        9.6
+      ],
+      "to": [
+        14.5,
+        15,
+        9.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#candy_bags",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#candy_bags",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    }
+  ]
+}

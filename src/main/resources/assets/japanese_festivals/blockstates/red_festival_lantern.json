@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "japanese_festivals:block/red_festival_lantern"
+    },
+    "facing=east": {
+      "model": "japanese_festivals:block/red_festival_lantern",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "japanese_festivals:block/red_festival_lantern",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "japanese_festivals:block/red_festival_lantern",
+      "y": 270
+    }
+  }
+}

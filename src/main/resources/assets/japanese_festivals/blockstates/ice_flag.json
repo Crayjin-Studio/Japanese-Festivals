@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "japanese_festivals:block/ice_flag"
+    },
+    "facing=east": {
+      "model": "japanese_festivals:block/ice_flag",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "japanese_festivals:block/ice_flag",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "japanese_festivals:block/ice_flag",
+      "y": 270
+    }
+  }
+}

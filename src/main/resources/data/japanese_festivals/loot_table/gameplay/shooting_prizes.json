@@ -1,0 +1,95 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "japanese_festivals:ramune",
+          "weight": 12
+        },
+        {
+          "type": "minecraft:item",
+          "name": "japanese_festivals:cotton_candy",
+          "weight": 10
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:cookie",
+          "weight": 12
+        },
+        {
+          "type": "minecraft:item",
+          "name": "japanese_festivals:pinwheel",
+          "weight": 12
+        },
+        {
+          "type": "minecraft:item",
+          "name": "japanese_festivals:festival_fan",
+          "weight": 10
+        },
+        {
+          "type": "minecraft:item",
+          "name": "japanese_festivals:fox_mask",
+          "weight": 6
+        },
+        {
+          "type": "minecraft:item",
+          "name": "japanese_festivals:hyottoko_mask",
+          "weight": 5
+        },
+        {
+          "type": "minecraft:item",
+          "name": "japanese_festivals:oni_mask",
+          "weight": 5
+        },
+        {
+          "type": "minecraft:item",
+          "name": "japanese_festivals:senko",
+          "weight": 10
+        },
+        {
+          "type": "minecraft:item",
+          "name": "japanese_festivals:susuki",
+          "weight": 10
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:emerald",
+          "weight": 6
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:gold_ingot",
+          "weight": 5
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:name_tag",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:music_disc_cat",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:diamond",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:red_wool",
+          "weight": 5
+        },
+        {
+          "type": "minecraft:item",
+          "name": "japanese_festivals:goldfish_bowl",
+          "weight": 4
+        }
+      ]
+    }
+  ]
+}

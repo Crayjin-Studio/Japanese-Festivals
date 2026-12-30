@@ -1,0 +1,130 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "canopy_blue": "japanese_festivals:block/fair/canopy_blue",
+    "steel": "japanese_festivals:block/fair/steel",
+    "particle": "#canopy_blue"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        12.700000000000001,
+        0
+      ],
+      "to": [
+        16,
+        13.4,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#canopy_blue",
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ]
+        },
+        "south": {
+          "texture": "#canopy_blue",
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ]
+        },
+        "east": {
+          "texture": "#canopy_blue",
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ]
+        },
+        "west": {
+          "texture": "#canopy_blue",
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ]
+        },
+        "up": {
+          "texture": "#canopy_blue"
+        },
+        "down": {
+          "texture": "#canopy_blue"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        12.05,
+        0
+      ],
+      "to": [
+        0.6,
+        12.700000000000001,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel"
+        },
+        "south": {
+          "texture": "#steel"
+        },
+        "east": {
+          "texture": "#steel"
+        },
+        "west": {
+          "texture": "#steel"
+        },
+        "up": {
+          "texture": "#steel"
+        },
+        "down": {
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "from": [
+        15.4,
+        12.05,
+        0
+      ],
+      "to": [
+        16.0,
+        12.700000000000001,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel"
+        },
+        "south": {
+          "texture": "#steel"
+        },
+        "east": {
+          "texture": "#steel"
+        },
+        "west": {
+          "texture": "#steel"
+        },
+        "up": {
+          "texture": "#steel"
+        },
+        "down": {
+          "texture": "#steel"
+        }
+      }
+    }
+  ]
+}

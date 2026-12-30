@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CC"
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:blue_carpet"
+    }
+  },
+  "result": {
+    "id": "japanese_festivals:blue_sheet",
+    "count": 6
+  }
+}

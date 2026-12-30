@@ -1,0 +1,44 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "japanese_festivals:block/goldfish_tank_water"
+      }
+    },
+    {
+      "when": {
+        "north": "false"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/goldfish_tank_wall"
+      }
+    },
+    {
+      "when": {
+        "east": "false"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/goldfish_tank_wall",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "south": "false"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/goldfish_tank_wall",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "false"
+      },
+      "apply": {
+        "model": "japanese_festivals:block/goldfish_tank_wall",
+        "y": 270
+      }
+    }
+  ]
+}

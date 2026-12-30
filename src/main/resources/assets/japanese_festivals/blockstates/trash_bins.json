@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "japanese_festivals:block/trash_bins"
+    },
+    "facing=east": {
+      "model": "japanese_festivals:block/trash_bins",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "japanese_festivals:block/trash_bins",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "japanese_festivals:block/trash_bins",
+      "y": 270
+    }
+  }
+}

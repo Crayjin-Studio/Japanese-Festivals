@@ -1,0 +1,189 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "vinyl": "japanese_festivals:block/fair/vinyl",
+    "water": "japanese_festivals:block/fair/water",
+    "white_enamel": "japanese_festivals:block/fair/white_enamel",
+    "particle": "#vinyl"
+  },
+  "render_type": "minecraft:translucent",
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        1.5,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#vinyl"
+        },
+        "south": {
+          "texture": "#vinyl"
+        },
+        "east": {
+          "texture": "#vinyl"
+        },
+        "west": {
+          "texture": "#vinyl"
+        },
+        "up": {
+          "texture": "#vinyl"
+        },
+        "down": {
+          "texture": "#vinyl"
+        }
+      }
+    },
+    {
+      "from": [
+        1,
+        1.5,
+        1
+      ],
+      "to": [
+        15,
+        8,
+        15
+      ],
+      "faces": {
+        "up": {
+          "texture": "#water"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        10,
+        1.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#vinyl"
+        },
+        "south": {
+          "texture": "#vinyl"
+        },
+        "east": {
+          "texture": "#vinyl"
+        },
+        "west": {
+          "texture": "#vinyl"
+        },
+        "up": {
+          "texture": "#white_enamel"
+        },
+        "down": {
+          "texture": "#vinyl"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0,
+        14.6
+      ],
+      "to": [
+        16,
+        10,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#vinyl"
+        },
+        "south": {
+          "texture": "#vinyl"
+        },
+        "east": {
+          "texture": "#vinyl"
+        },
+        "west": {
+          "texture": "#vinyl"
+        },
+        "up": {
+          "texture": "#white_enamel"
+        },
+        "down": {
+          "texture": "#vinyl"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0,
+        1.4
+      ],
+      "to": [
+        1.4,
+        10,
+        14.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#vinyl"
+        },
+        "south": {
+          "texture": "#vinyl"
+        },
+        "east": {
+          "texture": "#vinyl"
+        },
+        "west": {
+          "texture": "#vinyl"
+        },
+        "up": {
+          "texture": "#white_enamel"
+        },
+        "down": {
+          "texture": "#vinyl"
+        }
+      }
+    },
+    {
+      "from": [
+        14.6,
+        0,
+        1.4
+      ],
+      "to": [
+        16,
+        10,
+        14.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#vinyl"
+        },
+        "south": {
+          "texture": "#vinyl"
+        },
+        "east": {
+          "texture": "#vinyl"
+        },
+        "west": {
+          "texture": "#vinyl"
+        },
+        "up": {
+          "texture": "#white_enamel"
+        },
+        "down": {
+          "texture": "#vinyl"
+        }
+      }
+    }
+  ]
+}

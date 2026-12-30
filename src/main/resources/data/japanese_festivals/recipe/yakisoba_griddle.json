@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "IFI",
+    "RRR"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "F": {
+      "item": "minecraft:campfire"
+    },
+    "R": {
+      "item": "minecraft:red_carpet"
+    }
+  },
+  "result": {
+    "id": "japanese_festivals:yakisoba_griddle",
+    "count": 1
+  }
+}

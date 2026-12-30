@@ -55,3 +55,7 @@
 | `match_c` | [Match - Lighting short](https://freesound.org/s/386200/) | ldezem | 着火 |
 | `door` | [Sliding doors](https://freesound.org/s/368084/) | Magnesus | 障子 |
 | `bottles` | [Glass Bottles rattle and chink](https://freesound.org/s/259671/) | LampEight | ガラス |
+| `drum_a` | [41.flac](https://freesound.org/s/422330/) | soneproject | 和太鼓の皮（回転を落として使用） |
+| `drum_b` | [44.flac](https://freesound.org/s/422325/) | soneproject | 和太鼓の皮（回転を落として使用） |
+| `drum_c` | [hamr_BoxTomLo.wav](https://freesound.org/s/106862/) | tec studios | 和太鼓の胴の響き |
+| `stopper` | [Squeaky cork pull](https://freesound.org/s/347353/) | Kinoton | コルク銃 |

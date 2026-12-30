@@ -471,6 +471,8 @@ def plate(n):
  path.write_bytes(gzip.compress(tag(10,'',root+b'\0'),mtime=0))
 plate(5);plate(9)
 import sys
+import fair
+fair.generate()
 if '--items-only' in sys.argv:
  sys.exit(0)
 from acoustics import generate

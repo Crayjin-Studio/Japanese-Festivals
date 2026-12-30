@@ -84,7 +84,7 @@ public class Festivals {
         .map(name -> ITEMS.<Item>register(name, () -> new Caliber.SizedItem(16))).toList();
     enum Cue {
         LAUNCH, WHISTLE, BURST, BIG_BURST, RUMBLE, POP, VOLLEY, CRACKLE, SIZZLE, SWARM, ECHO, FACADE, GLASS, SHOJI,
-        ROLL(16), SCOOP(16), PRESS(16), PAPER(16), PACK(16), MALLET(16), JOIN(16), TAPE(16), BRUSH(16), IGNITE(24);
+        ROLL(16), SCOOP(16), PRESS(16), PAPER(16), PACK(16), MALLET(16), JOIN(16), TAPE(16), BRUSH(16), IGNITE(24), TAIKO(80), TAIKO_RIM(24), CORK(24);
 
         final float range;
         Cue() { this(432); }
@@ -114,6 +114,11 @@ public class Festivals {
     static final List<DeferredItem<Novelty>> NOVELTIES=Arrays.stream(Novelty.Type.values())
         .map(type->ITEMS.register(type.name().toLowerCase(Locale.ROOT),()->new Novelty(type))).toList();
     static final DeferredRegister<CreativeModeTab> TABS=DeferredRegister.create(Registries.CREATIVE_MODE_TAB,ID);
+    static final DeferredHolder<CreativeModeTab,CreativeModeTab> FAIR_TAB=TABS.register("fair",()->CreativeModeTab.builder()
+        .title(net.minecraft.network.chat.Component.translatable("itemGroup.japanese_festivals.fair"))
+        .icon(()->new ItemStack(Fair.item("red_festival_lantern")))
+        .withTabsBefore(net.minecraft.resources.ResourceKey.create(Registries.CREATIVE_MODE_TAB,ResourceLocation.fromNamespaceAndPath(ID,"main")))
+        .displayItems((parameters,out)->Fair.ITEM.forEach((name,item)->{ if(!name.equals("remote_igniter")) out.accept(item.get()); })).build());
     static final DeferredHolder<CreativeModeTab,CreativeModeTab> TAB=TABS.register("main",()->CreativeModeTab.builder()
         .title(net.minecraft.network.chat.Component.translatable("itemGroup.japanese_festivals"))
         .icon(()->Caliber.shell(Shell.NISHIKI.ordinal()))
@@ -121,6 +126,7 @@ public class Festivals {
         .displayItems((parameters,out)->{
             // Stations and tools, ground and hand fireworks, finished shells by size, then work in progress.
             for(var item:List.of(BENCH_ITEM,TRAY_ITEM,MOLD_ITEM,RACK_ITEM,WHEEL_ITEM,SCOOP,BRUSH,GAUGE,TUBE,SALVO_ITEM,GROUND_ITEM,STAND_ITEM)) out.accept(item.get());
+            out.accept(Fair.item("remote_igniter"));
             NOVELTIES.forEach(item->out.accept(item.get()));
             for(var size:Caliber.ORDER) for(int i=0;i<SHELLS.size();i++) out.accept(Caliber.shell(i+32*size.ordinal()));
             out.accept(CASING.get());
@@ -130,13 +136,15 @@ public class Festivals {
     /** Opens the settings of a fan stand or a starmine battery. Set by the client. */
     static Consumer<BlockPos> settings = pos -> {};
 
-    public Festivals(IEventBus bus) {
+    public Festivals(IEventBus bus,net.neoforged.fml.ModContainer container) {
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON,Festivities.CONFIG);
         BLOCKS.register(bus);
         ITEMS.register(bus);
         SOUNDS.register(bus);
         ENTITIES.register(bus);
         TABS.register(bus);
-        bus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("4").playToClient(Shot.TYPE, Shot.CODEC,
+        Fair.register(bus);
+        bus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("5").playToClient(Shot.TYPE, Shot.CODEC,
             (shot, context) -> context.enqueueWork(() -> receive.accept(shot)))
             .playToServer(FanStand.Tune.TYPE, FanStand.Tune.CODEC,
                 (tune, context) -> context.enqueueWork(() -> FanStand.tune((net.minecraft.server.level.ServerPlayer)context.player(), tune)))
@@ -153,6 +161,12 @@ public class Festivals {
             (buf,s) -> { buf.writeBlockPos(s.pos).writeShort(s.kind).writeLong(s.seed).writeShort(s.delay).writeShort(s.dx).writeShort(s.dz).writeByte(s.axis);FanStand.write(buf,s.aim); },
             buf -> new Shot(buf.readBlockPos(),buf.readShort(),buf.readLong(),buf.readShort(),buf.readShort(),buf.readShort(),buf.readByte(),FanStand.read(buf)));
         public Type<Shot> type() { return TYPE; }
+    }
+
+    /** How far away, in blocks, a firework is still shown and heard. Neither side needs the chunks in between, or those of the launch site. */
+    static final int SIGHT=4096;
+    static void show(ServerLevel level,BlockPos from,Shot shot) {
+        PacketDistributor.sendToPlayersNear(level,null,from.getX(),from.getY(),from.getZ(),SIGHT,shot);
     }
 
     static class Mortar extends Block {
@@ -194,7 +208,7 @@ public class Festivals {
             if (!Caliber.valid(load-1) || !l.canSeeSky(p.above())) return false;
             for(int i=1;i<=Caliber.of(load-1).height+2;i++) if (!l.isEmptyBlock(p.above(i))) return false;
             l.setBlockAndUpdate(p,s.setValue(LOAD,0));
-            PacketDistributor.sendToPlayersNear(l,null,p.getX(),p.getY(),p.getZ(),320,new Shot(p,load-1,l.random.nextLong()));
+            show(l,p,new Shot(p,load-1,l.random.nextLong()));
             return true;
         }
         protected void onRemove(BlockState s,Level l,BlockPos p,BlockState next,boolean moving) {

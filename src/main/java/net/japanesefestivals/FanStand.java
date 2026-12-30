@@ -23,7 +23,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.*;
 import net.minecraft.world.phys.*;
 import net.minecraft.world.phys.shapes.*;
-import net.neoforged.neoforge.network.PacketDistributor;
 import static net.japanesefestivals.Festivals.*;
 
 /** A frame of tubes that is aimed by hand. It fires tiger tails, star bouquets and crackling florets one piece after another. */
@@ -202,7 +201,7 @@ final class FanStand extends Block implements EntityBlock {
             for(var side:Direction.Plane.HORIZONTAL) next.add(pos.relative(side));
             if(stand.loads.isEmpty() || !level.getBlockState(pos.above()).getCollisionShape(level,pos.above()).isEmpty()) continue;
             for(var shot:stand.plan(level.random.nextLong()))
-                PacketDistributor.sendToPlayersNear(level,null,pos.getX(),pos.getY(),pos.getZ(),320,shot);
+                show(level,pos,shot);
             stand.loads.clear();
             stand.changed();
             lit=true;

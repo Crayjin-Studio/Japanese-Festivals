@@ -1,0 +1,48 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "masks": "japanese_festivals:block/fair/masks",
+    "dark_wood": "japanese_festivals:block/fair/dark_wood",
+    "particle": "#masks"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        12
+      ],
+      "to": [
+        16,
+        16,
+        14
+      ],
+      "faces": {
+        "north": {
+          "texture": "#masks",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#dark_wood"
+        },
+        "east": {
+          "texture": "#dark_wood"
+        },
+        "west": {
+          "texture": "#dark_wood"
+        },
+        "up": {
+          "texture": "#dark_wood"
+        },
+        "down": {
+          "texture": "#dark_wood"
+        }
+      }
+    }
+  ]
+}

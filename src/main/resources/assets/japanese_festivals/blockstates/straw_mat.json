@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "japanese_festivals:block/straw_mat"
+    },
+    "facing=east": {
+      "model": "japanese_festivals:block/straw_mat",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "japanese_festivals:block/straw_mat",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "japanese_festivals:block/straw_mat",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,173 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "vinyl": "japanese_festivals:block/fair/vinyl",
+    "glass": "japanese_festivals:block/fair/glass",
+    "blue_enamel": "japanese_festivals:block/fair/blue_enamel",
+    "ice": "japanese_festivals:block/fair/ice",
+    "particle": "#vinyl"
+  },
+  "render_type": "minecraft:translucent",
+  "elements": [
+    {
+      "from": [
+        6.4,
+        0.4,
+        6.4
+      ],
+      "to": [
+        9.6,
+        7,
+        9.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#vinyl"
+        },
+        "south": {
+          "texture": "#vinyl"
+        },
+        "east": {
+          "texture": "#vinyl"
+        },
+        "west": {
+          "texture": "#vinyl"
+        },
+        "up": {
+          "texture": "#vinyl"
+        },
+        "down": {
+          "texture": "#vinyl"
+        }
+      }
+    },
+    {
+      "from": [
+        6.1,
+        0,
+        6.1
+      ],
+      "to": [
+        9.9,
+        7.4,
+        9.9
+      ],
+      "faces": {
+        "north": {
+          "texture": "#glass"
+        },
+        "south": {
+          "texture": "#glass"
+        },
+        "east": {
+          "texture": "#glass"
+        },
+        "west": {
+          "texture": "#glass"
+        },
+        "up": {
+          "texture": "#glass"
+        },
+        "down": {
+          "texture": "#glass"
+        }
+      }
+    },
+    {
+      "from": [
+        6.9,
+        7.4,
+        6.9
+      ],
+      "to": [
+        9.1,
+        10.2,
+        9.1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#glass"
+        },
+        "south": {
+          "texture": "#glass"
+        },
+        "east": {
+          "texture": "#glass"
+        },
+        "west": {
+          "texture": "#glass"
+        },
+        "up": {
+          "texture": "#glass"
+        },
+        "down": {
+          "texture": "#glass"
+        }
+      }
+    },
+    {
+      "from": [
+        6.6,
+        10.2,
+        6.6
+      ],
+      "to": [
+        9.4,
+        11.6,
+        9.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#blue_enamel"
+        },
+        "south": {
+          "texture": "#blue_enamel"
+        },
+        "east": {
+          "texture": "#blue_enamel"
+        },
+        "west": {
+          "texture": "#blue_enamel"
+        },
+        "up": {
+          "texture": "#blue_enamel"
+        },
+        "down": {
+          "texture": "#blue_enamel"
+        }
+      }
+    },
+    {
+      "from": [
+        7.5,
+        7.6,
+        7.5
+      ],
+      "to": [
+        8.5,
+        8.6,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#ice"
+        },
+        "south": {
+          "texture": "#ice"
+        },
+        "east": {
+          "texture": "#ice"
+        },
+        "west": {
+          "texture": "#ice"
+        },
+        "up": {
+          "texture": "#ice"
+        },
+        "down": {
+          "texture": "#ice"
+        }
+      }
+    }
+  ]
+}

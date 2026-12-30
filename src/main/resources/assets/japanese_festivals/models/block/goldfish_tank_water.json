@@ -1,0 +1,60 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "vinyl": "japanese_festivals:block/fair/vinyl",
+    "water": "japanese_festivals:block/fair/water",
+    "particle": "#vinyl"
+  },
+  "render_type": "minecraft:translucent",
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        1.5,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#vinyl"
+        },
+        "south": {
+          "texture": "#vinyl"
+        },
+        "east": {
+          "texture": "#vinyl"
+        },
+        "west": {
+          "texture": "#vinyl"
+        },
+        "up": {
+          "texture": "#vinyl"
+        },
+        "down": {
+          "texture": "#vinyl"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        1.5,
+        0
+      ],
+      "to": [
+        16,
+        8,
+        16
+      ],
+      "faces": {
+        "up": {
+          "texture": "#water"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "vinyl": "japanese_festivals:block/fair/vinyl",
+    "white_enamel": "japanese_festivals:block/fair/white_enamel",
+    "particle": "#vinyl"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        10,
+        1.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#vinyl"
+        },
+        "south": {
+          "texture": "#vinyl"
+        },
+        "east": {
+          "texture": "#vinyl"
+        },
+        "west": {
+          "texture": "#vinyl"
+        },
+        "up": {
+          "texture": "#white_enamel"
+        },
+        "down": {
+          "texture": "#vinyl"
+        }
+      }
+    }
+  ]
+}

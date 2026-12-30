@@ -1,0 +1,41 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "straw_mat": "japanese_festivals:block/fair/straw_mat",
+    "particle": "#straw_mat"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        1,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#straw_mat"
+        },
+        "south": {
+          "texture": "#straw_mat"
+        },
+        "east": {
+          "texture": "#straw_mat"
+        },
+        "west": {
+          "texture": "#straw_mat"
+        },
+        "up": {
+          "texture": "#straw_mat"
+        },
+        "down": {
+          "texture": "#straw_mat"
+        }
+      }
+    }
+  ]
+}

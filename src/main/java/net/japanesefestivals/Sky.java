@@ -186,7 +186,7 @@ public final class Sky {
 
         boolean tick() {
             int age=(int)(ticks-start)-1;
-            if(age==0) Smoke.muzzle(base,caliber.scale);
+            if(age==0 && base.distanceToSqr(MC.gameRenderer.getMainCamera().getPosition())<256*256) Smoke.muzzle(base,caliber.scale);
             if(age==caliber.riseTicks) Smoke.burst(this);
             // Sounds are prepared a moment before the event.
             int cue=age+Reports.LEAD;
@@ -301,12 +301,20 @@ public final class Sky {
     static double detail=1;
     // Time spent on the shells in the last frame, in nanoseconds.
     static long cost;
+    /**
+     * Dims something thinner than a pixel. Up to about 400 blocks every point stays visible. A flower farther away covers so few pixels
+     * that its light would add up to a white blot, so it fades with the distance.
+     */
+    private static double thin(double size,double limit,double floor) {
+        double far=Math.min(1,.7/limit);
+        return Math.max(floor*far*far,size/limit)*far;
+    }
     static void spark(Vec3 p,double radius,int color,double alpha) {
         if(alpha<.01) return;
         // Below about a pixel, keep the size and dim the point, as a lens would.
         double limit=p.distanceTo(eye)*.0019;
         if(radius<limit) {
-            alpha*=Math.max(.25,radius/limit);
+            alpha*=thin(radius,limit,.25);
             radius=limit;
         }
         var r=right.scale(radius);
@@ -316,7 +324,7 @@ public final class Sky {
     static void mote(double x,double y,double z,double radius,int color,double alpha) {
         double dx=x-eye.x,dy=y-eye.y,dz=z-eye.z,limit=Math.sqrt(dx*dx+dy*dy+dz*dz)*.0019;
         if(radius<limit) {
-            alpha*=Math.max(.25,radius/limit);
+            alpha*=thin(radius,limit,.25);
             radius=limit;
         }
         if(alpha<.01) return;
@@ -346,7 +354,7 @@ public final class Sky {
         if(length<1e-7) return;
         double limit=sight.length()*.0016;
         if(width<limit) {
-            double dim=Math.max(.3,width/limit);
+            double dim=thin(width,limit,.3);
             a0*=dim;a1*=dim;width=limit;
         }
         w=w.scale(width/length);
@@ -426,8 +434,11 @@ public final class Sky {
         }
         RenderSystem.enableDepthTest();
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
+        // The far plane follows the render distance. Fire beyond it is drawn at the depth of the empty sky instead of being cut off.
+        GL11.glEnable(GL32.GL_DEPTH_CLAMP);
         try { paint(e); }
         finally {
+            GL11.glDisable(GL32.GL_DEPTH_CLAMP);
             if(masked) main.bindWrite(false);
             masked=false;
             if(!tested) RenderSystem.disableDepthTest();

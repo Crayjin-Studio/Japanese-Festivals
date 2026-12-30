@@ -1,0 +1,234 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "red_felt": "japanese_festivals:block/fair/red_felt",
+    "pale_wood": "japanese_festivals:block/fair/pale_wood",
+    "particle": "#red_felt"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        5.5,
+        2
+      ],
+      "to": [
+        16,
+        6.6,
+        14
+      ],
+      "faces": {
+        "north": {
+          "texture": "#red_felt"
+        },
+        "south": {
+          "texture": "#red_felt"
+        },
+        "east": {
+          "texture": "#red_felt"
+        },
+        "west": {
+          "texture": "#red_felt"
+        },
+        "up": {
+          "texture": "#red_felt"
+        },
+        "down": {
+          "texture": "#red_felt"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        3.6,
+        1.8
+      ],
+      "to": [
+        16,
+        5.8,
+        2.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#red_felt"
+        },
+        "south": {
+          "texture": "#red_felt"
+        },
+        "east": {
+          "texture": "#red_felt"
+        },
+        "west": {
+          "texture": "#red_felt"
+        },
+        "up": {
+          "texture": "#red_felt"
+        },
+        "down": {
+          "texture": "#red_felt"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        3.6,
+        13.8
+      ],
+      "to": [
+        16,
+        5.8,
+        14.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#red_felt"
+        },
+        "south": {
+          "texture": "#red_felt"
+        },
+        "east": {
+          "texture": "#red_felt"
+        },
+        "west": {
+          "texture": "#red_felt"
+        },
+        "up": {
+          "texture": "#red_felt"
+        },
+        "down": {
+          "texture": "#red_felt"
+        }
+      }
+    },
+    {
+      "from": [
+        1,
+        0,
+        3
+      ],
+      "to": [
+        2.8,
+        5.5,
+        4.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#pale_wood"
+        },
+        "south": {
+          "texture": "#pale_wood"
+        },
+        "east": {
+          "texture": "#pale_wood"
+        },
+        "west": {
+          "texture": "#pale_wood"
+        },
+        "up": {
+          "texture": "#pale_wood"
+        },
+        "down": {
+          "texture": "#pale_wood"
+        }
+      }
+    },
+    {
+      "from": [
+        1,
+        0,
+        11.2
+      ],
+      "to": [
+        2.8,
+        5.5,
+        13.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#pale_wood"
+        },
+        "south": {
+          "texture": "#pale_wood"
+        },
+        "east": {
+          "texture": "#pale_wood"
+        },
+        "west": {
+          "texture": "#pale_wood"
+        },
+        "up": {
+          "texture": "#pale_wood"
+        },
+        "down": {
+          "texture": "#pale_wood"
+        }
+      }
+    },
+    {
+      "from": [
+        13.2,
+        0,
+        3
+      ],
+      "to": [
+        15.0,
+        5.5,
+        4.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#pale_wood"
+        },
+        "south": {
+          "texture": "#pale_wood"
+        },
+        "east": {
+          "texture": "#pale_wood"
+        },
+        "west": {
+          "texture": "#pale_wood"
+        },
+        "up": {
+          "texture": "#pale_wood"
+        },
+        "down": {
+          "texture": "#pale_wood"
+        }
+      }
+    },
+    {
+      "from": [
+        13.2,
+        0,
+        11.2
+      ],
+      "to": [
+        15.0,
+        5.5,
+        13.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#pale_wood"
+        },
+        "south": {
+          "texture": "#pale_wood"
+        },
+        "east": {
+          "texture": "#pale_wood"
+        },
+        "west": {
+          "texture": "#pale_wood"
+        },
+        "up": {
+          "texture": "#pale_wood"
+        },
+        "down": {
+          "texture": "#pale_wood"
+        }
+      }
+    }
+  ]
+}

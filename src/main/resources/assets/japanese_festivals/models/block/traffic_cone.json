@@ -1,0 +1,203 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "rubber": "japanese_festivals:block/fair/rubber",
+    "orange": "japanese_festivals:block/fair/orange",
+    "white_enamel": "japanese_festivals:block/fair/white_enamel",
+    "particle": "#orange"
+  },
+  "elements": [
+    {
+      "from": [
+        4,
+        0,
+        4
+      ],
+      "to": [
+        12,
+        1,
+        12
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rubber"
+        },
+        "south": {
+          "texture": "#rubber"
+        },
+        "east": {
+          "texture": "#rubber"
+        },
+        "west": {
+          "texture": "#rubber"
+        },
+        "up": {
+          "texture": "#rubber"
+        },
+        "down": {
+          "texture": "#rubber"
+        }
+      }
+    },
+    {
+      "from": [
+        5.2,
+        1,
+        5.2
+      ],
+      "to": [
+        10.8,
+        4,
+        10.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#orange"
+        },
+        "south": {
+          "texture": "#orange"
+        },
+        "east": {
+          "texture": "#orange"
+        },
+        "west": {
+          "texture": "#orange"
+        },
+        "up": {
+          "texture": "#orange"
+        },
+        "down": {
+          "texture": "#orange"
+        }
+      }
+    },
+    {
+      "from": [
+        5.8,
+        4,
+        5.8
+      ],
+      "to": [
+        10.2,
+        7,
+        10.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#white_enamel"
+        },
+        "south": {
+          "texture": "#white_enamel"
+        },
+        "east": {
+          "texture": "#white_enamel"
+        },
+        "west": {
+          "texture": "#white_enamel"
+        },
+        "up": {
+          "texture": "#white_enamel"
+        },
+        "down": {
+          "texture": "#white_enamel"
+        }
+      }
+    },
+    {
+      "from": [
+        6.3,
+        6.5,
+        6.3
+      ],
+      "to": [
+        9.7,
+        9.5,
+        9.7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#orange"
+        },
+        "south": {
+          "texture": "#orange"
+        },
+        "east": {
+          "texture": "#orange"
+        },
+        "west": {
+          "texture": "#orange"
+        },
+        "up": {
+          "texture": "#orange"
+        },
+        "down": {
+          "texture": "#orange"
+        }
+      }
+    },
+    {
+      "from": [
+        6.9,
+        9,
+        6.9
+      ],
+      "to": [
+        9.1,
+        12,
+        9.1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#white_enamel"
+        },
+        "south": {
+          "texture": "#white_enamel"
+        },
+        "east": {
+          "texture": "#white_enamel"
+        },
+        "west": {
+          "texture": "#white_enamel"
+        },
+        "up": {
+          "texture": "#white_enamel"
+        },
+        "down": {
+          "texture": "#white_enamel"
+        }
+      }
+    },
+    {
+      "from": [
+        7.2,
+        10.5,
+        7.2
+      ],
+      "to": [
+        8.8,
+        12,
+        8.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#orange"
+        },
+        "south": {
+          "texture": "#orange"
+        },
+        "east": {
+          "texture": "#orange"
+        },
+        "west": {
+          "texture": "#orange"
+        },
+        "up": {
+          "texture": "#orange"
+        },
+        "down": {
+          "texture": "#orange"
+        }
+      }
+    }
+  ]
+}

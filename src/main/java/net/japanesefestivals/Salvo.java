@@ -20,7 +20,6 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
-import net.neoforged.neoforge.network.PacketDistributor;
 import static net.japanesefestivals.Festivals.*;
 
 final class Salvo extends Block implements EntityBlock {
@@ -108,10 +107,10 @@ final class Salvo extends Block implements EntityBlock {
                 int code=loads.get(i),offset=beats.get(i).offset;
                 var size=Caliber.of(code);
                 var origin=worldPosition.relative(right,beats.get(i).station);
-                // Validate the full route before consuming any shell, without loading distant chunks.
+                // Validate the full route before consuming any shell. Chunks that are not loaded count as open sky.
                 for(int h=1;h<=size.height+1;h++) {
                     var p=origin.above(h).relative(right,(int)Math.round(offset*(h-1.)/size.height));
-                    if(!server.isOutsideBuildHeight(p) && (!server.hasChunkAt(p) || !server.isEmptyBlock(p))) return List.of();
+                    if(!server.isOutsideBuildHeight(p) && server.hasChunkAt(p) && !server.isEmptyBlock(p)) return List.of();
                 }
                 shots.add(new Shot(origin,code,server.random.nextLong(),beats.get(i).delay,offset*right.getStepX(),offset*right.getStepZ(),0));
             }
@@ -122,8 +121,7 @@ final class Salvo extends Block implements EntityBlock {
             if(shots.isEmpty()) return false;
             loads.clear();
             changed();
-            for(var shot:shots) PacketDistributor.sendToPlayersNear(server,null,worldPosition.getX(),
-                worldPosition.getY(),worldPosition.getZ(),320,shot);
+            for(var shot:shots) show(server,worldPosition,shot);
             // Ground racks and fan stands standing against the battery light with it.
             for(var side:Direction.Plane.HORIZONTAL) { GroundRack.fire(server,worldPosition.relative(side));FanStand.fire(server,worldPosition.relative(side)); }
             return true;

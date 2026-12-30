@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "RRR",
+    "NIN",
+    "NNN"
+  ],
+  "key": {
+    "R": {
+      "item": "japanese_festivals:ramune"
+    },
+    "I": {
+      "item": "minecraft:ice"
+    },
+    "N": {
+      "item": "minecraft:iron_nugget"
+    }
+  },
+  "result": {
+    "id": "japanese_festivals:ramune_tub",
+    "count": 1
+  }
+}

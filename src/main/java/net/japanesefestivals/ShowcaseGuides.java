@@ -23,10 +23,11 @@ final class ShowcaseGuides {
         if(f==30) {
             var tabs=net.neoforged.neoforge.common.CreativeModeTabRegistry.getSortedCreativeModeTabs();
             var ours=tabs.stream().filter(t->t==Festivals.TAB.get()).findFirst().orElseThrow();
-            var others=tabs.stream().filter(t->t!=ours && t.getType()==CreativeModeTab.Type.CATEGORY).flatMap(t->t.getDisplayItems().stream())
+            var others=tabs.stream().filter(t->t!=ours && t!=Festivals.FAIR_TAB.get() && t.getType()==CreativeModeTab.Type.CATEGORY).flatMap(t->t.getDisplayItems().stream())
                 .filter(s->net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).getNamespace().equals(Festivals.ID)).count();
             var kinds=new HashSet<Item>();
             ours.getDisplayItems().forEach(s->kinds.add(s.getItem()));
+            Festivals.FAIR_TAB.get().getDisplayItems().forEach(s->kinds.add(s.getItem()));
             if(others!=0 || kinds.size()!=Festivals.ITEMS.getEntries().size()) throw new IllegalStateException("Tab "+others+" "+kinds.size()+" / "+Festivals.ITEMS.getEntries().size());
             System.out.println("Tab OK "+ours.getDisplayItems().size());
             ((TabOpener)TabOpener::open).run(mc,ours);
@@ -55,7 +56,8 @@ final class ShowcaseGuides {
 
     private static List<ItemStack> subjects() {
         return List.of(Festivals.STARS.get().ofDesign(12),new ItemStack(Festivals.CASING.get()),Festivals.FILLED.get().ofDesign(3),
-            Caliber.shell(3+32*3),Caliber.shell(3),new ItemStack(Festivals.GROUND_ITEM.get()));
+            Caliber.shell(3+32*3),Caliber.shell(3),new ItemStack(Festivals.GROUND_ITEM.get()),
+            new ItemStack(Fair.item("takoyaki")),new ItemStack(Fair.item("shaved_ice_strawberry")),new ItemStack(Fair.item("goldfish_tank")));
     }
     private static boolean view(Minecraft mc,String name,int g,java.util.function.Consumer<ItemStack> open) {
         int i=g/24;

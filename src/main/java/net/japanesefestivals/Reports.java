@@ -32,7 +32,8 @@ final class Reports {
     // of a report meets a voice that is already open.
     static final int LEAD=2;
     private static final int PREROLL=4800;
-    private static final float RANGE=432;
+    /** A big report carries for kilometres. Cliffs only answer, and the ground only shakes, near the launch site. */
+    private static final float RANGE=3400,NEAR=432;
     private static final Directivity AIR=Directivity.OMNI,SUBMERGED=new Directivity(5,5,.34f,420);
 
     private record Arrival(long tick,Vec3 point,Cue cue,float gain,float pitch,double reach) {}
@@ -70,21 +71,24 @@ final class Reports {
 
     /** Loudness over distance. "Reach" is the distance at which a source has clearly dropped back. */
     static float loudness(double distance,double reach) {
-        double edge=Math.clamp((RANGE-distance)/70,0,1);
+        double edge=Math.clamp((RANGE-distance)/900,0,1);
         return (float)(edge*edge*(3-2*edge)/(1+Math.max(0,distance-reach*.3)/reach));
     }
 
     /** The event itself happens LEAD ticks from now. Its sound needs time to cross the distance on top. */
     private static void schedule(Vec3 origin,Cue cue,double gain,double pitch,double reach) {
         double d=ear().distanceTo(origin);
-        if(d<RANGE) pending.add(new Arrival(Sky.ticks+travel(d),origin,cue,(float)gain,(float)pitch,reach));
+        if(d>=RANGE || d>NEAR && gain*loudness(d,reach)<.012) return;
+        // Air lets the deep part of a distant report through and swallows the rest.
+        pitch*=1-.16*Math.clamp((d-NEAR)/1600,0,1);
+        pending.add(new Arrival(Sky.ticks+travel(d),origin,cue,(float)gain,(float)pitch,reach));
     }
 
     /** Workshop sounds arrive as ordinary game sounds and move into the same acoustic space. */
     static boolean adopt(SoundInstance sound) {
         if(MC.level==null || sound.isRelative() || !sound.getLocation().getNamespace().equals(Festivals.ID)) return false;
         for(Cue cue:Cue.values()) if(cue.range<=24 && Festivals.sound(cue).getLocation().equals(sound.getLocation())) {
-            sound.resolve(MC.getSoundManager());
+            if(sound.resolve(MC.getSoundManager())==null) return false;
             voices.add(new Voice(cue,new Vec3(sound.getX(),sound.getY(),sound.getZ()),sound.getVolume(),sound.getPitch(),5,0,false));
             return true;
         }
@@ -108,9 +112,9 @@ final class Reports {
         if(!burst && cue!=LAUNCH) return;
         Vec3 ear=ear();
         double distance=ear.distanceTo(source);
-        if(distance>=RANGE) return;
+        if(distance>=NEAR) return;
         if(big) shocks.add(new Shock(Sky.ticks+LEAD+travel(distance),
-            Math.pow(scale/Caliber.FORTY.scale,1.5)*Math.min(1,205/Math.max(1,distance))*(1-distance/RANGE)));
+            Math.pow(scale/Caliber.FORTY.scale,1.5)*Math.min(1,205/Math.max(1,distance))*(1-distance/NEAR)));
         // The engine covers reflections up to 28 blocks. Cliffs and distant buildings answer separately, later.
         double strength=burst?1.5*Math.pow(scale,.3):.6;
         for(var path:Echoes.paths(ear,source,burst)) {

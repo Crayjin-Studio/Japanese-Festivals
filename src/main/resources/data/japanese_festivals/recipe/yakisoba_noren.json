@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "japanese_festivals:plain_noren"
+    },
+    {
+      "item": "japanese_festivals:plain_noren"
+    },
+    {
+      "item": "japanese_festivals:plain_noren"
+    },
+    {
+      "item": "japanese_festivals:plain_noren"
+    },
+    {
+      "item": "japanese_festivals:plain_noren"
+    },
+    {
+      "item": "minecraft:yellow_dye"
+    },
+    {
+      "item": "minecraft:paper"
+    }
+  ],
+  "result": {
+    "id": "japanese_festivals:yakisoba_noren",
+    "count": 5
+  }
+}

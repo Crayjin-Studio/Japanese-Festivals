@@ -275,9 +275,10 @@ public class Showcase {
         var mc=Minecraft.getInstance();
         if(mc.screen instanceof net.minecraft.client.gui.screens.AccessibilityOnboardingScreen) mc.setScreen(new TitleScreen());
         if (mc.screen instanceof TitleScreen && ++wait==42) {
+            boolean real=System.getProperty("festival.stand","").startsWith("world");
             var settings=new LevelSettings("Show",GameType.CREATIVE,false,Difficulty.PEACEFUL,true,new GameRules(),WorldDataConfiguration.DEFAULT);
-            mc.createWorldOpenFlows().createFreshLevel("Festival"+System.currentTimeMillis(),settings,new WorldOptions(1,false,false),
-                a->a.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),mc.screen);
+            mc.createWorldOpenFlows().createFreshLevel("Festival"+System.currentTimeMillis(),settings,new WorldOptions(Long.getLong("festival.seed",1),real,false),
+                a->a.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(real?WorldPresets.NORMAL:WorldPresets.FLAT).value().createWorldDimensions(),mc.screen);
         }
         if(mc.player==null || mc.getSingleplayerServer()==null) return;
         if(t==0 && mc.screen!=null) return;
@@ -287,6 +288,10 @@ public class Showcase {
         if(Boolean.getBoolean("festival.guides")) { ShowcaseGuides.tick(mc);return; }
         if("salvo".equals(System.getProperty("festival.stand")) && t>40) { ShowcaseSalvo.tick(mc,t-40);return; }
         if("cover".equals(System.getProperty("festival.stand")) && t>40) { ShowcaseCover.tick(mc,t-40);return; }
+        if(System.getProperty("festival.stand","").startsWith("world") && t>40) { ShowcaseWorld.tick(mc,t-40);return; }
+        if("far".equals(System.getProperty("festival.stand")) && t>40) { ShowcaseFar.tick(mc,t-40);return; }
+        if("play".equals(System.getProperty("festival.stand")) && t>40) { ShowcasePlay.tick(mc,t-40);return; }
+        if("fair".equals(System.getProperty("festival.stand")) && t>40) { ShowcaseFair.tick(mc,t-40);return; }
         if(System.getProperty("festival.stand")!=null && t>40) { ShowcaseStand.tick(mc,t-40);return; }
         if(System.getProperty("festival.shaders")!=null && t>40) { ShowcaseShaders.tick(mc,t-40);return; }
         if(System.getProperty("festival.bank")!=null && t>40) { bank(mc,t-40);return; }

@@ -1,0 +1,17 @@
+{
+  "values": [
+    "#minecraft:village",
+    {
+      "id": "japanese_hot_springs:onsen_town",
+      "required": false
+    },
+    {
+      "id": "japanese_hot_springs:hillside_town",
+      "required": false
+    },
+    {
+      "id": "japanese_hot_springs:river_town",
+      "required": false
+    }
+  ]
+}

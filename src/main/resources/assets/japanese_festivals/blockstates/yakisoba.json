@@ -1,0 +1,49 @@
+{
+  "variants": {
+    "facing=north,eaten=0": {
+      "model": "japanese_festivals:block/yakisoba_0"
+    },
+    "facing=east,eaten=0": {
+      "model": "japanese_festivals:block/yakisoba_0",
+      "y": 90
+    },
+    "facing=south,eaten=0": {
+      "model": "japanese_festivals:block/yakisoba_0",
+      "y": 180
+    },
+    "facing=west,eaten=0": {
+      "model": "japanese_festivals:block/yakisoba_0",
+      "y": 270
+    },
+    "facing=north,eaten=1": {
+      "model": "japanese_festivals:block/yakisoba_1"
+    },
+    "facing=east,eaten=1": {
+      "model": "japanese_festivals:block/yakisoba_1",
+      "y": 90
+    },
+    "facing=south,eaten=1": {
+      "model": "japanese_festivals:block/yakisoba_1",
+      "y": 180
+    },
+    "facing=west,eaten=1": {
+      "model": "japanese_festivals:block/yakisoba_1",
+      "y": 270
+    },
+    "facing=north,eaten=2": {
+      "model": "japanese_festivals:block/yakisoba_2"
+    },
+    "facing=east,eaten=2": {
+      "model": "japanese_festivals:block/yakisoba_2",
+      "y": 90
+    },
+    "facing=south,eaten=2": {
+      "model": "japanese_festivals:block/yakisoba_2",
+      "y": 180
+    },
+    "facing=west,eaten=2": {
+      "model": "japanese_festivals:block/yakisoba_2",
+      "y": 270
+    }
+  }
+}

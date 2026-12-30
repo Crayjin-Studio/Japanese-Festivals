@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "japanese_festivals:block/cooler_box"
+    },
+    "facing=east": {
+      "model": "japanese_festivals:block/cooler_box",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "japanese_festivals:block/cooler_box",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "japanese_festivals:block/cooler_box",
+      "y": 270
+    }
+  }
+}

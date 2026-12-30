@@ -25,6 +25,7 @@ neoForge {
             if (project.hasProperty("guides")) { systemProperty "festival.shot", "true"; systemProperty "festival.guides", "true" }
             if (project.hasProperty("finale")) systemProperty "festival.finale", "true"
             if (project.hasProperty("bank")) { systemProperty "festival.shot", "true"; systemProperty "festival.bank", project.property("bank") }
+            if (project.hasProperty("seed")) systemProperty "festival.seed", project.property("seed")
             if (project.hasProperty("stand")) { systemProperty "festival.shot", "true"; systemProperty "festival.stand", project.property("stand") }
             if (project.hasProperty("shaders")) { systemProperty "festival.shot", "true"; systemProperty "festival.shaders", project.property("shaders") }
             if (project.hasProperty("bankLength")) systemProperty "festival.bankLength", project.property("bankLength")

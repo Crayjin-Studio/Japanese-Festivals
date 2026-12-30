@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "TTT",
+    "CCC",
+    "S S"
+  ],
+  "key": {
+    "T": {
+      "item": "minecraft:stick"
+    },
+    "C": {
+      "item": "japanese_festivals:cotton_candy"
+    },
+    "S": {
+      "tag": "minecraft:wooden_slabs"
+    }
+  },
+  "result": {
+    "id": "japanese_festivals:cotton_candy_rack",
+    "count": 1
+  }
+}

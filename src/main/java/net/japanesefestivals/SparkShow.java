@@ -129,9 +129,10 @@ final class SparkShow {
         // One budget for the whole row: many plumes overlap on screen, so each needs fewer sparks.
         share=Math.clamp(20000./(PLUME*Math.max(1,plumes)),.12,1)*Math.sqrt(detail);
         double whole=detail;
-        for(var show:active) if(show.origin.distanceToSqr(eye)<300*300) {
-            // Comets of a row share one budget too, together with the shells above.
-            detail=show.volley==null?whole:whole*Math.clamp(170./Math.max(1,stars),.2,1);
+        for(var show:active) {
+            // Comets of a row share one budget too, together with the shells above. Far pieces cover few pixels.
+            double far=Math.min(1,260/Math.sqrt(show.origin.distanceToSqr(eye)+1));
+            detail=(show.volley==null?whole:whole*Math.clamp(170./Math.max(1,stars),.2,1))*far;
             show.render((ticks-show.start+partial)/20.);
         }
         detail=whole;
