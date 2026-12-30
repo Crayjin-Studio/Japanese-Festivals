@@ -182,7 +182,7 @@ final class PonderScenes implements PonderPlugin {
         click(scene,top,50,Caliber.shell(Shell.PEONY.ordinal()));
         say(scene,60,top,"The battery holds up to 12 shells, in any mix of designs and sizes");
         scene.overlay().showControls(top,Pointing.DOWN,50).rightClick().whileSneaking();
-        say(scene,70,top,"Sneak and right-click with an empty hand to choose the pattern: sequence, wide, fan, alternating, synchronized or finale");
+        say(scene,70,top,"Sneak and right-click with an empty hand to choose the pattern and the time between shells");
         place(scene,util,util.grid().at(3,1,2),Blocks.REDSTONE_BLOCK.defaultBlockState());
         scene.effects().indicateRedstone(pos);
         var shells=new Shell[]{Shell.PEONY,Shell.WILLOW,Shell.NISHIKI,Shell.SHIRAGIKU,Shell.CHANGING};

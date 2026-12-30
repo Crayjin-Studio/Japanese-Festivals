@@ -285,6 +285,7 @@ public class Showcase {
         if(Boolean.getBoolean("festival.acoustics")) { acoustics(mc);return; }
         if(System.getProperty("festival.sky")!=null) { bloom(mc);return; }
         if(Boolean.getBoolean("festival.guides")) { ShowcaseGuides.tick(mc);return; }
+        if("salvo".equals(System.getProperty("festival.stand")) && t>40) { ShowcaseSalvo.tick(mc,t-40);return; }
         if(System.getProperty("festival.stand")!=null && t>40) { ShowcaseStand.tick(mc,t-40);return; }
         if(System.getProperty("festival.shaders")!=null && t>40) { ShowcaseShaders.tick(mc,t-40);return; }
         if(System.getProperty("festival.bank")!=null && t>40) { bank(mc,t-40);return; }

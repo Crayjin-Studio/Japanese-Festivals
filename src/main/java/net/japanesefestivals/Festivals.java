@@ -127,7 +127,7 @@ public class Festivals {
             for(var part:List.of(STARS,FILLED,BARE)) for(int i=0;i<SHELLS.size();i++) out.accept(part.get().ofDesign(i));
         }).build());
     static Consumer<Shot> receive = shot -> {};
-    /** Opens the settings of a fan stand. Set by the client. */
+    /** Opens the settings of a fan stand or a starmine battery. Set by the client. */
     static Consumer<BlockPos> settings = pos -> {};
 
     public Festivals(IEventBus bus) {
@@ -136,10 +136,12 @@ public class Festivals {
         SOUNDS.register(bus);
         ENTITIES.register(bus);
         TABS.register(bus);
-        bus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("3").playToClient(Shot.TYPE, Shot.CODEC,
+        bus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("4").playToClient(Shot.TYPE, Shot.CODEC,
             (shot, context) -> context.enqueueWork(() -> receive.accept(shot)))
             .playToServer(FanStand.Tune.TYPE, FanStand.Tune.CODEC,
-                (tune, context) -> context.enqueueWork(() -> FanStand.tune((net.minecraft.server.level.ServerPlayer)context.player(), tune))));
+                (tune, context) -> context.enqueueWork(() -> FanStand.tune((net.minecraft.server.level.ServerPlayer)context.player(), tune)))
+            .playToServer(Salvo.Tune.TYPE, Salvo.Tune.CODEC,
+                (tune, context) -> context.enqueueWork(() -> Salvo.tune((net.minecraft.server.level.ServerPlayer)context.player(), tune))));
     }
 
     /** "Aim" holds the settings of a fan stand. The rounds that were fired before then travel as "dx". */

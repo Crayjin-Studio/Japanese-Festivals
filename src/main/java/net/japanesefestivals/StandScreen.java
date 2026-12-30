@@ -150,7 +150,7 @@ final class StandScreen extends Screen {
         g.renderOutline(x,y,w,h,0xff5a4a36);
         g.drawString(font,Component.translatable("stand.japanese_festivals."+name),x+4,y+3,0xa8a090,false);
     }
-    private static void line(GuiGraphics g,double x0,double y0,double x1,double y1,double thick,int color) {
+    static void line(GuiGraphics g,double x0,double y0,double x1,double y1,double thick,int color) {
         double length=Math.hypot(x1-x0,y1-y0);
         if(length<.5) return;
         var pose=g.pose();

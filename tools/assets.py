@@ -71,7 +71,7 @@ ponder=dict(
   '空いた手での右クリックか、レッドストーン信号で発射します。真上は空けておきます',
   '大きい玉ほど高く昇り、広く開きます。大きさは製作の最後に玉尺で決めます'],
  starmine=['スターマイン台で連発する','花火玉を12発まで装填できます。種類も号数も混ぜられます',
-  '空いた手でスニーク＋右クリックすると、連続・ワイド・扇状・左右交互・一斉開花・フィナーレを切り替えられます',
+  '空いた手でスニーク＋右クリックすると、6つの演出と打つ間隔を決められます',
   'レッドストーン信号か空いた手の右クリックで、装填した全弾を打ち上げます'],
  ground_rack=['地上花火を並べる','1台に噴水花火などの地上花火を16本入れられます。持っている束がまとめて入ります',
   '空いた手でスニーク＋右クリックすると、一斉点火・走り点火・中央から広がる・扇・交差・順に開く扇を切り替えられます',
@@ -149,6 +149,14 @@ for lang,titles in [('ja_jp',['打ち上げ筒','筒の真上に空間が必要�
   ('behind','後ろから見た扇','Fan from behind'),('side','横から','Side'),('above','上から','Above'),
   ('left','左へ %s°','%s° left'),('right','右へ %s°','%s° right'),('tubes','%s 本','%s'),('blocks','約%sブロック','about %s blocks'),('seconds','%s秒','%s s')]:
   strings[f'stand.{ns}.{key}']=ja if jp else en
+ for key,ja,en in [('pattern','演出: %s','Pattern: %s'),('pattern.tip','打ち上げ方です。Shift＋クリックで前に戻ります','How the shells go up. Shift-click goes back'),
+  ('gap','打つ間隔: %s','Between shells: %s'),('gap.4','開花の間隔: %s','Between breaks: %s'),('gap.5','組の間隔: %s','Between groups: %s'),
+  ('gap.tip','次の玉を打つまでの時間です。短いほど速い連射になります。間隔は演出ごとに覚えます','Time until the next shell. Shorter is faster. Each pattern keeps its own'),
+  ('gap.4.tip','次の玉が開くまでの時間です。0秒で全部が同時に開きます','Time until the next shell opens. At 0 s they all open together'),
+  ('gap.5.tip','最大4発の組が開いてから、次の組が開くまでの時間です','Time from one group of up to 4 breaks to the next'),
+  ('together','同時','all at once'),('seconds','%s秒','%s s'),('usual','標準に戻す','Default'),
+  ('length','発射から最後の開花まで %s秒','%s s from the first launch to the last break'),('sample','見本','Sample')]:
+  strings[f'salvo.{ns}.{key}']=ja if jp else en
  # Same order as FanStand.Dial: name and explanation.
  for i,(ja,en,tip,note) in enumerate([
   ('向き','Direction','扇の正面を向ける方角です','Compass direction that the front of the fan looks in'),

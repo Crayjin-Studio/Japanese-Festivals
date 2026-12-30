@@ -37,12 +37,16 @@ public final class Sky {
             Reports.clear();
             if(MC.level!=null) Reports.prepare();
             world=MC.level;
-            Festivals.settings=StandScreen::open;
+            Festivals.settings=pos -> { StandScreen.open(pos);SalvoScreen.open(pos); };
             Festivals.receive=shot -> {
                 if(MC.level==null) return;
                 if(shot.kind()<0) SparkShow.start(shot);
                 else if(Caliber.valid(shot.kind())) {
-                    if (shells.size()>=48) shells.removeFirst();
+                    // A slow battery keeps shells waiting for their turn. They cost nothing yet, so drop burning ones first.
+                    if (shells.size()>=48) {
+                        var lit=shells.stream().filter(b -> b.start<=ticks).toList();
+                        if (lit.size()>=48 || shells.size()>=240) shells.remove(lit.isEmpty()?shells.getFirst():lit.getFirst());
+                    }
                     shells.add(new Bloom(shot));
                 }
             };
