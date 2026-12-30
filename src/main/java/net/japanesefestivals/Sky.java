@@ -4,6 +4,8 @@ import java.util.*;
 import net.japanesefestivals.Festivals.Shell;
 import static net.japanesefestivals.Festivals.Shell.*;
 import static net.japanesefestivals.Festivals.Cue.*;
+import com.mojang.blaze3d.pipeline.*;
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import net.japanesefestivals.acoustics.SpatialAudioClient;
@@ -18,6 +20,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.*;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.lwjgl.opengl.*;
 
 @EventBusSubscriber(modid=Festivals.ID,value=Dist.CLIENT)
 public final class Sky {
@@ -369,8 +372,13 @@ public final class Sky {
     public static void draw(RenderLevelStageEvent e) {
         // A shader pack replaces the programs used inside the level and blends in its own colour space,
         // so with one active the fire goes over the finished picture, against the depth the level left.
-        if(e.getStage()==RenderLevelStageEvent.Stage.AFTER_WEATHER) {
-            if(!ShaderPacks.active()) paint(e);
+        // Fabulous graphics sort whole layers, which would cut holes in the shape of clouds into the fire.
+        boolean packs=ShaderPacks.active(),late=packs || MC.levelRenderer.getWeatherTarget()!=null;
+        if(e.getStage()==RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
+            masked=!packs && !idle();
+            if(masked) mask();
+        } else if(e.getStage()==RenderLevelStageEvent.Stage.AFTER_WEATHER) {
+            if(!late) shade(e);
             else {
                 view=new Matrix4f(RenderSystem.getModelViewMatrix());
                 lens=new Matrix4f(RenderSystem.getProjectionMatrix());
@@ -382,10 +390,8 @@ public final class Sky {
             stack.set(view);
             RenderSystem.applyModelViewMatrix();
             RenderSystem.setProjectionMatrix(lens,VertexSorting.DISTANCE_TO_ORIGIN);
-            RenderSystem.enableDepthTest();
-            RenderSystem.depthFunc(515);
             MC.getMainRenderTarget().bindWrite(true);
-            try { paint(e); }
+            try { shade(e); }
             finally {
                 view=lens=null;
                 stack.popMatrix();
@@ -395,9 +401,40 @@ public final class Sky {
         }
     }
     private static Matrix4f view,lens;
+    private static boolean idle() { return shells.isEmpty() && Smoke.empty() && SparkShow.empty(); }
+
+    // Depth of everything solid, kept before water, stained glass and clouds add theirs. Fire shines through those.
+    private static RenderTarget solid;
+    private static boolean masked;
+    private static void mask() {
+        var main=MC.getMainRenderTarget();
+        if(solid==null) solid=new TextureTarget(main.width,main.height,true,Minecraft.ON_OSX);
+        else if(solid.width!=main.width || solid.height!=main.height) solid.resize(main.width,main.height,Minecraft.ON_OSX);
+        // The two depth formats have to match.
+        if(main.isStencilEnabled() && !solid.isStencilEnabled()) solid.enableStencil();
+        solid.copyDepthFrom(main);
+        main.bindWrite(false);
+    }
+    /** Paints into the picture, hidden by solid things. Clouds leave the depth test switched off, so never rely on it. */
+    private static void shade(RenderLevelStageEvent e) {
+        if(idle()) return;
+        var main=MC.getMainRenderTarget();
+        boolean tested=GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+        if(masked) {
+            solid.bindWrite(false);
+            GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER,GL30.GL_COLOR_ATTACHMENT0,GL11.GL_TEXTURE_2D,main.getColorTextureId(),0);
+        }
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthFunc(GL11.GL_LEQUAL);
+        try { paint(e); }
+        finally {
+            if(masked) main.bindWrite(false);
+            masked=false;
+            if(!tested) RenderSystem.disableDepthTest();
+        }
+    }
 
     private static void paint(RenderLevelStageEvent e) {
-        if(shells.isEmpty() && Smoke.empty() && SparkShow.empty()) return;
         eye=e.getCamera().getPosition();
         right=new Vec3(new Vector3f(1,0,0).rotate(e.getCamera().rotation()));
         up=new Vec3(new Vector3f(0,1,0).rotate(e.getCamera().rotation()));
