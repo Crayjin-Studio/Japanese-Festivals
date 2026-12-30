@@ -36,6 +36,7 @@ public final class Sky {
             Reports.clear();
             if(MC.level!=null) Reports.prepare();
             world=MC.level;
+            Festivals.settings=StandScreen::open;
             Festivals.receive=shot -> {
                 if(MC.level==null) return;
                 if(shot.kind()<0) SparkShow.start(shot);

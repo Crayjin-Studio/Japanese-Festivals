@@ -60,6 +60,7 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
     @SubscribeEvent
     public static void register(EntityRenderersEvent.RegisterRenderers e) {
         e.registerBlockEntityRenderer(Festivals.WORK.get(),ctx->new BenchScene());
+        e.registerBlockEntityRenderer(Festivals.STAND_ENTITY.get(),ctx->(stand,partial,pose,source,packed,overlay)->new BenchScene().stand(stand,pose));
     }
 
     @SubscribeEvent
@@ -311,7 +312,7 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
             }
             for(var show:SparkShow.active) if(show.origin.distanceToSqr(camera)<64*64) {
                 if(show.plume()) scene.tube(show,camera,show.along(1));
-                if(show.volley!=null) for(double rib:show.volley.ribs())
+                if(show.volley!=null && show.aim==null) for(double rib:show.volley.ribs())
                     scene.tube(show,camera,show.axis.scale(sin(rib)).add(0,cos(rib),0));
             }
             var built=scene.mesh.build();
@@ -434,6 +435,50 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
         rod(base.add(up.scale(height*.62)),base.add(up.scale(height*.74)),k*1.02,k*1.02,10,0,0xe2c26a,0xe2c26a);
         int soot=burn>0?0x2a221d:0xcbb58c;
         rod(base.add(up.scale(height*.74)),base.add(up.scale(height)),k,k*.97,10,0,mix(body,soot,.6),mix(body,soot,.6));
+    }
+
+    /** The tubes of a fan stand, clamped to a bar at the angles that were set. */
+    private void stand(FanStand.Stand stand,PoseStack pose) {
+        int[] d=stand.dials;
+        matrix=new Matrix4f(pose.last().pose()).translate(.5f,0,.5f).scale(.0625f);
+        light=.38f+.62f*stand.getLevel().getMaxLocalRawBrightness(stand.getBlockPos().above())/15f;
+        RenderSystem.enableDepthTest();
+        RenderSystem.disableCull();
+        RenderSystem.disableBlend();
+        try {
+            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+            RenderSystem.setShaderTexture(0,SURFACES);
+            mesh=Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_TEX_COLOR);
+            Vec3 right=FanStand.right(d),front=FanStand.forward(d),centre=new Vec3(0,6,0);
+            tile=OAK;
+            // Turntable, two cheeks and the bars between them. They turn with the bearing.
+            beam(centre.subtract(right.scale(7.4)),centre.add(right.scale(7.4)),front,6.4,1.2,1,BROWN);
+            for(int s=-1;s<2;s+=2) {
+                Vec3 end=right.scale(7*s);
+                beam(end.add(0,6,0),end.add(0,10.4,0),front,3.4,1.1,.8,DARK);
+                tile=PLAIN;
+                beam(end.add(front.scale(-3)).add(0,8.6,0),end.add(front.scale(3)).add(0,8.6,0),right,.9,.9,1,BLACK);
+                tile=OAK;
+            }
+            int n=FanStand.Dial.TUBES.of(d);
+            // A mark on the front edge shows which way the stand looks.
+            tile=PLAIN;
+            beam(front.scale(3.3).add(0,6.7,0),front.scale(6.2).add(0,6.7,0),right,1.8,.5,.15,0xd84a34);
+            double r=min(1.35,6.2/max(4,n)+.35);
+            for(int i=0;i<n;i++) {
+                Vec3 foot=FanStand.foot(d,i).scale(16),up=FanStand.direction(d,i),top=FanStand.mouth(d,i).scale(16);
+                var type=stand.loads.isEmpty()?null:stand.loads.get(i%stand.loads.size());
+                int body=type==null?0x6b655c:type==Novelty.Type.STAR_BOUQUET?0xb84d7a:type==Novelty.Type.TIGER_TAIL?0x8a5a2c:0xa8352f;
+                tile=WASHI;
+                rod(foot,top.subtract(up.scale(1.6)),r,r,10,0,body,body);
+                rod(top.subtract(up.scale(1.6)),top.subtract(up.scale(.7)),r*1.05,r*1.05,10,0,0xe2c26a,0xe2c26a);
+                rod(top.subtract(up.scale(.7)),top,r,r,10,0,mix(body,0x2a221d,.55),mix(body,0x2a221d,.55));
+                // Paper lids on loaded tubes, a dark hole in empty ones.
+                rod(top.add(up.scale(.02)),top.add(up.scale(.05)),r*.86,0,10,0,type==null?0x15110f:0xe9dfc8,type==null?0x15110f:0xe9dfc8);
+            }
+            var built=mesh.build();
+            if(built!=null) BufferUploader.drawWithShader(built);
+        } finally { RenderSystem.enableCull(); }
     }
 
     // ---- geometry ----

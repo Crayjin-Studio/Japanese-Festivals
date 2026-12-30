@@ -3,6 +3,7 @@ package net.japanesefestivals;
 import java.util.*;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.phys.Vec3;
+import net.japanesefestivals.FanStand.Dial;
 import net.japanesefestivals.Festivals.Cue;
 import net.japanesefestivals.Novelty.Type;
 import static net.japanesefestivals.Sky.*;
@@ -30,8 +31,10 @@ final class Volley {
 
     private final Type type;
     private final Order order;
-    private final Vec3 mouth,axis,deep;
+    private final Vec3 mouth,axis,deep,up;
     private final double power,lean;
+    /** Flight speed. Faster stars cover the same way in less time. */
+    private final double haste;
     private final Random r;
     private final List<Cast> casts=new ArrayList<>();
     private final List<Crackle> crackles=new ArrayList<>();
@@ -44,6 +47,8 @@ final class Volley {
     Volley(Type type,Order order,Vec3 mouth,Vec3 axis,double power,double lean,long seed,double phase,double span) {
         this.type=type;this.order=order;this.mouth=mouth;this.axis=axis;this.power=power;this.lean=lean;
         deep=new Vec3(-axis.z,0,axis.x);
+        up=new Vec3(0,1,0);
+        haste=1;
         r=new Random(seed);
         double close;
         if(order==Order.SOLO) {
@@ -73,6 +78,34 @@ final class Volley {
         sounds.sort(Comparator.comparingInt(Sound::tick));
     }
 
+    /** One piece on a fan stand: a few salvos with the stand's own aim, order and pace. */
+    Volley(Type type,int[] dials,Vec3 floor,long seed,int first) {
+        this.type=type;order=Order.SOLO;lean=0;
+        axis=FanStand.right(dials);
+        up=FanStand.up(dials);
+        deep=axis.cross(up);
+        mouth=floor.add(0,.7,0);
+        power=Dial.HEIGHT.of(dials);
+        haste=Dial.SPEED.of(dials)/100.;
+        r=new Random(seed);
+        int n=Dial.TUBES.of(dials);
+        var turn=FanStand.Turn.values()[Dial.TURN.of(dials)];
+        double end=0;
+        for(int i=0;i<FanStand.ROUNDS;i++) {
+            double at=i*Dial.GAP.of(dials)/20.;
+            for(int tube=0;tube<n;tube++) {
+                double wait=turn.place(tube,n,first+i,seed)*Dial.PACE.of(dials)/20.;
+                tube(at+wait+.012*r.nextDouble(),FanStand.angle(dials,tube)+Math.toRadians(r.nextGaussian()*.7),floor.add(FanStand.mouth(dials,tube)),first+i);
+            }
+            salvos.put((int)Math.round(at*20),color(first+i));
+        }
+        for(var c:casts) end=Math.max(end,c.at+c.over);
+        for(var c:crackles) end=Math.max(end,c.at+c.over);
+        for(var f:florets) end=Math.max(end,f.delay()+2);
+        duration=(int)Math.ceil(end*20)+4;
+        sounds.sort(Comparator.comparingInt(Sound::tick));
+    }
+
     private void salvo(double at,int round,int way) {
         int tubes=order==Order.SINGLE?1:order==Order.NARROW?3:type==Type.TIGER_TAIL?7:5;
         double half=order==Order.NARROW?9:type==Type.TIGER_TAIL?46:41,gap=type==Type.TIGER_TAIL?.11:.16;
@@ -94,7 +127,7 @@ final class Volley {
     }
     private Vec3 aim(double angle,double loose) {
         double a=angle+r.nextGaussian()*loose,d=r.nextGaussian()*(loose+.025);
-        return axis.scale(Math.sin(a)*Math.cos(d)).add(deep.scale(Math.sin(d))).add(0,Math.cos(a)*Math.cos(d),0);
+        return axis.scale(Math.sin(a)*Math.cos(d)).add(deep.scale(Math.sin(d))).add(up.scale(Math.cos(a)*Math.cos(d)));
     }
     private void sound(double at,Cue cue,Vec3 where,double gain,double pitch,double reach) {
         sounds.add(new Sound((int)Math.round(at*20),cue,where,(float)gain,(float)(pitch*(.93+.14*r.nextDouble())),reach));
@@ -112,8 +145,8 @@ final class Volley {
                 // Pressed charcoal comets: a thick pillar of fire from the mouth. Titanium rounds burn white,
                 // plain charcoal rounds burn amber, live longer and bend over.
                 boolean amber=round%3==1;
-                double life=(amber?2.05:1.6)*(1+.05*r.nextGaussian());
-                double reach=power*(1+.04*r.nextGaussian()),snap=amber?1.7:1.35;
+                double life=(amber?2.05:1.6)*(1+.05*r.nextGaussian())/haste;
+                double reach=power*(1+.04*r.nextGaussian()),snap=(amber?1.7:1.35)*haste;
                 Vec3 way=aim(angle,.006);
                 var stars=new ArrayList<Star>();
                 // Crumbs break off the comet and follow close behind, which makes the tail a brush stroke, not a line.
@@ -121,7 +154,7 @@ final class Volley {
                     Vec3 d=i==0?way:way.add(r.nextGaussian()*.011,r.nextGaussian()*.011,r.nextGaussian()*.011);
                     stars.add(new Star(d.scale(Star.muzzle(reach*(1-.055*i),snap,life)),life*(1-.05*i),amber?0xffc983:0xfff4e4,r.nextInt())
                         .snap(snap).size((i==0?.95:.5)*Math.sqrt(k)).sink((amber?5.2:3)*Math.sqrt(k)).drift(-.6).wane(.25)
-                        .tail((amber?1.5:1.2)*(1-.1*i),amber?0xffa04a:0xffd6ae,(i==0?4.4:4.8)*Math.sqrt(k)));
+                        .tail((amber?1.5:1.2)*(1-.1*i)/haste,amber?0xffa04a:0xffd6ae,(i==0?4.4:4.8)*Math.sqrt(k)));
                     if(i>0) stars.get(i).glow=.28;
                 }
                 cast(at,from,amber?0xffa552:0xffd9b0,.75,stars);
@@ -131,9 +164,9 @@ final class Volley {
                 int[] pair=FLOWERS[round%5];
                 var stars=new ArrayList<Star>();
                 for(int i=0;i<10;i++) {
-                    double life=1.75*(1+.09*r.nextGaussian()),reach=power*(.62+.4*Math.sqrt(r.nextDouble()));
-                    stars.add(new Star(aim(angle,.13).scale(Star.muzzle(reach,3.1,life)),life,pair[i%3==0?1:0],r.nextInt()).snap(3.1)
-                        .size((.72+.3*r.nextDouble())*Math.sqrt(k*1.4)).sink(3.4).drift(r.nextGaussian()*.4).tail(.3,Star.CHARCOAL,.55).wane(.12)
+                    double life=1.75*(1+.09*r.nextGaussian())/haste,reach=power*(.62+.4*Math.sqrt(r.nextDouble()));
+                    stars.add(new Star(aim(angle,.13).scale(Star.muzzle(reach,3.1*haste,life)),life,pair[i%3==0?1:0],r.nextInt()).snap(3.1*haste)
+                        .size((.72+.3*r.nextDouble())*Math.sqrt(k*1.4)).sink(3.4).drift(r.nextGaussian()*.4).tail(.3/haste,Star.CHARCOAL,.55).wane(.12)
                         .end(i%4==1?Star.End.BLINK:Star.End.PLAIN));
                 }
                 cast(at,from,Star.blend(pair[0],GOLD,.5),.7,stars);
@@ -142,9 +175,9 @@ final class Volley {
             default -> {
                 if(round%2==0) {
                     // Small shells: a thin rising line, then a coarse red and white flower full of crackle.
-                    double life=.72+.1*r.nextDouble();
-                    var climb=new Star(aim(angle,.05).scale(Star.muzzle(power*(.82+.3*r.nextDouble()),2.4,life)),life,Star.CHARCOAL,r.nextInt())
-                        .snap(2.4).size(.55).sink(3).tail(.45,0xffa860,.7);
+                    double life=(.72+.1*r.nextDouble())/haste;
+                    var climb=new Star(aim(angle,.05).scale(Star.muzzle(power*(.82+.3*r.nextDouble()),2.4*haste,life)),life,Star.CHARCOAL,r.nextInt())
+                        .snap(2.4*haste).size(.55).sink(3).tail(.45/haste,0xffa860,.7);
                     climb.glow=.45;
                     cast(at,from,0xffb070,.8,List.of(climb));
                     sound(at,Cue.LAUNCH,from,.5,1.5,45);
@@ -165,24 +198,24 @@ final class Volley {
                     sound(at+life+.15,Cue.CRACKLE,centre,1,1.1,70);
                 } else {
                     // Mines: the granules fly straight out of the tube and burst all the way up.
-                    crackle(at,from,aim(angle,.02),110,power*1.05,.25,2.1,round%4==1);
+                    crackle(at,from,aim(angle,.02),110,power*1.05,.25/haste,2.1/haste,round%4==1);
                     cast(at,from,0xffc080,1.2,List.of());
                     sound(at,Cue.LAUNCH,from,.6,1.2,50);
-                    sound(at+.35,Cue.CRACKLE,from.add(0,power*.4,0),1,1,70);
+                    sound(at+.35,Cue.CRACKLE,from.add(up.scale(power*.4)),1,1,70);
                 }
             }
         }
     }
     private void crackle(double at,Vec3 from,Vec3 way,int count,double reach,double first,double last,boolean red) {
         var grains=new ArrayList<Grain>();
-        double snap=way==null?4.4:2.2;
+        double snap=way==null?4.4:2.2*haste;
         for(int i=0;i<count;i++) {
             Vec3 d=way==null?Bloom.direction(r.nextInt(64),64,r.nextDouble()*Math.TAU)
                 :way.add(r.nextGaussian()*.17,r.nextGaussian()*.09,r.nextGaussian()*.17).normalize();
             double far=reach*(way==null?.25+.75*Math.sqrt(r.nextDouble()):.22+.78*r.nextDouble());
             // Most of them burst in one thick patter, a few come late.
             double pop=first+(last-first)*Math.pow(r.nextDouble(),1.35);
-            grains.add(new Grain(d.scale(Star.muzzle(far,snap,1.4)),pop,red && r.nextInt(3)==0?0xff7a6a:r.nextInt(5)==0?0xffc98a:0xfff3df,r.nextInt()));
+            grains.add(new Grain(d.scale(Star.muzzle(far,snap,way==null?1.4:1.4/haste)),pop,red && r.nextInt(3)==0?0xff7a6a:r.nextInt(5)==0?0xffc98a:0xfff3df,r.nextInt()));
         }
         crackles.add(new Crackle(at,last+.2,from,snap,Math.sqrt(power/18),grains));
     }
@@ -199,7 +232,7 @@ final class Volley {
         }
         if(salvos.containsKey(t)) {
             // About three clouds per salvo, from anywhere along the row.
-            long stations=SparkShow.active.stream().filter(v->v.volley!=null).count();
+            long stations=SparkShow.active.stream().filter(v->v.volley!=null && ticks>=v.start).count();
             if(r.nextDouble()*stations<3) Smoke.bank(mouth,power);
             for(int i=0;i<3;i++) MC.level.addAlwaysVisibleParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE,true,
                 mouth.x+r.nextGaussian()*.3,mouth.y,mouth.z+r.nextGaussian()*.3,r.nextGaussian()*.012,.03+.03*r.nextDouble(),r.nextGaussian()*.012);
@@ -252,7 +285,7 @@ final class Volley {
         double age=t-last.getKey()/20.;
         return Map.entry(last.getValue(),.62*Math.min(1,age*8)*Math.exp(-1.1*age));
     }
-    Vec3 middle() { return mouth.add(0,power*.38,0); }
+    Vec3 middle() { return mouth.add(up.scale(power*.38)); }
 
     void draw(double t) {
         for(var c:casts) {

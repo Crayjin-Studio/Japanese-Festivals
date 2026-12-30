@@ -81,6 +81,11 @@ ponder=dict(
   '扇を順に開くパターンは3つ。左から、右から、左右の往復です',
   '左右は台を置いた人から見た向きです。最後は列の全部の扇が同時に開きます',
   '1台に違う種類を混ぜると、列の中に均等に散らばります'],
+ fan_stand=['向きと角度を決めて扇を打つ','扇打ち台には、虎の尾・ザラ星の花束・パチパチ小花を16本入れられます。入れた順に打ち上げます',
+  '空いた手でスニーク＋右クリックすると、設定画面が開きます',
+  '筒の数、扇の広がり、打つ順番、筒ごとの間隔を決められます',
+  '向きと2つの傾きで、扇全体の角度を変えます。高さと飛ぶ速さは別々に決められます',
+  '空いた手の右クリックか、レッドストーン信号で点火します。隣り合う台は、それぞれの設定のまま同時に点火します'],
  ground_finale=['下に火の壁、上に大玉のフィナーレ','隣り合わせた噴出花火台は、8台まで1つの長い列として動きます',
   'スターマイン台を隣に置くと、1つの信号で両方に点火します',
   '低い火の壁が15秒燃え続け、その上で花火玉が開きます'],
@@ -137,12 +142,35 @@ for lang,titles in [('ja_jp',['打ち上げ筒','筒の真上に空間が必要�
  jp=lang=='ja_jp'
  strings[f'itemGroup.{ns}']='Japanese Festivals'
  strings[f'block.{ns}.ground_rack']='噴出花火台' if jp else 'Ground Firework Rack'
+ strings[f'block.{ns}.fan_stand']='扇打ち台' if jp else 'Fan Launch Stand'
+ for key,ja,en in [('status','装填 %s / %s　スニーク＋右クリックで設定','Loaded %s / %s. Sneak and right-click for settings'),
+  ('wrong','虎の尾・ザラ星の花束・パチパチ小花を入れてください','Takes tiger tails, star bouquets and crackling florets'),
+  ('loaded','装填 %s / %s','Loaded %s / %s'),('face','自分の向き','My direction'),('unload','取り出す','Unload'),('fire','点火','Fire'),
+  ('behind','後ろから見た扇','Fan from behind'),('side','横から','Side'),('above','上から','Above'),
+  ('left','左へ %s°','%s° left'),('right','右へ %s°','%s° right'),('tubes','%s 本','%s'),('blocks','約%sブロック','about %s blocks'),('seconds','%s秒','%s s')]:
+  strings[f'stand.{ns}.{key}']=ja if jp else en
+ # Same order as FanStand.Dial: name and explanation.
+ for i,(ja,en,tip,note) in enumerate([
+  ('向き','Direction','扇の正面を向ける方角です','Compass direction that the front of the fan looks in'),
+  ('前への傾き','Tilt forward','正面へ倒す角度です。0°で真上に上がります','Leans the fan towards its front. 0° is straight up'),
+  ('左右の傾き','Tilt sideways','扇全体を左右へ倒す角度です。左右は正面を向いて見た方向です','Leans the whole fan to one side, as seen when looking towards its front'),
+  ('広がり','Spread','左端と右端の筒が開く角度です。0°で全部が同じ方向へ飛びます','Angle between the outer tubes. At 0° all of them fire the same way'),
+  ('筒の数','Tubes','1回に打つ筒の本数です','Tubes fired in each round'),
+  ('高さ','Height','真上に打ったときに届くおよその高さです','Rough height when fired straight up'),
+  ('飛ぶ速さ','Flight speed','同じ高さまで届く速さです。速くすると鋭く、遅くするとゆったり伸びます','How fast it gets to that height: sharp when fast, stately when slow'),
+  ('筒の間隔','Between tubes','隣の筒に移るまでの時間です。0秒で一斉に出ます','Time until the next tube. At 0 s they all fire at once'),
+  ('打つ間隔','Between rounds','次の回を打つまでの時間です。1本の花火で4回打ちます','Time until the next round. Each firework gives 4 rounds'),
+  ('順番','Order','筒を打つ順番です。Shift＋クリックで前に戻ります','Order of the tubes. Shift-click goes back')]):
+  strings[f'dial.{ns}.{i}']=ja if jp else en
+  strings[f'dial.{ns}.{i}.tip']=tip if jp else note
  strings[f'block.{ns}.starmine']='スターマイン台' if jp else 'Starmine Battery'
  for name,ja,en,_,_ in supplies:strings[f'item.{ns}.{name}']=ja if jp else en
  for prefix,ja,en in [
   ('size',['5号','3号','7号','尺玉','二尺玉','三尺玉','四尺玉'],['No. 5','No. 3','No. 7','1 Shaku','2 Shaku','3 Shaku','4 Shaku']),
   ('salvo',['連続発射','ワイド展開','扇状発射','左右交互','一斉開花','フィナーレ'],['Sequence','Wide','Fan','Alternating','Synchronized','Finale']),
   ('ground',['一斉点火','走り点火','中央から広がる','扇','交差','左から順に開く扇','右から順に開く扇','左右に往復する扇'],['Wall','Chase','From the Center','Fan','Crossed','Fans from the Left','Fans from the Right','Fans Back and Forth']),
+  ('turn',['一斉','左から','右から','左右に往復','中央から外へ','外から中央へ','ばらばら'],['All at once','From the left','From the right','Back and forth','Center outwards','Outside inwards','Random']),
+  ('compass',['北','北東','東','南東','南','南西','西','北西'],['N','NE','E','SE','S','SW','W','NW']),
   ('stage',['牡丹','松葉','柳','散り菊'],['Peony','Pine Needles','Willow','Scattered Chrysanthemum'])]:
   for i,label in enumerate(ja if jp else en):strings[f'{prefix}.{ns}.{i}']=label
  strings[f'block.{ns}.mortar']=titles[0]
@@ -398,8 +426,27 @@ for n in range(5):
     box([x-r,y,z-r],[x+r,y+h,z+r],t)
     parts[-1]['rotation']=dict(origin=[x,2,8],axis='z',angle=angle)
  put(a/f'models/block/ground_rack_{n}.json',dict(parent='minecraft:block/block',textures={k:'minecraft:block/'+v for k,v in dict(particle='spruce_planks',base='spruce_planks',band='iron_block',tube='red_concrete',gold='yellow_terracotta',mouth='brown_terracotta').items()},elements=parts))
+# Stand for aimed fans. The tubes and their bar follow the settings and are drawn by BenchScene; the item shows a fixed fan.
+recipe('fan_stand',['BBB','IRI','PPP'],dict(B='bamboo',I='iron_ingot',R='redstone',P='spruce_planks'))
+put(d/'loot_table/blocks/fan_stand.json',dict(type='minecraft:block',pools=[dict(rolls=1,entries=[dict(type='minecraft:item',name=ident('fan_stand'))],conditions=[dict(condition='minecraft:survives_explosion')])]))
+put(a/'blockstates/fan_stand.json',dict(variants={'':dict(model=ident('block/fan_stand'))}))
+for name in ('block','item'):
+ parts=[]
+ for x in (0,13):box([x,0,0],[x+3,3,16],'base')
+ for z in (1,12):box([.5,3,z],[15.5,5,z+3],'base')
+ for x in (0,13):
+  for z in (1.5,12.5):box([x+.5,5,z],[x+2.5,5.3,z+2],'band')
+ box([5,3,5],[11,5.4,11],'band')
+ if name=='item':
+  box([.6,5.4,4.8],[15.4,6.6,11.2],'base')
+  for x in (.4,14.6):box([x,6.6,6.3],[x+1,10.4,9.7],'base')
+  for x,angle in [(8,0),(5.4,22.5),(10.6,-22.5),(3,45),(13,-45)]:
+   for y,h,r,t in [(5.8,6,1.3,'tube'),(11.8,1,1.35,'gold'),(12.8,.9,1.3,'mouth')]:
+    box([x-r,y,8-r],[x+r,y+h,8+r],t)
+    parts[-1]['rotation']=dict(origin=[x,6,8],axis='z',angle=angle)
+ put(a/f'models/{name}/fan_stand.json',dict(parent='minecraft:block/block',textures={k:'minecraft:block/'+v for k,v in dict(particle='spruce_planks',base='spruce_planks',band='iron_block',tube='red_concrete',gold='yellow_terracotta',mouth='brown_terracotta').items()},elements=parts))
 axes=json.loads((base/'data/minecraft/tags/block/mineable/axe.json').read_text())
-axes['values']+=[ident(n) for n in ('starmine','ground_rack') if ident(n) not in axes['values']]
+axes['values']+=[ident(n) for n in ('starmine','ground_rack','fan_stand') if ident(n) not in axes['values']]
 put(base/'data/minecraft/tags/block/mineable/axe.json',axes)
 # Bare base plates for the Ponder scenes, as structure files.
 import gzip,struct

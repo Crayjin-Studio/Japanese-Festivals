@@ -107,6 +107,10 @@ public class Festivals {
     static final DeferredItem<BlockItem> GROUND_ITEM=ITEMS.registerSimpleBlockItem(GROUND);
     static final DeferredHolder<BlockEntityType<?>,BlockEntityType<GroundRack.Rack>> RACK_ENTITY=ENTITIES.register("ground_rack",
         () -> BlockEntityType.Builder.of(GroundRack.Rack::new,GROUND.get()).build(null));
+    static final DeferredBlock<FanStand> STAND=BLOCKS.register("fan_stand",FanStand::new);
+    static final DeferredItem<BlockItem> STAND_ITEM=ITEMS.registerSimpleBlockItem(STAND);
+    static final DeferredHolder<BlockEntityType<?>,BlockEntityType<FanStand.Stand>> STAND_ENTITY=ENTITIES.register("fan_stand",
+        () -> BlockEntityType.Builder.of(FanStand.Stand::new,STAND.get()).build(null));
     static final List<DeferredItem<Novelty>> NOVELTIES=Arrays.stream(Novelty.Type.values())
         .map(type->ITEMS.register(type.name().toLowerCase(Locale.ROOT),()->new Novelty(type))).toList();
     static final DeferredRegister<CreativeModeTab> TABS=DeferredRegister.create(Registries.CREATIVE_MODE_TAB,ID);
@@ -116,13 +120,15 @@ public class Festivals {
         .withTabsBefore(CreativeModeTabs.SPAWN_EGGS)
         .displayItems((parameters,out)->{
             // Stations and tools, ground and hand fireworks, finished shells by size, then work in progress.
-            for(var item:List.of(BENCH_ITEM,TRAY_ITEM,MOLD_ITEM,RACK_ITEM,WHEEL_ITEM,SCOOP,BRUSH,GAUGE,TUBE,SALVO_ITEM,GROUND_ITEM)) out.accept(item.get());
+            for(var item:List.of(BENCH_ITEM,TRAY_ITEM,MOLD_ITEM,RACK_ITEM,WHEEL_ITEM,SCOOP,BRUSH,GAUGE,TUBE,SALVO_ITEM,GROUND_ITEM,STAND_ITEM)) out.accept(item.get());
             NOVELTIES.forEach(item->out.accept(item.get()));
             for(var size:Caliber.ORDER) for(int i=0;i<SHELLS.size();i++) out.accept(Caliber.shell(i+32*size.ordinal()));
             out.accept(CASING.get());
             for(var part:List.of(STARS,FILLED,BARE)) for(int i=0;i<SHELLS.size();i++) out.accept(part.get().ofDesign(i));
         }).build());
     static Consumer<Shot> receive = shot -> {};
+    /** Opens the settings of a fan stand. Set by the client. */
+    static Consumer<BlockPos> settings = pos -> {};
 
     public Festivals(IEventBus bus) {
         BLOCKS.register(bus);
@@ -130,16 +136,20 @@ public class Festivals {
         SOUNDS.register(bus);
         ENTITIES.register(bus);
         TABS.register(bus);
-        bus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("2").playToClient(Shot.TYPE, Shot.CODEC,
-            (shot, context) -> context.enqueueWork(() -> receive.accept(shot))));
+        bus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("3").playToClient(Shot.TYPE, Shot.CODEC,
+            (shot, context) -> context.enqueueWork(() -> receive.accept(shot)))
+            .playToServer(FanStand.Tune.TYPE, FanStand.Tune.CODEC,
+                (tune, context) -> context.enqueueWork(() -> FanStand.tune((net.minecraft.server.level.ServerPlayer)context.player(), tune))));
     }
 
-    record Shot(BlockPos pos, int kind, long seed,int delay,int dx,int dz,int axis) implements CustomPacketPayload {
+    /** "Aim" holds the settings of a fan stand. The rounds that were fired before then travel as "dx". */
+    record Shot(BlockPos pos, int kind, long seed,int delay,int dx,int dz,int axis,int[] aim) implements CustomPacketPayload {
+        Shot(BlockPos pos,int kind,long seed,int delay,int dx,int dz,int axis) { this(pos,kind,seed,delay,dx,dz,axis,null); }
         Shot(BlockPos pos,int kind,long seed) { this(pos,kind,seed,0,0,0,0); }
         static final Type<Shot> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(ID,"shot"));
         static final StreamCodec<RegistryFriendlyByteBuf,Shot> CODEC = StreamCodec.of(
-            (buf,s) -> buf.writeBlockPos(s.pos).writeShort(s.kind).writeLong(s.seed).writeShort(s.delay).writeShort(s.dx).writeShort(s.dz).writeByte(s.axis),
-            buf -> new Shot(buf.readBlockPos(),buf.readShort(),buf.readLong(),buf.readShort(),buf.readShort(),buf.readShort(),buf.readByte()));
+            (buf,s) -> { buf.writeBlockPos(s.pos).writeShort(s.kind).writeLong(s.seed).writeShort(s.delay).writeShort(s.dx).writeShort(s.dz).writeByte(s.axis);FanStand.write(buf,s.aim); },
+            buf -> new Shot(buf.readBlockPos(),buf.readShort(),buf.readLong(),buf.readShort(),buf.readShort(),buf.readShort(),buf.readByte(),FanStand.read(buf)));
         public Type<Shot> type() { return TYPE; }
     }
 

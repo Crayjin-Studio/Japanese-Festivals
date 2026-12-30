@@ -49,6 +49,9 @@ final class PonderScenes implements PonderPlugin {
             .addStoryBoard("plate_9",PonderScenes::rack,TAG)
             .addStoryBoard("plate_9",PonderScenes::fans,TAG)
             .addStoryBoard("plate_9",PonderScenes::finale,TAG);
+        var fan=new ArrayList<ResourceLocation>(List.of(STAND_ITEM.getId()));
+        for(var type:Novelty.Type.values()) if(type.fired()) fan.add(NOVELTIES.get(type.ordinal()).getId());
+        helper.forComponents(fan).addStoryBoard("plate_9",PonderScenes::stand,TAG);
         helper.forComponents(SALVO_ITEM.getId()).addStoryBoard("plate_9",PonderScenes::finale,TAG);
         helper.forComponents(TRAY_ITEM.getId(),SCOOP.getId(),STARS.getId(),BENCH_ITEM.getId()).addStoryBoard("plate_5",PonderScenes::stars,TAG);
         helper.forComponents(MOLD_ITEM.getId(),CASING.getId(),BENCH_ITEM.getId()).addStoryBoard("plate_5",PonderScenes::casing,TAG);
@@ -59,7 +62,7 @@ final class PonderScenes implements PonderPlugin {
         helper.registerTag(TAG).addToIndex().title("Japanese Fireworks").description("Making shells by hand and firing a show")
             .item(SHELLS.get(Shell.NISHIKI.ordinal()).get(),true,false).register();
         var tag=helper.addToTag(TAG);
-        for(var item:List.of(BENCH_ITEM,TRAY_ITEM,MOLD_ITEM,RACK_ITEM,WHEEL_ITEM,TUBE,GAUGE,SALVO_ITEM,GROUND_ITEM)) tag.add(item.getId());
+        for(var item:List.of(BENCH_ITEM,TRAY_ITEM,MOLD_ITEM,RACK_ITEM,WHEEL_ITEM,TUBE,GAUGE,SALVO_ITEM,GROUND_ITEM,STAND_ITEM)) tag.add(item.getId());
         tag.add(NOVELTIES.get(Novelty.Type.FOUNTAIN.ordinal()).getId());
     }
 
@@ -240,6 +243,47 @@ final class PonderScenes implements PonderPlugin {
         scene.idle(150);
         for(int i=0;i<5;i++) battery(scene,util.vector().of(1.1+i*1.7,1,4.5),.115,i%2==0?Novelty.Type.CRACKLE_FLOWERS:Novelty.Type.STAR_BOUQUET,i%2==0?18:21,Volley.Order.TOGETHER,0,0,i*31+950);
         say(scene,90,util.vector().of(4.5,2.8,4.5),"Different pieces in one rack are spread evenly over the row");
+        scene.idle(60);
+        scene.markAsFinished();
+    }
+
+    /** Turns a stand in the scene and fires one piece from it at the same angles. */
+    private static void aim(SceneBuilder scene,BlockPos pos,int... dials) {
+        scene.world().modifyBlockEntity(pos,FanStand.Stand.class,s->s.dials=FanStand.Dial.fit(dials));
+    }
+    private static void shoot(SceneBuilder scene,BlockPos pos,Novelty.Type type,long seed,int... dials) {
+        scene.addInstruction(s->{
+            var show=new SparkShow(new Shot(BlockPos.ZERO,-1-type.ordinal(),seed,0,0,0,0,FanStand.Dial.fit(dials)),0);
+            s.addElement(new Miniature(Vec3.atBottomCenterOf(pos).add(0,.75,0),.13,show.duration/20.,show::render));
+        });
+    }
+    private static void stand(SceneBuilder scene,SceneBuildingUtil util) {
+        open(scene,"fan_stand","Aiming a fan by hand",9);
+        scene.scaleSceneView(.8f);
+        scene.setSceneOffsetY(-1.2f);
+        var pos=util.grid().at(4,1,4);
+        var top=util.vector().topOf(pos);
+        int[] wide={0,0,0,90,7,28,100,2,40,1},left={330,30,0,30,5,34,100,1,30,2},flat={0,0,0,120,11,20,150,1,30,4};
+        place(scene,util,pos,STAND.get().defaultBlockState());
+        aim(scene,pos,wide);
+        scene.idle(12);
+        click(scene,top,45,NOVELTIES.get(Novelty.Type.TIGER_TAIL.ordinal()).get());
+        scene.world().modifyBlockEntity(pos,FanStand.Stand.class,s->s.loads.addAll(Collections.nCopies(3,Novelty.Type.TIGER_TAIL)));
+        say(scene,70,top,"The fan stand takes 16 tiger tails, star bouquets or crackling florets and fires them in the order of loading");
+        scene.overlay().showControls(top,Pointing.DOWN,50).rightClick().whileSneaking();
+        say(scene,70,top,"Sneak and right-click with an empty hand to open the settings");
+        shoot(scene,pos,Novelty.Type.TIGER_TAIL,11,wide);
+        say(scene,90,util.vector().of(4.5,4,4.5),"Set the number of tubes, how wide they spread, the order and the time between them");
+        scene.idle(50);
+        aim(scene,pos,left);
+        scene.idle(10);
+        shoot(scene,pos,Novelty.Type.STAR_BOUQUET,12,left);
+        say(scene,90,util.vector().of(3.6,4,4),"The direction and two tilts aim the whole fan. Height and flight speed are separate");
+        scene.idle(30);
+        aim(scene,pos,flat);
+        scene.idle(10);
+        shoot(scene,pos,Novelty.Type.CRACKLE_FLOWERS,13,flat);
+        say(scene,90,top,"Fire with an empty hand or a redstone signal. Stands that touch each other fire together, each with its own settings");
         scene.idle(60);
         scene.markAsFinished();
     }

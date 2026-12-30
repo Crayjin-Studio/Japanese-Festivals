@@ -73,7 +73,7 @@ final class ShowcaseGuides {
         private static int scene=-1,age;
         private static List<ItemStack> items() {
             return List.of(new ItemStack(Festivals.TUBE.get()),new ItemStack(Festivals.SALVO_ITEM.get()),new ItemStack(Festivals.GROUND_ITEM.get()),
-                new ItemStack(Festivals.TRAY_ITEM.get()),new ItemStack(Festivals.MOLD_ITEM.get()),new ItemStack(Festivals.RACK_ITEM.get()),new ItemStack(Festivals.WHEEL_ITEM.get()));
+                new ItemStack(Festivals.TRAY_ITEM.get()),new ItemStack(Festivals.MOLD_ITEM.get()),new ItemStack(Festivals.RACK_ITEM.get()),new ItemStack(Festivals.WHEEL_ITEM.get()),new ItemStack(Festivals.STAND_ITEM.get()));
         }
         private static net.createmod.ponder.foundation.ui.PonderUI ui;
         static boolean tick(Minecraft mc,int f) {

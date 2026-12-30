@@ -24,6 +24,7 @@ neoForge {
             if (project.hasProperty("guides")) { systemProperty "festival.shot", "true"; systemProperty "festival.guides", "true" }
             if (project.hasProperty("finale")) systemProperty "festival.finale", "true"
             if (project.hasProperty("bank")) { systemProperty "festival.shot", "true"; systemProperty "festival.bank", project.property("bank") }
+            if (project.hasProperty("stand")) { systemProperty "festival.shot", "true"; systemProperty "festival.stand", project.property("stand") }
             if (project.hasProperty("bankLength")) systemProperty "festival.bankLength", project.property("bankLength")
             if (project.hasProperty("workshop")) systemProperty "festival.workshop", "true"
             if (project.hasProperty("acoustics")) { systemProperty "festival.shot", "true"; systemProperty "festival.acoustics", "true" }

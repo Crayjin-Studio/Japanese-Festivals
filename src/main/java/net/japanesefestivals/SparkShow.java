@@ -19,7 +19,7 @@ final class SparkShow {
         "......##.........",".....####........","...########....##",".###..#####...###",
         "####..######.###.","###############..",".###########.###.","...#######....###","......###......##"};
     /** Every ground piece of a finale burns at the same time, so the cap is a whole river bank. */
-    static final int LIMIT=192;
+    static final int LIMIT=320;
     final Novelty.Type type;
     final long start,seed;
     final Vec3 origin,axis;
@@ -27,6 +27,8 @@ final class SparkShow {
     /** Fountains: height of the plume in blocks, and how far it leans along the row, in radians. */
     final double power,lean;
     private final double speed;
+    /** Settings of the fan stand that fired this piece, or null. */
+    final int[] aim;
     /** Set for the pieces that shoot. */
     final Volley volley;
     Vec3 mouse;
@@ -36,17 +38,19 @@ final class SparkShow {
         type=Novelty.Type.values()[-shot.kind()-1];
         this.start=start;
         seed=shot.seed();
-        axis=Vec3.atLowerCornerOf(Direction.from2DDataValue(shot.axis()&3).getClockWise().getNormal());
+        // A fan stand sends its own aim. Its tubes are part of the block.
+        aim=shot.aim()!=null && type.fired()?shot.aim():null;
+        axis=aim!=null?FanStand.right(aim):Vec3.atLowerCornerOf(Direction.from2DDataValue(shot.axis()&3).getClockWise().getNormal());
         heading=unit(19)*Math.TAU;
         boolean staged=shot.dz()>0;
         // The mouth of a tube standing on the ground, or of one set in a rack.
-        origin=mouse=Vec3.atBottomCenterOf(shot.pos().above()).add(0,!staged && (plume() || type.fired())?.31:.08,0);
-        power=staged?shot.dz():type==JET?4.6:type==TIGER_TAIL?18:type==STAR_BOUQUET?13:type==CRACKLE_FLOWERS?11:7;
+        origin=mouse=aim!=null?Vec3.atBottomCenterOf(shot.pos()):Vec3.atBottomCenterOf(shot.pos().above()).add(0,!staged && (plume() || type.fired())?.31:.08,0);
+        power=aim!=null?FanStand.Dial.HEIGHT.of(aim):staged?shot.dz():type==JET?4.6:type==TIGER_TAIL?18:type==STAR_BOUQUET?13:type==CRACKLE_FLOWERS?11:7;
         // The upper bits of the axis tell how a fan opens. Full fans carry the length of the row's turn as "dx".
         var orders=Volley.Order.values();
         var order=staged?orders[Math.min((shot.axis()&255)>>2,orders.length-1)]:Volley.Order.SOLO;
         lean=!type.fired() || order.aimed()?Math.toRadians(shot.dx()):0;
-        volley=type.fired()?new Volley(type,order,origin,axis,power,lean,seed,shot.delay()/20.,order.aimed()?shot.delay()/20.:shot.dx()/20.):null;
+        volley=aim!=null?new Volley(type,aim,origin,seed,shot.dx()):type.fired()?new Volley(type,order,origin,axis,power,lean,seed,shot.delay()/20.,order.aimed()?shot.delay()/20.:shot.dx()/20.):null;
         speed=muzzle(power);
         duration=volley!=null?volley.duration:type==MOUSE?95:plume()?staged?300:type==JET?160:235:235;
     }
