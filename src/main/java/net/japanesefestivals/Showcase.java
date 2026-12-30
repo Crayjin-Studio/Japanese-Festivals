@@ -285,6 +285,7 @@ public class Showcase {
         if(System.getProperty("festival.sky")!=null) { bloom(mc);return; }
         if(Boolean.getBoolean("festival.guides")) { ShowcaseGuides.tick(mc);return; }
         if(System.getProperty("festival.stand")!=null && t>40) { ShowcaseStand.tick(mc,t-40);return; }
+        if(System.getProperty("festival.shaders")!=null && t>40) { ShowcaseShaders.tick(mc,t-40);return; }
         if(System.getProperty("festival.bank")!=null && t>40) { bank(mc,t-40);return; }
         if(Boolean.getBoolean("festival.finale") && t>40) { finale(mc,t-40);return; }
         if(t==20) {

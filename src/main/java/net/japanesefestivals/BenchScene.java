@@ -145,6 +145,7 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
             var scene=new BenchScene();
             scene.matrix=frame(p,item.tool,partial);
             scene.light=.65f+.35f*p.level().getMaxLocalRawBrightness(p.blockPosition())/15f;
+            scene.illuminate(p.level(),p.blockPosition().above());
             scene.drawTool(item.tool,progress.design(),motion(p,progress,partial),true);
         }
     }
@@ -249,6 +250,7 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
         matrix=new Matrix4f(pose.last().pose()).translate(.5f,0,.5f)
                 .rotateY((float)atan2(-w.right.getStepZ(),w.right.getStepX())).scale(.0625f);
         light=.38f+.62f*w.getLevel().getMaxLocalRawBrightness(w.getBlockPos().above())/15f;
+        illuminate(w.getLevel(),w.getBlockPos().above());
         drawTool(w.tool,w.design,new BenchMotion(w,partial),false);
     }
 
@@ -262,6 +264,32 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
     private static final double[][] BALL=arc(1,-90,90,6),LOWER=arc(1,-90,0,8),UPPER=arc(1,0,90,8);
 
     private BufferBuilder mesh;
+    // With a shader pack the objects are drawn like entities, so that the pack lights them. Otherwise they carry their own shading.
+    private boolean lit;
+    private int packed;
+    private void illuminate(net.minecraft.world.level.Level level,net.minecraft.core.BlockPos at) {
+        // Miniature levels, such as the stage of a Ponder scene, are drawn outside the pack.
+        lit=level==Minecraft.getInstance().level && ShaderPacks.active();
+        if(lit) packed=net.minecraft.client.renderer.LevelRenderer.getLightColor(level,at);
+    }
+    /** The least block light, for things next to a flame. */
+    private static int fired(int packed,double block) {
+        return net.minecraft.client.renderer.LightTexture.pack(max(net.minecraft.client.renderer.LightTexture.block(packed),(int)clamp(block,0,15)),
+            net.minecraft.client.renderer.LightTexture.sky(packed));
+    }
+    private void begin() {
+        if(!lit) {
+            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+            RenderSystem.setShaderTexture(0,SURFACES);
+        }
+        mesh=Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,lit?DefaultVertexFormat.NEW_ENTITY:DefaultVertexFormat.POSITION_TEX_COLOR);
+    }
+    private void end() {
+        var built=mesh.build();
+        if(built==null) return;
+        if(lit) net.minecraft.client.renderer.RenderType.entityCutoutNoCull(SURFACES).draw(built);
+        else BufferUploader.drawWithShader(built);
+    }
     private int tile;
 
     private void drawTool(Tool tool,int design,BenchMotion m,boolean handheld) {
@@ -270,17 +298,14 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         try {
-            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-            RenderSystem.setShaderTexture(0,SURFACES);
-            mesh=Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_TEX_COLOR);
+            begin();
             switch(tool) {
                 case TRAY -> pan(design,m);
                 case MOLD -> { if(handheld) moldStand();mold(m); }
                 case RACK -> rack(design,m);
                 case WHEEL -> { if(handheld) board();wheel(design,m); }
             }
-            var built=mesh.build();
-            if(built!=null) BufferUploader.drawWithShader(built);
+            end();
         } finally {
             RenderSystem.disableBlend();
             RenderSystem.enableCull();
@@ -299,13 +324,12 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
         Vec3 camera=e.getCamera().getPosition();
         var scene=new BenchScene();
         scene.matrix=new Matrix4f().scale(.0625f);
+        scene.illuminate(mc.level,mc.player.blockPosition());
         RenderSystem.enableDepthTest();
         RenderSystem.disableCull();
         RenderSystem.disableBlend();
         try {
-            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-            RenderSystem.setShaderTexture(0,SURFACES);
-            scene.mesh=Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_TEX_COLOR);
+            scene.begin();
             for(Player p:mc.level.players()) {
                 var type=Sparkler.lit(p);
                 if(type!=null && p.position().distanceToSqr(camera)<48*48 && !p.isInvisibleTo(mc.player)) scene.stick(p,type,camera,partial);
@@ -315,8 +339,7 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
                 if(show.volley!=null && show.aim==null) for(double rib:show.volley.ribs())
                     scene.tube(show,camera,show.axis.scale(sin(rib)).add(0,cos(rib),0));
             }
-            var built=scene.mesh.build();
-            if(built!=null) BufferUploader.drawWithShader(built);
+            scene.end();
         } finally { RenderSystem.enableCull(); }
         var self=mc.player;
         if(mc.getCameraEntity()==self && !e.getCamera().isDetached() && !FirstPersonAPI.isEnabled() && !mc.options.hideGui
@@ -379,6 +402,7 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
         int parts=senko?46:30;
         Vec3 last=null;
         double before=0;
+        int around=lit?net.minecraft.client.renderer.LevelRenderer.getLightColor(p.level(),p.blockPosition().above()):0;
         for(int i=0;i<=parts;i++) {
             double s=from+(front-from)*i/parts,left=front-s;
             Vec3 at=Sparkler.point(p,main,type,s,partial).subtract(camera).scale(16);
@@ -413,6 +437,7 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
             if(last!=null) {
                 double shine=heat*exp(-left*(senko?6:4.5));
                 light=(float)min(1.35,base+shine);
+                if(lit) packed=fired(around,15*shine);
                 one=mix(one,mix(one,0xffb066,.55),shine*.8);two=mix(two,mix(two,0xffb066,.55),shine*.8);
                 rod(last,at,before,radius,senko?6:10,senko?i:type==Novelty.Type.RAINBOW?i/2:0,one,two);
             }
@@ -424,6 +449,8 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
     private void tube(SparkShow show,Vec3 camera,Vec3 up) {
         Vec3 foot=show.origin.subtract(camera).subtract(up.scale(.08)).scale(16);
         double burn=(Sky.ticks-show.start)/20.;
+        if(lit) packed=fired(net.minecraft.client.renderer.LevelRenderer.getLightColor(Minecraft.getInstance().level,
+            net.minecraft.core.BlockPos.containing(show.origin)),burn>0?12:0);
         light=(float)min(1.2,ambient(Minecraft.getInstance().level,show.origin)+(burn>0?.35:0));
         double k=show.power>8?1.5:1,height=show.power>8?6.4:5;
         int body=show.type==Novelty.Type.JET?0x3f7f8d:show.type==Novelty.Type.STAR_BOUQUET?0xb84d7a:show.type==Novelty.Type.TIGER_TAIL?0x8a5a2c:0xa8352f;
@@ -442,13 +469,12 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
         int[] d=stand.dials;
         matrix=new Matrix4f(pose.last().pose()).translate(.5f,0,.5f).scale(.0625f);
         light=.38f+.62f*stand.getLevel().getMaxLocalRawBrightness(stand.getBlockPos().above())/15f;
+        illuminate(stand.getLevel(),stand.getBlockPos().above());
         RenderSystem.enableDepthTest();
         RenderSystem.disableCull();
         RenderSystem.disableBlend();
         try {
-            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-            RenderSystem.setShaderTexture(0,SURFACES);
-            mesh=Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_TEX_COLOR);
+            begin();
             Vec3 right=FanStand.right(d),front=FanStand.forward(d),centre=new Vec3(0,6,0);
             tile=OAK;
             // Turntable, two cheeks and the bars between them. They turn with the bearing.
@@ -476,8 +502,7 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
                 // Paper lids on loaded tubes, a dark hole in empty ones.
                 rod(top.add(up.scale(.02)),top.add(up.scale(.05)),r*.86,0,10,0,type==null?0x15110f:0xe9dfc8,type==null?0x15110f:0xe9dfc8);
             }
-            var built=mesh.build();
-            if(built!=null) BufferUploader.drawWithShader(built);
+            end();
         } finally { RenderSystem.enableCull(); }
     }
 
@@ -504,10 +529,19 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
 
     /** One soft window from the upper left, plus light returned by the bench. */
     private void vertex(double x,double y,double z,double nx,double ny,double nz,double u,double v,int rgb,double shade) {
+        float s=(float)((tile%4+.03+.94*clamp(u,0,1))/4),t=(float)((tile/4+.03+.94*clamp(v,0,1))/4);
+        if(lit) {
+            var n=matrix.transformDirection(new org.joml.Vector3f((float)nx,(float)ny,(float)nz)).normalize();
+            double k=min(1,shade);
+            mesh.addVertex(matrix,(float)x,(float)y,(float)z)
+                .setColor((int)((rgb>>16&255)*k),(int)((rgb>>8&255)*k),(int)((rgb&255)*k),255)
+                .setUv(s,t).setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY).setLight(packed).setNormal(n.x,n.y,n.z);
+            return;
+        }
         double sun=-.38*nx+.80*ny+.46*nz;
         double f=min(1.08,(.57+.45*max(0,sun)+.07*max(0,-ny))*shade)*light;
         mesh.addVertex(matrix,(float)x,(float)y,(float)z)
-            .setUv((float)((tile%4+.03+.94*clamp(u,0,1))/4),(float)((tile/4+.03+.94*clamp(v,0,1))/4))
+            .setUv(s,t)
             .setColor((int)min(255,(rgb>>16&255)*f),(int)min(255,(rgb>>8&255)*f),(int)min(255,(rgb&255)*f),255);
     }
 
@@ -585,6 +619,8 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
     }
 
     private void shadow(double x,double y,double z,double r) {
+        // The soft texture needs blending, and a shader pack casts shadows of its own.
+        if(lit) return;
         tile=SHADOW;
         vertex(x-r,y,z-r,0,1,0,0,0,0,1);vertex(x+r,y,z-r,0,1,0,1,0,0,1);
         vertex(x+r,y,z+r,0,1,0,1,1,0,1);vertex(x-r,y,z+r,0,1,0,0,1,0,1);

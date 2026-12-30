@@ -128,12 +128,14 @@ final class Smoke {
         for (var cloud:clouds)
             cloud.collect(visible, lights, (now-cloud.born)/20, time, weather, daylight);
         if (visible.isEmpty()) return;
+        // Night skies of shader packs glow far more than the vanilla one. Smoke that dims them as much would look like soot.
+        double dim=ShaderPacks.active()?.3+.7*daylight:1;
         for (boolean shade : new boolean[]{true,false}) {
             if (shade) RenderSystem.blendFunc(0,769); // ZERO, ONE_MINUS_SRC_COLOR
             else RenderSystem.blendFunc(770,1); // SRC_ALPHA, ONE
             begin();
             for (var b : visible) {
-                if (shade) quad(b.p,b.q,b.w,0xffffff,b.opacity,0,1);
+                if (shade) quad(b.p,b.q,b.w,0xffffff,b.opacity*dim,0,1);
                 else {
                     // Keep vertex alpha above the cutout threshold, even on faint wisps.
                     int alpha = Math.min(255,(int)(b.opacity*2550));

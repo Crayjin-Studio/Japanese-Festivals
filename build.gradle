@@ -13,7 +13,8 @@ neoForge {
     runs {
         client {
             client()
-            programArguments.addAll("--width","1280","--height","720")
+            def size=(project.findProperty("size") ?: "1280x720").split("x")
+            programArguments.addAll("--width",size[0],"--height",size[1])
             // A second game folder, for testing beside other mods
             if (project.hasProperty("gameDir")) gameDirectory = file(project.property("gameDir"))
             if (project.hasProperty("shot")) systemProperty "festival.shot", "true"
@@ -25,6 +26,7 @@ neoForge {
             if (project.hasProperty("finale")) systemProperty "festival.finale", "true"
             if (project.hasProperty("bank")) { systemProperty "festival.shot", "true"; systemProperty "festival.bank", project.property("bank") }
             if (project.hasProperty("stand")) { systemProperty "festival.shot", "true"; systemProperty "festival.stand", project.property("stand") }
+            if (project.hasProperty("shaders")) { systemProperty "festival.shot", "true"; systemProperty "festival.shaders", project.property("shaders") }
             if (project.hasProperty("bankLength")) systemProperty "festival.bankLength", project.property("bankLength")
             if (project.hasProperty("workshop")) systemProperty "festival.workshop", "true"
             if (project.hasProperty("acoustics")) { systemProperty "festival.shot", "true"; systemProperty "festival.acoustics", "true" }

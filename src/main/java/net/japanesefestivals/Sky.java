@@ -16,6 +16,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.*;
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 @EventBusSubscriber(modid=Festivals.ID,value=Dist.CLIENT)
@@ -345,7 +346,37 @@ public final class Sky {
     }
     @SubscribeEvent
     public static void draw(RenderLevelStageEvent e) {
-        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_WEATHER || (shells.isEmpty() && Smoke.empty() && SparkShow.empty())) return;
+        // A shader pack replaces the programs used inside the level and blends in its own colour space,
+        // so with one active the fire goes over the finished picture, against the depth the level left.
+        if(e.getStage()==RenderLevelStageEvent.Stage.AFTER_WEATHER) {
+            if(!ShaderPacks.active()) paint(e);
+            else {
+                view=new Matrix4f(RenderSystem.getModelViewMatrix());
+                lens=new Matrix4f(RenderSystem.getProjectionMatrix());
+            }
+        } else if(e.getStage()==RenderLevelStageEvent.Stage.AFTER_LEVEL && view!=null) {
+            var stack=RenderSystem.getModelViewStack();
+            RenderSystem.backupProjectionMatrix();
+            stack.pushMatrix();
+            stack.set(view);
+            RenderSystem.applyModelViewMatrix();
+            RenderSystem.setProjectionMatrix(lens,VertexSorting.DISTANCE_TO_ORIGIN);
+            RenderSystem.enableDepthTest();
+            RenderSystem.depthFunc(515);
+            MC.getMainRenderTarget().bindWrite(true);
+            try { paint(e); }
+            finally {
+                view=lens=null;
+                stack.popMatrix();
+                RenderSystem.applyModelViewMatrix();
+                RenderSystem.restoreProjectionMatrix();
+            }
+        }
+    }
+    private static Matrix4f view,lens;
+
+    private static void paint(RenderLevelStageEvent e) {
+        if(shells.isEmpty() && Smoke.empty() && SparkShow.empty()) return;
         eye=e.getCamera().getPosition();
         right=new Vec3(new Vector3f(1,0,0).rotate(e.getCamera().rotation()));
         up=new Vec3(new Vector3f(0,1,0).rotate(e.getCamera().rotation()));
