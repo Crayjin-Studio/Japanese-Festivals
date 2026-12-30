@@ -126,6 +126,7 @@ public class Showcase {
         if(frame==0) for(int i=0;i<2;i++)
             Festivals.receive.accept(new Festivals.Shot(new BlockPos(i==0?-31:31,-61,-62),k+i,61+k+i));
         int after=frame-Caliber.FIVE.riseTicks-1-Reports.LEAD;
+        if(after>0 && after%6==0) System.out.println("Sky cost "+k+" "+after+" ms "+Sky.cost/1e6);
         for(int stage:new int[]{-14,2,5,10,18,28,42,60,85,110}) if(after==stage)
             Screenshot.grab(mc.gameDirectory,"sky-%02d-%03d.png".formatted(k,stage+14),mc.getMainRenderTarget(),System.out::println);
     }

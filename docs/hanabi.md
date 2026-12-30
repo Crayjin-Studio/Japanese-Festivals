@@ -243,4 +243,12 @@
 
 設定できる角度と時間の幅は、ゲームで扱いやすいように決めたものです。
 
+### v0.6.0で参照した資料
+
+- 尾の正体：炭の多い星がこぼす長く残る火の粉と、柳の枝のような垂れ方を説明する [PyroData「Shimizu Willow star」](https://pyrodata.com/compositions/Shimizu-Willow-star)、炭の種類で火の粉の残り方が変わる[炭火の星の解説](https://wybiral.github.io/fireworks/compositions/stars/charcoal/)。
+- 菊・錦・冠の引き方の違い：[花火関連用語辞典](http://japan-fireworks.com/yogo/jiten.html)。
+- 星の飛び方：打ち出す勢い、空気抵抗、重力、浮力で軌道を計算する[花火の爆発の研究](https://pmc.ncbi.nlm.nih.gov/articles/PMC4786048)。
+
+尾の太さや曲がり方の実測値は見つからなかったので、ゲーム内の見え方に合わせて決めました。
+
 花火は周囲のプレイヤーに演出を送る方式です。演出開始後に範囲へ入った場合や再接続した場合は途中から再生されません。火花は地形を破壊せず、引火や爆発ダメージもありません。

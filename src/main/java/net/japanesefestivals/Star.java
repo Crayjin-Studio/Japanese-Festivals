@@ -30,6 +30,9 @@ final class Star {
     int ember=CHARCOAL;
     Spin spin;
     End end=End.PLAIN;
+    // How far uneven burning turns the star off its line, and how widely its embers scatter.
+    double bend,scatter=1;
+    private Vec3 veer;
 
     Star(Vec3 v,double life,int color,int salt) {
         this.v=v;
@@ -53,6 +56,8 @@ final class Star {
     Star turn(double when,int to) { turn=when;tip=to;return this; }
     /** A dim charcoal layer that sheds embers until the coloured tip lights. */
     Star hiki(double when,int to) { glow=.62;tailEnd=when;return turn(when,to); }
+    Star bend(double value) { bend=value;return this; }
+    Star scatter(double value) { scatter=value;return this; }
     Star push(Vec3 velocity,double when) { push=velocity;pushAt=when;return this; }
 
     void scale(double k) {
@@ -61,11 +66,18 @@ final class Star {
         sink*=Math.pow(k,.75);
         size*=Math.sqrt(k);
         width*=Math.pow(k,.12);
+        scatter*=Math.pow(k,.7);
+        veer=null;
     }
 
     double expires() { return life+tail; }
 
     Vec3 at(Vec3 center,double t) {
+        var p=smooth(center,t);
+        return spin==null?p:p.add(spin.offset(t));
+    }
+    // The path without the whirling of a tubed insert.
+    private Vec3 smooth(Vec3 center,double t) {
         double travel=Math.log1p(snap*t)/snap;
         double lag=t+Math.expm1(-1.7*t)/1.7;
         double settle=sink/3.1;
@@ -77,8 +89,15 @@ final class Star {
             double u=t-pushAt,run=u+Math.expm1(-5*u)/5;
             x+=push.x*run;y+=push.y*run;z+=push.z*run;
         }
-        var p=new Vec3(x,y,z);
-        return spin==null?p:p.add(spin.offset(t));
+        if(bend>0) {
+            if(veer==null) veer=new Vec3(random(-3)+random(-4)-1,random(-5)+random(-6)-1,random(-7)+random(-8)-1).scale(.42*bend*v.length()/snap);
+            // A star burns away unevenly and tumbles. The air stops the sideways motion as well.
+            double turned=1.7*(1-(1+1.25*t)*Math.exp(-1.25*t)),sway=.05*t/(1+t);
+            x+=veer.x*turned+veer.y*sway*Math.sin(4.1*t+salt%7);
+            y+=veer.y*turned+veer.z*sway*Math.sin(3.7*t+salt%5);
+            z+=veer.z*turned+veer.x*sway*Math.sin(4.6*t+salt%3);
+        }
+        return new Vec3(x,y,z);
     }
 
     private double random(int index) {
@@ -96,19 +115,6 @@ final class Star {
     /** Embers cool from yellow-white through their own colour to a dull red. */
     static int cool(int ember,double f) {
         return f<.16?blend(blend(ember,WHITE,.5),ember,f/.16):blend(ember,0xa8360c,(f-.16)*.95);
-    }
-
-    // An ember keeps a little of the star's speed, then drifts down on the wind.
-    private Vec3 ember(Vec3 center,double release,double age,double kick) {
-        double coast=-Math.expm1(-5.5*age)/5.5,still=age-coast;
-        double carry=kick*coast/(1+snap*release);
-        var p=at(center,release);
-        double x=p.x+v.x*carry+1.25*still,y=p.y+v.y*carry-1.35*still,z=p.z+v.z*carry+.4*drift*still;
-        if(spin!=null) {
-            Vec3 jet=spin.offset(release).subtract(spin.offset(release+.012));
-            x+=jet.x*coast*52;y+=jet.y*coast*52;z+=jet.z*coast*52;
-        }
-        return new Vec3(x,y,z);
     }
 
     void draw(Vec3 center,double t) {
@@ -132,7 +138,7 @@ final class Star {
         burn=Math.min(1,burn*lit);
         stroke(past,head,.46*size,blend(c,WHITE,.7*lit),burn);
         stroke(past,head,1.25*size,c,burn*.92);
-        spark(head,5.2*size,c,burn*.17);
+        spark(head,(tail>.6?4:5.2)*size,c,burn*(tail>.6?.13:.17));
         if(end==End.CRACKLE && t>life-.7) for(int i=0;i<3;i++) {
             int step=(int)(t*25)*8+i;
             if(random(step)>.42) continue;
@@ -142,38 +148,85 @@ final class Star {
         }
     }
 
+    /** Radius of the ember cloud: a thread at the star that swells like smoke as the embers slow down and mix with the air. */
+    private double breadth(double age) { return scatter*(.06+1.05*Math.sqrt(width)*Math.sqrt(age*Math.sqrt(age))); }
+
+    /**
+     * The tail is a cloud of separate embers. Each one leaves with a little of the star's speed, is stopped by the air,
+     * then sinks on the wind and in the eddies behind the star, so that the tail bends, swells and breaks up as it ages.
+     */
     private void shed(Vec3 center,double t) {
         double stop=Math.min(Math.min(t,life),tailEnd);
-        // Embers crowd together into a line close to the star.
-        int parts=detail<.6?7:13;
-        double step=tail/parts;
-        int first=Math.max(0,(int)Math.ceil((t-tail-ignition)/step)),last=(int)((stop-ignition)/step);
+        trace(center,Math.max(ignition,t-tail),stop);
+        // A faint haze joins the embers that are too small to be seen one by one.
+        int parts=detail<.6?7:10;
+        double step=tail*.8/parts;
+        int first=Math.max(0,(int)Math.ceil((t-tail*.8-ignition)/step)),last=(int)((stop-ignition)/step);
         Vec3 q=null;
         double before=0;
         int tone=0;
         for(int i=last+1;i>=first;i--) {
-            double release=Math.min(stop,ignition+i*step),age=t-release,f=age/tail;
+            double release=Math.min(stop,ignition+i*step),age=t-release,f=age/(tail*.8);
             if(f>1) break;
-            double energy=Math.pow(1-f,1.35)*(.5+.5*random(i*3))*Math.min(1,.25+(release-ignition)*5)
-                *Math.min(1,.2+(life-release)*3);
-            Vec3 p=ember(center,release,age,.30);
+            double energy=Math.pow(1-f,1.6)*(.6+.4*random(i*3))*Math.min(1,.25+(release-ignition)*5)*Math.min(1,.2+(life-release)*3);
+            place(release,age,.28);
+            Vec3 p=new Vec3(ex,ey,ez);
             int c=cool(ember,f);
-            if(q!=null) ribbon(p,q,width*size*(.17+.2*f),c,energy*.86,tone,before*.86);
+            double wide=breadth(age);
+            // The same light over a wider band is dimmer.
+            energy*=(.52+.75*(1-Math.min(1,detail)))/(.55+wide);
+            if(q!=null) ribbon(p,q,wide*1.1,c,Math.min(.5,energy),tone,Math.min(.5,before));
             q=p;before=energy;tone=c;
         }
-        // Stray sparks leave the line. They keep the trail from looking drawn.
-        double interval=.034/(detail*Math.sqrt(width));
+        // Fewer, coarser grains and more haze keep the tails whole when many shells burn at once.
+        double coarse=1/Math.sqrt(Math.sqrt(detail));
+        double interval=Math.max(.0085,tail/100)/(detail*Math.min(1.3,Math.sqrt(width)));
         first=Math.max(0,(int)((t-tail-ignition)/interval));
         last=(int)((stop-ignition)/interval);
         for(int i=first;i<=last;i++) {
-            int k=i*6+101;
-            double release=ignition+(i+random(k))*interval,age=t-release;
-            double span=tail*(.25+.95*random(k+1)*random(k+2));
+            int k=i*8+101;
+            double release=ignition+(i+random(k))*interval,age=t-release,long1=random(k+1);
+            // Most grains are dust and die at once. A few coarse ones make the far end of the tail.
+            double span=tail*(.14+.86*long1);
             if(age<0 || age>=span || release>=stop) continue;
-            double f=age/span,out=-Math.expm1(-4*age)/4*(.8+1.5*width);
-            Vec3 p=ember(center,release,age,.12+.4*random(k+3)).add((random(k+3)-.5)*out*2,(random(k+4)-.5)*out*2,(random(k+5)-.5)*out*2);
-            double energy=(1-f)*(.55+.45*Math.sin(age*(19+30*random(k))+k));
-            spark(p,size*(.11+.15*random(k+1)),cool(ember,f*.9),energy);
+            double f=age/span,r=breadth(age),turn=random(k+2)*Math.TAU,h=2*random(k+3)-1,flat=Math.sqrt(1-h*h);
+            double away=r*(.25+.95*random(k+4));
+            place(release,age,.10+.42*random(k+5));
+            double energy=Math.sqrt(1-f)*(.7+.3*Math.sin(age*(17+34*random(k+6))+k));
+            int c=f<.10?blend(WHITE,ember,.35+f*6.5):cool(ember,.16+.56*(f-.10));
+            mote(ex+Math.cos(turn)*flat*away,ey+h*away,ez+Math.sin(turn)*flat*away,size*coarse*(.13+.17*random(k+7)*random(k+7)+.03*width),c,energy);
+        }
+    }
+
+    // Where an ember has got to. Written to fields, because this runs tens of thousands of times a frame.
+    private static double ex,ey,ez;
+    private static final int POINTS=28;
+    private static final double[] px=new double[POINTS+2],py=new double[POINTS+2],pz=new double[POINTS+2];
+    private static double from,pitch;
+    /** Samples the path once per star. The embers read it between the samples. */
+    private void trace(Vec3 center,double begin,double stop) {
+        from=begin;
+        pitch=Math.max(1e-4,(stop-begin)/POINTS);
+        for(int i=0;i<POINTS+2;i++) {
+            var p=smooth(center,begin+i*pitch);
+            px[i]=p.x;py[i]=p.y;pz[i]=p.z;
+        }
+    }
+    private void place(double release,double age,double kick) {
+        double coast=-Math.expm1(-5.5*age)/5.5,still=age-coast;
+        double carry=kick*coast/(1+snap*release);
+        double at=Math.clamp((release-from)/pitch,0,POINTS+.999);
+        int n=(int)at;
+        double part=at-n,x=px[n]+(px[n+1]-px[n])*part,y=py[n]+(py[n+1]-py[n])*part,z=pz[n]+(pz[n+1]-pz[n])*part;
+        // Neighbouring embers share an eddy, so the tail waves as a whole instead of only getting fuzzy.
+        double eddy=.38*breadth(age)*Math.min(1,age*3),phase=release*2.7+salt%11;
+        ex=x+v.x*carry+1.25*still+eddy*Math.sin(phase);
+        ey=y+v.y*carry-Math.min(1.9,.27*sink)*still+eddy*Math.sin(1.31*phase+2);
+        ez=z+v.z*carry+.4*drift*still+eddy*Math.cos(.87*phase);
+        if(spin!=null) {
+            // Whirling is too quick for the samples.
+            Vec3 whirl=spin.offset(release),jet=whirl.subtract(spin.offset(release+.012));
+            ex+=whirl.x+jet.x*coast*52;ey+=whirl.y+jet.y*coast*52;ez+=whirl.z+jet.z*coast*52;
         }
     }
 }

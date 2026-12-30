@@ -230,17 +230,17 @@ public final class Sky {
                 double noise=hash(i*7),energy=Math.pow(1-f,1.8)*(.3+.7*noise)*Math.min(1,.2+(flight-release)*2.6);
                 Vec3 p=rise(release/flight).add(.5*lag*lag,-.9*lag*lag,0);
                 int c=Star.cool(ember,f);
-                if(q!=null) ribbon(p,q,wide*(.6+1.5*f),c,energy*.8,tone,before*.8);
+                if(q!=null) ribbon(p,q,wide*(.5+3.2*f),c,energy*.42/(1+f),tone,before*.42/(1+f));
                 q=p;before=energy;tone=c;
             }
-            double interval=(comet?.0065:.012)/detail;
+            double interval=(comet?.0032:.007)/detail;
             int last=(int)(Math.min(age,flight)/interval);
             for(int i=Math.max(0,(int)((age-span)/interval));i<=last;i++) {
                 double release=(i+hash(i))*interval,lag=age-release,life=span*(.2+.8*hash(i+5000));
                 if(lag<0 || lag>life || release>flight) continue;
-                double f=lag/life,out=lag*(comet?2.5:1.1);
+                double f=lag/life,out=(comet?2.7:1.2)*Math.pow(lag,.8);
                 Vec3 p=rise(release/flight).add((hash(i+9)-.5)*out+.4*lag,-1.7*lag*lag-.6*lag*hash(i+3),(hash(i+13)-.5)*out);
-                spark(p,(comet?.13:.085)*(.5+hash(i+17)),Star.cool(ember,f),(1-f)*(.5+.5*hash(i+(int)(age*30))));
+                mote(p.x,p.y,p.z,(comet?.12:.08)*(.5+hash(i+17)),Star.cool(ember,f),(1-f)*(.5+.5*hash(i+(int)(age*30))));
             }
             if(age<flight) {
                 double bright=comet?1:.55*(1.15-age/flight);
@@ -292,6 +292,8 @@ public final class Sky {
     static BufferBuilder buffer;
     // Share of loose sparks to draw. It falls when many large shells burn at once.
     static double detail=1;
+    // Time spent on the shells in the last frame, in nanoseconds.
+    static long cost;
     static void spark(Vec3 p,double radius,int color,double alpha) {
         if(alpha<.01) return;
         // Below about a pixel, keep the size and dim the point, as a lens would.
@@ -302,6 +304,21 @@ public final class Sky {
         }
         var r=right.scale(radius);
         quad(p.subtract(r),p.add(r),up.scale(radius),color,alpha,0,1);
+    }
+    /** The same as a spark, without creating objects: tails are made of thousands of these. */
+    static void mote(double x,double y,double z,double radius,int color,double alpha) {
+        double dx=x-eye.x,dy=y-eye.y,dz=z-eye.z,limit=Math.sqrt(dx*dx+dy*dy+dz*dz)*.0019;
+        if(radius<limit) {
+            alpha*=Math.max(.25,radius/limit);
+            radius=limit;
+        }
+        if(alpha<.01) return;
+        int c=lit(color,alpha);
+        double rx=right.x*radius,ry=right.y*radius,rz=right.z*radius,ux=up.x*radius,uy=up.y*radius,uz=up.z*radius;
+        buffer.addVertex((float)(dx-rx-ux),(float)(dy-ry-uy),(float)(dz-rz-uz)).setUv(0,0).setColor(c);
+        buffer.addVertex((float)(dx+rx-ux),(float)(dy+ry-uy),(float)(dz+rz-uz)).setUv(1,0).setColor(c);
+        buffer.addVertex((float)(dx+rx+ux),(float)(dy+ry+uy),(float)(dz+rz+uz)).setUv(1,1).setColor(c);
+        buffer.addVertex((float)(dx-rx+ux),(float)(dy-ry+uy),(float)(dz-rz+uz)).setUv(0,1).setColor(c);
     }
     /** A spark smeared along its own motion. */
     static void stroke(Vec3 from,Vec3 to,double radius,int color,double alpha) {
@@ -392,8 +409,10 @@ public final class Sky {
             begin();
             int burning=0;
             for(var shell:shells) if(ticks-shell.start>=shell.caliber.riseTicks) burning+=shell.stars.size();
-            detail=Math.clamp(1500./Math.max(1,burning),.22,1);
+            detail=Math.clamp(1500./Math.max(1,burning),.26,1);
+            long began=System.nanoTime();
             for (var shell:shells) shell.render((ticks-shell.start+partial)/20.);
+            cost=System.nanoTime()-began;
             SparkShow.draw(partial);
             flush();
         } finally {

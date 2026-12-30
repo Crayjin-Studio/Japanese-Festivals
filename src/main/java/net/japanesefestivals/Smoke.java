@@ -50,6 +50,8 @@ final class Smoke {
     /** Low smoke of a ground battery. It stays below the shells and takes the colour of the fire in it. */
     static void bank(Vec3 base,double power) {
         if(clouds.stream().filter(c->c.low).count()>=20 || clouds.size()>=LIMIT) return;
+        // Every puff catches the light of the fire, so a pile of them in one place would turn into a white ball.
+        if(clouds.stream().filter(c->c.low && c.center.distanceToSqr(base)<64).count()>=3) return;
         clouds.add(new Smoke(base,power));
     }
     private Smoke(Vec3 base,double power) {

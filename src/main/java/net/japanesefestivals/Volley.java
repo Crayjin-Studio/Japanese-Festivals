@@ -154,7 +154,7 @@ final class Volley {
                     Vec3 d=i==0?way:way.add(r.nextGaussian()*.011,r.nextGaussian()*.011,r.nextGaussian()*.011);
                     stars.add(new Star(d.scale(Star.muzzle(reach*(1-.055*i),snap,life)),life*(1-.05*i),amber?0xffc983:0xfff4e4,r.nextInt())
                         .snap(snap).size((i==0?.95:.5)*Math.sqrt(k)).sink((amber?5.2:3)*Math.sqrt(k)).drift(-.6).wane(.25)
-                        .tail((amber?1.5:1.2)*(1-.1*i)/haste,amber?0xffa04a:0xffd6ae,(i==0?4.4:4.8)*Math.sqrt(k)));
+                        .tail((amber?1.5:1.2)*(1-.1*i)/haste,amber?0xffa04a:0xffd6ae,(i==0?4.4:4.8)*Math.sqrt(k)).bend(.12).scatter((i==0?.34:.72)*Math.sqrt(k)));
                     if(i>0) stars.get(i).glow=.28;
                 }
                 cast(at,from,amber?0xffa552:0xffd9b0,.75,stars);
@@ -167,7 +167,7 @@ final class Volley {
                     double life=1.75*(1+.09*r.nextGaussian())/haste,reach=power*(.62+.4*Math.sqrt(r.nextDouble()));
                     stars.add(new Star(aim(angle,.13).scale(Star.muzzle(reach,3.1*haste,life)),life,pair[i%3==0?1:0],r.nextInt()).snap(3.1*haste)
                         .size((.72+.3*r.nextDouble())*Math.sqrt(k*1.4)).sink(3.4).drift(r.nextGaussian()*.4).tail(.3/haste,Star.CHARCOAL,.55).wane(.12)
-                        .end(i%4==1?Star.End.BLINK:Star.End.PLAIN));
+                        .bend(.6).scatter(.55).end(i%4==1?Star.End.BLINK:Star.End.PLAIN));
                 }
                 cast(at,from,Star.blend(pair[0],GOLD,.5),.7,stars);
                 sound(at,Cue.LAUNCH,from,.7,1.12,60);
@@ -177,7 +177,7 @@ final class Volley {
                     // Small shells: a thin rising line, then a coarse red and white flower full of crackle.
                     double life=(.72+.1*r.nextDouble())/haste;
                     var climb=new Star(aim(angle,.05).scale(Star.muzzle(power*(.82+.3*r.nextDouble()),2.4*haste,life)),life,Star.CHARCOAL,r.nextInt())
-                        .snap(2.4*haste).size(.55).sink(3).tail(.45/haste,0xffa860,.7);
+                        .snap(2.4*haste).size(.55).sink(3).tail(.45/haste,0xffa860,.7).bend(.5).scatter(.5);
                     climb.glow=.45;
                     cast(at,from,0xffb070,.8,List.of(climb));
                     sound(at,Cue.LAUNCH,from,.5,1.5,45);
@@ -189,7 +189,7 @@ final class Volley {
                         double burn=.8*(1+.12*r.nextGaussian());
                         petals.add(new Star(Bloom.direction(i,13,turn+i*2.399963).scale(Star.muzzle(wide*(.7+.45*r.nextDouble()),4.6,burn)),burn,
                             red && i%2==0?0xff4a40:0xffeed8,r.nextInt()).snap(4.6).size(.75).sink(2.4)
-                            .tail(.36,red?0xff8a62:0xffd3a0,2.8).end(Star.End.CRACKLE));
+                            .tail(.36,red?0xff8a62:0xffd3a0,2.8).bend(.8).scatter(.42).end(Star.End.CRACKLE));
                         petals.getLast().glow=.6;
                     }
                     florets.add(new Bloom.Floret(centre,at+life,red?0xff8060:0xffd9a8,1.0,petals));

@@ -23,7 +23,7 @@ final class Patterns {
         // Burn times of real stars from one batch vary by about five percent.
         double burn=life*wobble(.035);
         var star=new Star(direction.scale(Star.muzzle(reach,snap,life)),burn,color,r.nextInt())
-            .snap(snap).size(.85+.3*r.nextDouble()).drift(r.nextGaussian()*.3);
+            .snap(snap).size(.85+.3*r.nextDouble()).drift(r.nextGaussian()*.3).bend(1).sink(4.4);
         b.stars.add(star);
         return star;
     }
@@ -39,7 +39,7 @@ final class Patterns {
     // Chrysanthemum: a dim charcoal line to the edge, where every tip lights together.
     private void chrysanthemum(int count,double reach,int tip,int ember) {
         double when=1.32;
-        sphere(count,reach,5.2,2.35,Star.CHARCOAL,s->s.hiki(when*wobble(.02),tip).tail(.78,ember,1));
+        sphere(count,reach,5.2,2.35,Star.CHARCOAL,s->s.hiki(when*wobble(.02),tip).tail(1.2,ember,1.15));
     }
 
     // Peony: points of pure colour, no line behind them.
@@ -69,7 +69,7 @@ final class Patterns {
             case GOLDEN_WEEP -> weep();
             case NISHIKI -> {
                 // A softer break, then two or three normal lifetimes of gold hanging in the air.
-                sphere(214,29,4.4,5.2,BROCADE,s->s.sink(4.7).tail(1.75,0xffb052,1.25).size(.8+.25*r.nextDouble())
+                sphere(214,29,4.4,5.2,BROCADE,s->s.sink(5.4).tail(2.1,0xffb052,1.4).size(.8+.25*r.nextDouble())
                     .end(End.FLASH).wane(.2));
                 peony(84,12.5,VIOLET,2);
             }
@@ -82,12 +82,12 @@ final class Patterns {
                 for(int i=0;i<96;i++) {
                     double a=Math.TAU*i/96;
                     Vec3 d=new Vec3(Math.cos(a)*Math.cos(tilt),Math.cos(a)*Math.sin(tilt),Math.sin(a)).yRot((float)turn);
-                    star(d.add(0,.012*r.nextGaussian(),0),29*wobble(.012),5.2,2.3,YELLOW).size(1.2).tail(.24,0xffb84f,.8);
+                    star(d.add(0,.012*r.nextGaussian(),0),29*wobble(.012),5.2,2.3,YELLOW).size(1.2).bend(.2).scatter(.7).tail(.24,0xffb84f,.8);
                 }
             }
             case CHANGING -> {
                 // Every star has three shells of composition. The petals and pistil trade colours.
-                sphere(246,27,5.2,2.75,RED,s->s.turn(1.45*wobble(.015),GREEN).size(1.12).tail(.42,0xff8a45,.8).tailEnd=.9);
+                sphere(246,27,5.2,2.75,RED,s->s.turn(1.45*wobble(.015),GREEN).size(1.12).tail(.85,0xff8a45,.9).tailEnd=1.1);
                 sphere(92,12.5,5.2,2.7,GREEN,s->s.turn(1.45*wobble(.015),RED).size(1.05));
             }
             case HEART -> heart();
@@ -151,7 +151,7 @@ final class Patterns {
             double a=i*2.399963+r.nextGaussian()*.2,out=Math.sqrt((i+.5)/104);
             Vec3 d=new Vec3(Math.cos(a)*out,.62*Math.sqrt(1-.8*out*out)+.12*r.nextGaussian(),Math.sin(a)*out);
             star(d,27*wobble(.1),2.6,6.6+.5*r.nextGaussian(),0xffa650).sink(7.2+.6*r.nextGaussian())
-                .size(.86+.2*r.nextDouble()).wane(.4).ignite(.03+.1*r.nextDouble()).tail(3.6,0xff9c45,1.7).glow=.8;
+                .size(.86+.2*r.nextDouble()).wane(.4).ignite(.03+.1*r.nextDouble()).tail(3.8,0xff9c45,1.7).bend(.7).scatter(.6).glow=.8;
         }
     }
 
@@ -162,7 +162,7 @@ final class Patterns {
         for(int i=0;i<264;i++) {
             Vec3 d=Bloom.direction(i,264,i*2.399963+turn+r.nextGaussian()*.09);
             star(d,47*wobble(.045),5,10.6*wobble(.05),0xffcf94).sink(5.3*wobble(.07)).size(.56+.18*r.nextDouble()).drift(.16*r.nextGaussian())
-                .wane(.3).tail(3.8,0xffb974,3).end(i%3==0?End.BLINK:End.PLAIN).glow=.8;
+                .wane(.3).tail(4.4,0xffb974,3).bend(.45).scatter(.3).end(i%3==0?End.BLINK:End.PLAIN).glow=.8;
         }
     }
 
@@ -172,7 +172,7 @@ final class Patterns {
             double a=i*2.399963,out=.28+.72*Math.sqrt((i+.5)/172);
             Vec3 d=new Vec3(Math.cos(a)*out,.17+.07*r.nextGaussian(),Math.sin(a)*out);
             star(d,29,3.6,6.4,SILVER).sink(6.6+.25*r.nextGaussian()).size(.72+.2*r.nextDouble()).drift(.12*r.nextGaussian())
-                .wane(.25).tail(2.9,0xd9e4ff,1.5).end(i%3==0?End.BLINK:End.PLAIN);
+                .wane(.25).tail(3.1,0xd9e4ff,1.5).bend(.6).scatter(.6).end(i%3==0?End.BLINK:End.PLAIN);
         }
     }
 
@@ -242,7 +242,7 @@ final class Patterns {
         for(int i=0;i<96;i++) {
             Vec3 d=Bloom.direction(i,96,i*2.399963);
             double launch=Math.pow(r.nextDouble(),1.4)*2.5,life=.32+.2*r.nextDouble(),reach=12+10*r.nextDouble();
-            var twig=new Star(d.scale(Star.muzzle(reach,6,life)),life,0xffb35c,r.nextInt()).snap(6).size(.75).tail(.6,0xffa24a,1.3);
+            var twig=new Star(d.scale(Star.muzzle(reach,6,life)),life,0xffb35c,r.nextInt()).snap(6).size(.75).bend(1).scatter(.6).tail(.6,0xffa24a,1.3);
             b.florets.add(new Bloom.Floret(b.center,launch,0xff9a45,.8,new ArrayList<>(List.of(twig))));
             Vec3 fork=twig.at(b.center,life);
             flower(fork,launch+life,0xffa851,1.1,8,7,.36,s->s.size(.62).tail(.4,0xff9640,1.05));
@@ -259,7 +259,7 @@ final class Patterns {
             int color=COLORS[i%6];
             for(int k=0;k<19;k++) {
                 Vec3 d=axis.add(r.nextGaussian()*.115,r.nextGaussian()*.115,r.nextGaussian()*.115).normalize();
-                star(d,27*(.66+.36*Math.sqrt(r.nextDouble())),5,2.3,color).size(1.02).tail(.4,Star.blend(color,Star.CHARCOAL,.45),.8);
+                star(d,27*(.66+.36*Math.sqrt(r.nextDouble())),5,2.3,color).size(1.02).tail(.75,Star.blend(color,Star.CHARCOAL,.45),.8);
             }
         }
         peony(34,6,SILVER,1.8);
@@ -273,7 +273,7 @@ final class Patterns {
             for(int k=0;k<6;k++) {
                 double aside=(k-2.5)*.024*(k%2==0?1:-1);
                 star(b.facing(Math.cos(a+aside),Math.sin(a+aside),r.nextGaussian()*.035),28*(.79+.043*k),4.8,2.4,YELLOW)
-                    .size(1.2).tail(.62,0xffb23a,1.5);
+                    .size(1.2).tail(1,0xffb23a,1.5);
             }
         }
     }
@@ -287,7 +287,7 @@ final class Patterns {
                 double edge=upper?.74+.26*Math.sin(Math.PI*Math.pow(f,.8)):.62+.1*Math.sin(Math.PI*f);
                 double reach=28*edge*(i%3==0?.55:1);
                 star(b.facing(side*Math.cos(a),Math.sin(a),.05*r.nextGaussian()),reach*wobble(.015),5,2.35,
-                    i%3==0?PINK:BLUE).size(1.05).tail(.48,i%3==0?0xff8a90:0x86a8ff,.85);
+                    i%3==0?PINK:BLUE).size(1.05).bend(.25).scatter(.7).tail(.48,i%3==0?0xff8a90:0x86a8ff,.85);
             }
             for(int k=0;k<6;k++) dot(side*(1.2+k*1.15),13+k*1.9-.12*k*k,YELLOW);
         }
@@ -317,7 +317,7 @@ final class Patterns {
         double phase=r.nextDouble()*Math.TAU;
         for(int i=0;i<count;i++) {
             Vec3 v=Bloom.direction(i,count,phase+i*2.399963).scale(Star.muzzle(reach*wobble(.04),5.5,life));
-            var petal=new Star(v,life*wobble(.04),color,r.nextInt()).snap(5.5).size(.85+.2*r.nextDouble()).sink(2);
+            var petal=new Star(v,life*wobble(.04),color,r.nextInt()).snap(5.5).size(.85+.2*r.nextDouble()).sink(2).bend(.8).scatter(.6);
             style.accept(petal);
             petals.add(petal);
         }
@@ -328,7 +328,7 @@ final class Patterns {
     private void dot(double x,double y,int color) {
         double reach=Math.hypot(x,y);
         Vec3 d=b.facing(x+.3*r.nextGaussian(),y+.3*r.nextGaussian(),.7*r.nextGaussian());
-        star(d.scale(1/Math.max(.2,reach)),reach,5,2.4*wobble(.03),color).size(1.0+.3*r.nextDouble()).sink(2.6).drift(0);
+        star(d.scale(1/Math.max(.2,reach)),reach,5,2.4*wobble(.03),color).size(1.0+.3*r.nextDouble()).sink(2.6).drift(0).bend(0);
     }
     private void line(double x,double y,double u,double v,int color) {
         int count=(int)Math.ceil(Math.hypot(u-x,v-y)/1.9);
