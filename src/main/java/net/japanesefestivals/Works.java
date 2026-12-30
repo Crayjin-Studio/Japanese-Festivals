@@ -14,13 +14,9 @@ import static net.japanesefestivals.Festivals.*;
  */
 record Works(Kind kind,int design,int size,List<ItemStack> materials,List<ItemStack> tools,ItemStack result) {
     enum Kind {
-        STARS(()->TRAY_ITEM.get()), CASING(()->MOLD_ITEM.get()), PACKING(()->RACK_ITEM.get()), WRAPPING(()->WHEEL_ITEM.get()),
-        SHAVED_ICE(Cooker.Dish.SHAVED_ICE), TAKOYAKI(Cooker.Dish.TAKOYAKI), YAKISOBA(Cooker.Dish.YAKISOBA), IKAYAKI(Cooker.Dish.IKAYAKI), KARAAGE(Cooker.Dish.KARAAGE);
+        STARS(()->TRAY_ITEM.get()), CASING(()->MOLD_ITEM.get()), PACKING(()->RACK_ITEM.get()), WRAPPING(()->WHEEL_ITEM.get());
         private final Supplier<Item> station;
-        /** Set for the kitchens of the stalls. */
-        final Cooker.Dish dish;
-        Kind(Supplier<Item> station) { this.station=station;dish=null; }
-        Kind(Cooker.Dish dish) { station=()->Fair.item(dish.block);this.dish=dish; }
+        Kind(Supplier<Item> station) { this.station=station; }
         ItemStack station() { return new ItemStack(station.get()); }
         ResourceLocation id() { return ResourceLocation.fromNamespaceAndPath(ID,name().toLowerCase(Locale.ROOT)); }
         Component title() { return Component.translatable("works.japanese_festivals."+id().getPath()); }
@@ -32,15 +28,6 @@ record Works(Kind kind,int design,int size,List<ItemStack> materials,List<ItemSt
         var paper=new ItemStack(Items.PAPER);
         if(kind==Kind.CASING) {
             list.add(new Works(kind,0,0,List.of(paper),List.of(kind.station()),new ItemStack(CASING.get())));
-            return list;
-        }
-        if(kind.dish!=null) {
-            var steps=kind.dish.steps.stream().filter(Cooker.Step.Add.class::isInstance).map(Cooker.Step.Add.class::cast).toList();
-            for(int i=0;i<steps.getLast().items().size();i++) {
-                int choice=i;
-                list.add(new Works(kind,i,0,steps.stream().map(step->new ItemStack(step.items().get(Math.min(choice,step.items().size()-1)).get())).toList(),
-                    List.of(kind.station()),kind.dish.result(i)));
-            }
             return list;
         }
         for(int i=0;i<SHELLS.size();i++) switch(kind) {

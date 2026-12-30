@@ -20,6 +20,12 @@ versionRange="[1.21.1,1.22)"
 ordering="NONE"
 side="BOTH"
 [[dependencies.japanese_festivals]]
+modId="japanese_cuisine"
+type="required"
+versionRange="[0.1.0,)"
+ordering="AFTER"
+side="BOTH"
+[[dependencies.japanese_festivals]]
 modId="firstperson"
 type="required"
 versionRange="[2.8.0,)"

@@ -2,7 +2,7 @@
 
 日本の夜空に打ち上げる花火を作る、Japanese Hot Springs シリーズの独立したMODです。Minecraft Java 1.21.1、NeoForge 21.1.268 以降、Java 21 向け。クライアントとサーバーの両方に導入してください。Japanese Hot Springs や Create は不要です。
 
-[0.7.0 JAR](dist/japanese-festivals-0.7.0.jar) ・ [SHA-256](dist/SHA256SUMS) ・ [開発ロードマップ](docs/roadmap.md)
+[0.8.0 JAR](dist/japanese-festivals-0.8.0.jar) ・ [SHA-256](dist/SHA256SUMS) ・ [開発ロードマップ](docs/roadmap.md)
 
 [全25種・7号数とスターマイン、仕掛け・手持ち・地上花火の作り方](docs/hanabi.md)
 
@@ -10,12 +10,18 @@
 
 ![低い火の壁の上でスターマインが開くフィナーレ](docs/finale.png)
 
-### クライアントの前提MOD
+### 前提MOD
 
-- [First Person Model 2.8.0 以降](https://modrinth.com/mod/first-person-model/version/UnFqHSAN) が必要です。Minecraft 1.21.1 用の NeoForge 版を選んでください。
-- First Person Model の配布元が必須に指定している [Not Enough Animations](https://modrinth.com/mod/not-enough-animations/version/wu7rqD9A) も入れてください。1.12.8 で動作を確認しました。
+| MOD | 入れる場所 | 確認した版 |
+| --- | --- | --- |
+| [Japanese Cuisine](https://github.com/jinsh1228/Japanese-Cuisine) | クライアントとサーバー | 0.1.0 |
+| [Farmer's Delight](https://modrinth.com/mod/farmers-delight) | クライアントとサーバー（Japanese Cuisine の前提） | 1.3.4 |
+| [First Person Model](https://modrinth.com/mod/first-person-model/version/UnFqHSAN) | クライアントのみ | 2.8.0 |
+| [Not Enough Animations](https://modrinth.com/mod/not-enough-animations/version/wu7rqD9A) | クライアントのみ（First Person Model の前提） | 1.12.8 |
 
-この2本は専用サーバーには不要です。Japanese Festivals の JAR には同梱していません。
+どれも JAR には同梱していません。Minecraft 1.21.1 用の NeoForge 版を選んでください。
+
+**0.7.0 から更新するとき**　屋台の食べ物と調理器具は Japanese Cuisine に移りました。置いてある器具や料理、チェストの中身、村人の取引はそのまま引き継がれます。念のため、更新前にワールドのバックアップを取ってください。
 
 ### 対応MOD（任意）
 
@@ -23,13 +29,13 @@
 
 - **Create / Ponder**　打ち上げ筒、スターマイン台、噴出花火台、扇打ち台、製作道具、花火玉にカーソルを合わせて W キーを長押しすると、使い方と作り方を立体の場面で見られます。Create 6.0.10 と、同梱の Ponder 1.0.82 で確認しました。Create の設備による量産は今後の予定です。
 - **Japanese Hot Springs**　温泉街でときどき夏祭りが行われます。0.6.262 で確認しました。
-- **JEI・REI・EMI**　作業台のレシピに加えて、星掛け、玉皮づくり、玉込め、玉貼りの手作業と、屋台の料理も材料・道具・手順つきで表示します。JEI 19.76.1、REI 16.0.799、EMI 1.1.24 で確認しました。
+- **JEI・REI・EMI**　作業台のレシピに加えて、星掛け、玉皮づくり、玉込め、玉貼りの手作業も材料・道具・手順つきで表示します。屋台の料理は Japanese Cuisine のページに出ます。JEI 19.76.1、REI 16.0.799、EMI 1.1.24 で確認しました。
 - **Iris とシェーダー**　シェーダーを使っても、花火・火の粉・煙はバニラと同じ見た目で表示されます。詳しくは[シェーダーと一緒に使う](#シェーダーと一緒に使う)をご覧ください。
 - **Media Systems**　[花火の音と連携します](#media-systems-と一緒に使う)。
 
 ![Ponderで見るフィナーレの組み方](docs/ponder.png)
 
-クリエイティブモードでは、専用タブ「Japanese Festivals」に花火玉、道具、設備、仕掛け・手持ち花火が、「Japanese Festivals：屋台と会場」に祭りのブロックと食べ物がまとまっています。
+クリエイティブモードでは、専用タブ「Japanese Festivals」に花火玉、道具、設備、仕掛け・手持ち花火が、「Japanese Festivals：屋台と会場」に祭りのブロックがまとまっています。
 
 ## 夏祭りと花火大会
 
@@ -207,7 +213,7 @@ Iris 1.8.14-beta.1 と Sodium 0.8.15 で、次のシェーダーを初期設定�
 ## 開発
 
 - `./gradlew build` でビルドします。
-- 開発用クライアントでは、上記の前提MODを `run/mods/` に置きます。
+- Japanese Cuisine は `libs/` の JAR を使います。開発用クライアントでは、First Person Model と Not Enough Animations を `run/mods/` に置きます。
 - `./gradlew runClient -Pshot` で撮影専用ワールドを作り、全25種類を打ち上げて撮影します。途中から再確認するには、型物からなら `-Pfollowup`、仕掛け・地上花火だけなら `-Pdisplays`、手持ち花火だけなら `-Phands`、噴出花火台とフィナーレだけなら `-Pfinale` を追加します。扇打ち台の自動確認と撮影は `-Pstand` です。扇を打つ地上花火は `-Pbank=tiger_tail:from_left,crackle_flowers:wall` のように種類とパターンを指定して撮影できます。`./gradlew runClient -Pguides` は専用タブ、Ponder の全場面、レシピ画面を順に開いて確認します。撮影コードは配布版に含みません。
 - `./gradlew runClient -Psky=0-25` で全25種の開花を2種ずつ、割れる直前から消えるまで連続撮影します。範囲は番号で絞れます。
 - `./gradlew runClient -Pshot -Pworkshop` で手作業の撮影と全25柄の制作テストを実行します。

@@ -6,12 +6,12 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "japanese_festivals:ramune",
+          "name": "japanese_cuisine:ramune",
           "weight": 12
         },
         {
           "type": "minecraft:item",
-          "name": "japanese_festivals:cotton_candy",
+          "name": "japanese_cuisine:cotton_candy",
           "weight": 10
         },
         {

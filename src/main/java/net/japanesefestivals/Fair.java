@@ -3,14 +3,13 @@ package net.japanesefestivals;
 import com.google.common.collect.ImmutableSet;
 import java.util.*;
 import java.util.function.*;
+import net.japanesecuisine.Cuisine;
 import net.minecraft.core.registries.*;
 import net.minecraft.resources.*;
-import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
@@ -25,14 +24,15 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.*;
 import static net.japanesefestivals.Festivals.*;
 
-/** Everything that a festival ground needs besides the fireworks: decoration, kitchens, games, food and trades. */
+/** Everything that a festival ground needs besides the fireworks: decoration, games and trades. The kitchens and the food come from Japanese Cuisine. */
 final class Fair {
     private Fair() {}
     /** In the order of the creative tab. */
     static final Map<String,DeferredBlock<? extends Block>> BLOCK=new LinkedHashMap<>();
     static final Map<String,DeferredItem<? extends Item>> ITEM=new LinkedHashMap<>();
-    static Block block(String name) { return BLOCK.get(name).get(); }
-    static Item item(String name) { return ITEM.get(name).get(); }
+    /** A block of the festival, or else one of the kitchen. */
+    static Block block(String name) { return BLOCK.containsKey(name)?BLOCK.get(name).get():Cuisine.block(name); }
+    static Item item(String name) { return ITEM.containsKey(name)?ITEM.get(name).get():Cuisine.item(name); }
 
     private static void place(String name,Supplier<? extends Block> make) {
         var block=BLOCKS.register(name,make);
@@ -91,26 +91,11 @@ final class Fair {
         decor("cooler_box",Fair::cloth,true,box(1,0,3,15,10,13));
         decor("fire_buckets",Fair::metal,true,box(1,0,4,15,14,12));
         decor("tube_rack",Fair::wood,true,box(0,0,3,16,14,13));
-        // Kitchens and games
-        for(var dish:Cooker.Dish.values()) place(dish.block,()->new Cooker(dish,metal()));
+        // Games
         place("goldfish_tank",()->new Goldfish.Tank(cloth()));
         place("goldfish_bowl",()->new Goldfish.Bowl(Properties.of().strength(.4f).sound(SoundType.GLASS)));
         place("prize_shelf",()->new Gallery.Shelf(wood()));
 
-        dish("shaved_ice_strawberry",box(5,0,5,11,9,11),64,meal(3,.3f,true,new MobEffectInstance(MobEffects.FIRE_RESISTANCE,400)));
-        dish("shaved_ice_melon",box(5,0,5,11,9,11),64,meal(3,.3f,true,new MobEffectInstance(MobEffects.FIRE_RESISTANCE,400)));
-        dish("shaved_ice_lemon",box(5,0,5,11,9,11),64,meal(3,.3f,true,new MobEffectInstance(MobEffects.FIRE_RESISTANCE,400)));
-        dish("shaved_ice_blue",box(5,0,5,11,9,11),64,meal(3,.3f,true,new MobEffectInstance(MobEffects.FIRE_RESISTANCE,400)));
-        dish("takoyaki",box(2,0,4,14,4,12),64,meal(7,.7f,false,null));
-        dish("yakisoba",box(2,0,4,14,5,12),64,meal(9,.8f,false,null));
-        dish("ikayaki",box(1,0,4,15,3,12),64,meal(7,.8f,false,null));
-        dish("karaage",box(4,0,4,12,9,12),64,meal(8,.8f,false,null));
-        food("frankfurter",6,.7f,false,null);
-        food("candy_apple",6,.5f,true,null);
-        food("cotton_candy",2,.1f,true,new MobEffectInstance(MobEffects.MOVEMENT_SPEED,300));
-        dish("ramune",box(6,0,6,10,12,10),16,meal(2,.3f,true,new MobEffectInstance(MobEffects.MOVEMENT_SPEED,400)));
-        for(var raw:List.of("squid","octopus")) thing(raw,()->new Item(new Item.Properties().food(meal(2,.2f,false,null))));
-        for(var raw:List.of("noodles","batter")) thing(raw,()->new Item(new Item.Properties()));
         thing("poi",Goldfish.Poi::new);
         for(var breed:Goldfish.Breed.values()) thing(breed.item,()->new Item(new Item.Properties().stacksTo(16)));
         thing("cork_rifle",Gallery.Rifle::new);
@@ -119,22 +104,6 @@ final class Fair {
         thing("pinwheel",()->new Item(new Item.Properties()));
         thing("festival_fan",()->new Item(new Item.Properties()));
         thing("remote_igniter",Igniter::new);
-    }
-    private static FoodProperties meal(int food,float filling,boolean always,MobEffectInstance effect) {
-        var b=new FoodProperties.Builder().nutrition(food).saturationModifier(filling);
-        if(always) b.alwaysEdible();
-        if(effect!=null) b.effect(()->new MobEffectInstance(effect),1);
-        return b.build();
-    }
-    private static void food(String name,int food,float filling,boolean always,MobEffectInstance effect) {
-        thing(name,()->new Item(new Item.Properties().food(meal(food,filling,always,effect))));
-    }
-    /** Food that can also be set down as a block. */
-    private static void dish(String name,VoxelShape shape,int stack,FoodProperties meal) {
-        boolean drink=name.equals("ramune");
-        var block=BLOCKS.register(name,()->new Served(Properties.of().instabreak().sound(drink?SoundType.GLASS:SoundType.WOOL).pushReaction(PushReaction.DESTROY),drink,shape));
-        BLOCK.put(name,block);
-        ITEM.put(name,ITEMS.register(name,()->new Served.Portion(block.get(),drink,new Item.Properties().stacksTo(stack).food(meal))));
     }
     /** Paper masks are worn on the face. */
     static final class Mask extends Item implements Equipable {

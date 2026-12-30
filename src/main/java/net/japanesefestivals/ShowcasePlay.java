@@ -16,33 +16,13 @@ import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.phys.*;
 
-/** Cooks every dish, plays both games, hires villagers and fires a launcher in a place nobody has loaded. Development only. */
+/** Plays both games, hires villagers and fires a launcher in a place nobody has loaded. Development only. */
 final class ShowcasePlay {
     private static void verify(boolean ok,String what) { System.out.println((ok?"Play test OK ":"Play test failed: ")+what); }
     private static final Map<Villager,String> hopefuls=new LinkedHashMap<>();
-    private static final BlockPos KITCHEN=new BlockPos(0,-60,0),TANK=new BlockPos(4,-60,0),SHELF=new BlockPos(0,-60,20),FAR=new BlockPos(1600,-60,0);
+    private static final BlockPos TANK=new BlockPos(4,-60,0),SHELF=new BlockPos(0,-60,20),FAR=new BlockPos(1600,-60,0);
     private static BlockHitResult top(BlockPos p) { return new BlockHitResult(p.getCenter(),Direction.UP,p,false); }
-    private static int wait,dish,far,served;
-
-    private static void cook(ServerPlayer p,ServerLevel l) {
-        if(dish>=5) return;
-        var kind=Cooker.Dish.values()[dish];
-        var block=(Cooker)Fair.block(kind.block);
-        if(!l.getBlockState(KITCHEN).is(block)) { l.setBlockAndUpdate(KITCHEN,block.defaultBlockState());p.getInventory().clearContent(); }
-        BlockState s=l.getBlockState(KITCHEN);
-        var step=kind.steps.get(Math.min(s.getValue(Cooker.STEP),kind.steps.size()-1));
-        if(step instanceof Cooker.Step.Wait) return;
-        if(step instanceof Cooker.Step.Add a) {
-            var in=new ItemStack(a.items().getFirst().get());
-            p.setItemInHand(InteractionHand.MAIN_HAND,in);
-            s.useItemOn(in,l,p,InteractionHand.MAIN_HAND,top(KITCHEN));
-        } else s.useWithoutItem(l,p,top(KITCHEN));
-        var food=kind.result(0);
-        if(p.getInventory().countItem(food.getItem())==food.getCount()) {
-            verify(food.getCount()==2 && l.getBlockState(KITCHEN).getValue(Cooker.STEP)==0,"cooked "+food);
-            dish++;
-        }
-    }
+    private static int far,served;
 
     static void tick(Minecraft mc,int k) {
         var server=mc.getSingleplayerServer();
@@ -107,7 +87,6 @@ final class ShowcasePlay {
             }
             p.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
         });
-        if(k>30 && k%4==0) server.execute(()->cook(server.overworld().players().getFirst(),server.overworld()));
         if(k==30) server.execute(()->{
             var l=server.overworld();
             var p=l.players().getFirst();
@@ -173,7 +152,6 @@ final class ShowcasePlay {
         });
         if(k==330) verify(far==1,"shell from the unloaded launcher seen "+far);
         if(k==860) server.execute(()->{
-            verify(dish==5,"dishes "+dish);
             hopefuls.forEach((v,job)->verify(v.getVillagerData().getProfession()==Fair.JOB.get(job).get(),"hired "+job+" -> "+v.getVillagerData().getProfession()));
         });
         if(k==880) mc.stop();

@@ -56,21 +56,7 @@
 
 ![たこ焼きの屋台](takoyaki-stall.png)
 
-![食べ物を台に置いたところ](served-food.png)
-
-屋台では村人からエメラルドで買えます。調理器具を置けば自分でも作れます。1回で2人前です。
-
-| 食べ物 | 調理器具 | 作り方 |
-| --- | --- | --- |
-| かき氷 | かき氷機 | 氷を入れ、ハンドルを3回まわし、スイートベリー（いちご）、スイカの薄切り（メロン）、グロウベリー（レモン）、ヤグルマギク（ブルーハワイ）のどれかを入れる |
-| たこ焼き | たこ焼き器 | 生地、たこを入れ、焼けたら90度返し、もう一度返して丸くする |
-| 焼きそば | 焼きそばの鉄板 | 豚肉、にんじん、麺を入れ、2回炒める |
-| いか焼き | いか焼き台 | いかを焼き、裏返し、たれを塗る |
-| 唐揚げ | 唐揚げのフライヤー | 鶏肉、生地を入れ、途中で一度油から上げて二度揚げする |
-
-次の操作は画面に出ます。JEI・REI・EMIでも材料を確認できます。ほかにラムネ、りんご飴、綿あめ、フランクフルトがあります。いかはイカを倒すか釣りで、たこは釣りで手に入ります。
-
-**置いて食べる**　かき氷、たこ焼き、焼きそば、いか焼き、唐揚げ、ラムネは、スニーク＋右クリックで台や地面に置けます。右クリックで3口に分けて食べられ、食べた分だけ減って見えます。手をつけていないものは、スニーク＋右クリックで持ち帰れます。
+かき氷、たこ焼き、焼きそば、いか焼き、唐揚げなどを、屋台の村人からエメラルドで買えます。料理と調理器具は [Japanese Cuisine](https://github.com/jinsh1228/Japanese-Cuisine) のもので、[自分で作る方法](https://github.com/jinsh1228/Japanese-Cuisine/blob/main/docs/ryori.md)はそちらの説明にあります。調理器具を置けば、村人が屋台の仕事に就きます。
 
 ## 村人の役職
 
@@ -110,7 +96,6 @@
 - 屋台：[イベント21 模擬店](https://event21.co.jp/mat_003.htm)、[屋台テント](https://event21.co.jp/mat_925.htm)、[福岡市 屋台営業のルール](https://www.city.fukuoka.lg.jp/keizai/yatai/shisei/documents/01_rule.pdf)
 - 金魚すくい：[いこーよ すくい方のコツ](https://iko-yo.net/articles/1426)、[千葉市 児童の科学作品](https://www.city.chiba.jp/kyoiku/gakkokyoiku/kyoikushido/documents/05_40.pdf)
 - 射的：[イベント21 射的台](https://event21.co.jp/mat581_giftshootgame.htm)
-- 調理器具と料理：[イベント21 模擬店の機材](https://event21.co.jp/maturi_food.htm)、[農林水産省 たこ焼き](https://www.maff.go.jp/j/keikaku/syokubunka/k_ryouri/search_menu/menu/39_15_osaka.html)、[macaroni たこ焼きの返し方](https://macaro-ni.jp/46632)
 - 櫓：[イベント21 盆踊り櫓](https://event21.co.jp/mat_513.htm)
 - 会場と保安距離：[海洋博公園の会場計画](https://www.churashima.okinawa/userfiles/files/topics/nyusatsu/2024_summer_an.pdf)、[東京都 煙火の指針](https://www.kankyo.metro.tokyo.lg.jp/documents/d/kankyo/powder-fireworks-files-02_02_01_kokoroe)、[栃木県 煙火の基準](https://www.pref.tochigi.lg.jp/f02/work/kyoka/shigoto/documents/20250107133808.pdf)
 - 和太鼓とコルク銃の音：Freesound [422330](https://freesound.org/s/422330/)、[422325](https://freesound.org/s/422325/)、[106862](https://freesound.org/s/106862/)、[347353](https://freesound.org/s/347353/)（すべてCC0）

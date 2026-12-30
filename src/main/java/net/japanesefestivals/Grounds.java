@@ -1,6 +1,7 @@
 package net.japanesefestivals;
 
 import java.util.*;
+import net.japanesecuisine.Cuisine;
 import net.minecraft.core.*;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -39,6 +40,8 @@ final class Grounds {
         final String job,word,cloth;
         Stall(String job,String word,String cloth) { this.job=job;this.word=word;this.cloth=cloth; }
         boolean kitchen() { return ordinal()<5; }
+        /** The appliance of Japanese Cuisine that stands on the counter. */
+        String cooker() { return switch(this) { case SHAVED_ICE -> "shaved_ice_machine";case IKAYAKI -> "squid_grill";case KARAAGE -> "karaage_fryer";default -> word+"_griddle"; }; }
         int depth() { return this==SHOOTING?4:3; }
     }
 
@@ -82,13 +85,12 @@ final class Grounds {
             }
             default -> {
                 put(f,1,0,0,counter);put(f,-1,0,0,counter);
-                var cooker=(Cooker)Fair.block(Cooker.Dish.values()[kind.ordinal()].block);
-                put(f.at(0,0,0),cooker.busy().setValue(FACING,f.front));
+                put(f.at(0,0,0),Cuisine.busy(kind.cooker()).setValue(FACING,f.front));
                 String extra=switch(kind) { case SHAVED_ICE -> "cotton_candy_rack";case TAKOYAKI -> "candy_apple_stand";default -> null; };
                 if(extra!=null) put(f,1,1,0,extra);
                 else put(f,1,1,0,"ramune");
                 // A sample of what the stall cooks.
-                put(f,-1,1,0,kind==Stall.SHAVED_ICE?Cooker.Dish.FLAVOURS.get(r.nextInt(4)):kind.word);
+                put(f,-1,1,0,kind==Stall.SHAVED_ICE?List.of("shaved_ice_strawberry","shaved_ice_melon","shaved_ice_lemon","shaved_ice_blue").get(r.nextInt(4)):kind.word);
                 if(kind!=Stall.SHAVED_ICE) put(f,2,0,1,"gas_cylinder",Direction.EAST);
                 else put(f,-3,1,0,"ice_flag",Direction.NORTH);
                 put(f,-2,0,1,r.nextBoolean()?"cooler_box":"ramune_tub",Direction.WEST);

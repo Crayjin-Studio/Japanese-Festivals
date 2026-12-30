@@ -10,11 +10,6 @@
     "japanese_festivals:loudspeaker",
     "japanese_festivals:generator",
     "japanese_festivals:gas_cylinder",
-    "japanese_festivals:fire_buckets",
-    "japanese_festivals:shaved_ice_machine",
-    "japanese_festivals:takoyaki_griddle",
-    "japanese_festivals:yakisoba_griddle",
-    "japanese_festivals:squid_grill",
-    "japanese_festivals:karaage_fryer"
+    "japanese_festivals:fire_buckets"
   ]
 }

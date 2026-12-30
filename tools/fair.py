@@ -1,4 +1,4 @@
-"""Stalls, kitchens, games and decoration of a festival: models, textures, recipes, loot and texts."""
+"""Stalls, games and decoration of a festival: models, textures, recipes, loot and texts. The food comes from Japanese Cuisine."""
 import json, math
 from pathlib import Path
 import numpy as np
@@ -20,7 +20,9 @@ def put(path, obj):
     path.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + '\n')
 
 
+FOOD = 'japanese_cuisine'
 def ident(s): return f'{NS}:{s}'
+def food(s): return f'{FOOD}:{s}'
 def rgb(c): return tuple(bytes.fromhex(c.lstrip('#')))
 
 
@@ -142,10 +144,8 @@ def textures():
     plain('red_enamel', '#b9302a', 3); plain('blue_enamel', '#2d5f9e', 3); plain('white_enamel', '#e8e9e6', 3); plain('grey_gas', '#8b9294', 3)
     plain('red_felt', '#b3241f', 7); plain('pale_wood', '#c9a774', 5, sx=4); plain('dark_wood', '#5d3f2a', 5, sx=4); plain('bamboo_pole', '#a4a653', 6, sx=1)
     plain('green_net', '#3f6f4d', 5); plain('yellow', '#e6b32c', 4); plain('orange', '#e2632a', 3); plain('paper', '#f2ecdc', 3)
-    plain('snow', '#eef4f8', 6); plain('ice', '#b9dcec', 8); plain('oil', '#c48f2e', 5); plain('batter', '#ead8a4', 4); plain('sauce', '#5a2d18', 5)
-    plain('vinyl', '#4aa3cf', 3); plain('meat', '#d98d7f', 8); plain('raw_squid', '#ece3df', 5)
-    plain('fried', '#b4682a', 14); plain('tray', '#ddcfa8', 5, sx=2); plain('foam', '#f4f6f5', 2); plain('red_ginger', '#d8344a', 8)
-    for n, c in (('strawberry', '#e23b4e'), ('melon', '#4fb551'), ('lemon', '#eec22e'), ('blue', '#2f86dc')): plain('syrup_' + n, c, 9)
+    plain('ice', '#b9dcec', 8)
+    plain('vinyl', '#4aa3cf', 3)
     im = Image.new('RGBA', (32, 32), (92, 178, 214, 92))
     d = ImageDraw.Draw(im)
     for _ in range(9):
@@ -153,67 +153,6 @@ def textures():
         d.arc([x - 5, y - 3, x + 6, y + 4], 200, 330, (222, 244, 250, 120))
     save('water', im)
     save('glass', Image.new('RGBA', (16, 16), (205, 232, 238, 58)))
-    # Takoyaki plate: moulds, half cooked balls and finished ones with sauce and seaweed.
-    for state in ('empty', 'wet', 'half', 'done'):
-        im = Image.new('RGB', (32, 32), '#34302e' if state != 'wet' else '#e8d6a2')
-        d = ImageDraw.Draw(im)
-        for i in range(16):
-            x, y = i % 4 * 8, i // 4 * 8
-            if state == 'empty': d.ellipse([x + 1, y + 1, x + 6, y + 6], '#1d1a19', '#5e5752')
-            elif state == 'wet':
-                d.ellipse([x + 1, y + 1, x + 6, y + 6], outline='#cdb478')
-                d.rectangle([x + 3, y + 3, x + 4, y + 4], '#b34a4c')
-            else:
-                d.ellipse([x + 1, y + 1, x + 6, y + 6], '#d9a24c' if state == 'half' else '#8b4a1f', '#8d5a26' if state == 'half' else '#4e2812')
-                d.point([(x + 3, y + 2), (x + 2, y + 3)], '#f1cf85' if state == 'half' else '#c98440')
-                if state == 'done': d.point([(x + 4, y + 4), (x + 5, y + 3)], '#6f8f3c')
-        save('takoyaki_' + state, grain(im, 4))
-    # One served ball: golden brown at the side, sauce, mayonnaise, green laver and bonito flakes on top.
-    own = np.random.default_rng(39)
-    for part in ('side', 'top'):
-        im = Image.new('RGB', (16, 16), '#cf8f3f' if part == 'side' else '#7a3c18')
-        d = ImageDraw.Draw(im)
-        if part == 'side':
-            d.rectangle([0, 11, 15, 15], '#b06c2a')
-            for x, h in enumerate((4, 5, 7, 8, 6, 4, 3, 5, 8, 9, 7, 4, 3, 4, 6, 5)): d.line([x, 0, x, h - 1], '#86461c')
-            for x, y in own.integers(0, 16, (10, 2)): d.point((int(x), 9 + int(y) % 7), '#e8b765')
-        else:
-            d.line([1, 4, 5, 2, 7, 6, 11, 3, 14, 6], '#f3e7c4'); d.line([1, 11, 5, 9, 8, 13, 12, 9, 15, 12], '#f3e7c4')
-            for x, y in own.integers(1, 15, (13, 2)): d.point((int(x), int(y)), '#5f8b38')
-            for x, y in own.integers(1, 13, (5, 2)): d.line([int(x), int(y), int(x) + 2, int(y) + 1], '#dcab84')
-        x = np.asarray(im).astype(float) + own.normal(size=(16, 16, 1)) * 5
-        save('takoyaki_ball_' + part, Image.fromarray(np.clip(x, 0, 255).astype('uint8')))
-    im = Image.new('RGB', (32, 32), '#3a3430')
-    d = ImageDraw.Draw(im)
-    for _ in range(95):
-        x, y, a = rng.uniform(2, 30), rng.uniform(2, 30), rng.uniform(0, 6.3)
-        pts = [(x, y)]
-        for _ in range(7): a += rng.normal() * .7; x += 2 * math.cos(a); y += 2 * math.sin(a); pts.append((x, y))
-        d.line(pts, ('#b9793a', '#d29a55', '#94582a')[rng.integers(3)])
-    for _ in range(26):
-        x, y = rng.integers(2, 29, 2)
-        d.rectangle([x, y, x + 1, y + 1], ('#7ea04c', '#d2691f', '#b24b32', '#5c7a35')[rng.integers(4)])
-    save('noodles', im)
-    for name, c, dark in (('raw', '#e9ddd6', '#b9a9a6'), ('grilled', '#b5602f', '#5a2614')):
-        im = Image.new('RGBA', (32, 32))
-        d = ImageDraw.Draw(im)
-        for x in (8, 24):
-            d.polygon([(x, 1), (x - 6, 9), (x - 4, 10), (x - 4, 20), (x + 4, 20), (x + 4, 10), (x + 6, 9)], c, dark)
-            for i in range(-3, 4, 2): d.line([x + i, 20, x + i * 1.4, 28], c, 1)
-            if name == 'grilled':
-                for y in (11, 14, 17): d.line([x - 3, y, x + 3, y - 1], dark)
-        save('squid_' + name, im)
-    for name, a, b in (('raw', '#e9cfa8', '#d0a98a'), ('fried', '#c0732a', '#7e431a')):
-        im = Image.new('RGBA', (32, 32))
-        d = ImageDraw.Draw(im)
-        for x, y in ((3, 3), (13, 2), (22, 5), (4, 13), (14, 12), (23, 15), (3, 22), (12, 22), (21, 24)):
-            d.ellipse([x, y, x + 8, y + 7], a, b)
-            d.point([(x + 2, y + 2), (x + 4, y + 4), (x + 5, y + 2)], '#f0bd6c' if name == 'fried' else '#f5e6cc')
-        save('chicken_' + name, im)
-    im = Image.new('RGB', (32, 32), '#2c2a29')
-    d = ImageDraw.Draw(im)
-    for i in range(0, 32, 4): d.line([0, i, 31, i], '#76706a'); d.line([i, 0, i, 31], '#55504c')
-    save('grate', im)
     # Skin and body of the big drum.
     im = Image.new('RGBA', (32, 32))
     d = ImageDraw.Draw(im)
@@ -554,67 +493,6 @@ def staff():
     block('tube_rack', '打ち上げ筒の列', 'Row of Launch Tubes', m)
 
 
-def appliances():
-    def stand(particle, c, layer=None):
-        m = Model(particle, layer)
-        skirt(m, c, 9)
-        return m.box([0, 9, 0], [16, 10, 16], 'steel')
-
-    # Hand-cranked ice shaver: wheel on the side, ice block under the clamp, bowl below, syrup bottles beside it.
-    for look in ('empty', 'ice', 'shaved'):
-        m = stand('blue_enamel', 'blue', 'cutout')
-        m.box([4, 10, 7], [6, 22, 10], 'blue_enamel').box([4, 21, 4], [12, 23.5, 10], 'blue_enamel').box([4, 16, 3.5], [12, 17, 10], 'blue_enamel')
-        m.box([7.3, 18.6 if look != 'empty' else 17.4, 6], [8.7, 21, 7.4], 'steel').box([3, 10, 3], [13, 10.8, 11], 'blue_enamel')
-        m.box([2.8, 17.5, 4], [3.6, 24.5, 11], 'red_enamel').box([2, 23, 9.6], [2.8, 24, 10.6], 'black').box([3, 20.5, 7], [4, 21.5, 8], 'gold')
-        if look != 'empty': m.box([5.5, 17, 4.2], [10.5, 19.6 if look == 'ice' else 18.2, 9.2], 'ice')
-        m.box([5.7, 10.8, 4], [10.3, 12.4, 8.6], 'white_enamel')
-        if look != 'empty': m.box([6, 12.4, 4.3], [10, 13.3 if look == 'ice' else 14.4, 8.3], 'snow')
-        if look == 'shaved': m.box([7, 14.4, 5.3], [9, 15.6, 7.3], 'snow')
-        for i, c in enumerate(('red_enamel', 'green_net', 'yellow', 'blue_enamel')): m.box([13.3, 10, 2 + 3 * i], [15.3, 14, 4 + 3 * i], c).box([13.8, 14, 2.5 + 3 * i], [14.8, 15.5, 3.5 + 3 * i], 'white_enamel')
-        m.save('shaved_ice_machine_' + look)
-    cooker('shaved_ice_machine', 'かき氷機', 'Shaved Ice Machine', ['empty', 'ice', 'ice', 'shaved', 'shaved'])
-    for look in ('empty', 'wet', 'half', 'done'):
-        m = stand('dark_steel', 'red').box([.8, 10, 1], [15.2, 12.6, 15], 'dark_steel').box([1.4, 12.6, 1.6], [14.6, 13.2, 14.4], {'*': 'dark_steel', 'up': 'takoyaki_' + look}, {'up': FULL})
-        for x in (3, 7.2, 11.4): m.box([x, 10.8, .4], [x + 1.6, 12, 1], 'red_enamel')
-        if look in ('half', 'done'):
-            for i in range(16): x, z = 1.4 + 3.3 * (i % 4) + .75, 1.6 + 3.2 * (i // 4) + .7; m.box([x, 13.2, z], [x + 1.8, 14.1, z + 1.8], {'*': 'takoyaki_' + look}, [i % 4 * 4 + 1, i // 4 * 4 + 1, i % 4 * 4 + 3, i // 4 * 4 + 3])
-        m.save('takoyaki_griddle_' + look)
-    cooker('takoyaki_griddle', 'たこ焼き器', 'Takoyaki Griddle', ['empty', 'wet', 'wet', 'wet', 'half', 'half', 'half', 'done'])
-    for look in ('empty', 'meat', 'noodles', 'mixed'):
-        m = stand('dark_steel', 'red', 'cutout').box([.3, 10, .8], [15.7, 12.4, 15.2], 'dark_steel')
-        for a, b in (([.3, 12.4, 14.4], [15.7, 14, 15.2]), ([.3, 12.4, .8], [1, 13.6, 14.4]), ([15, 12.4, .8], [15.7, 13.6, 14.4])): m.box(a, b, 'steel')
-        if look == 'meat':
-            for i, (x, z) in enumerate(((3, 4), (7, 3), (10.5, 6), (4.5, 8.5), (8, 10))): m.box([x, 12.4, z], [x + 2.8, 12.9, z + 2.2], 'meat' if i % 2 else 'orange')
-        elif look != 'empty':
-            m.box([2, 12.4, 2.4], [14, 13.6, 13], 'noodles', {f: [0, 0, 16, 2] for f in FACES[:4]} | {'up': FULL}).box([4, 13.6, 4.4], [12, 14.6, 11], 'noodles', {f: [0, 4, 12, 6] for f in FACES[:4]} | {'up': [3, 3, 13, 13]})
-        if look == 'mixed': m.box([6, 14.6, 6], [10, 15.2, 9.6], 'red_enamel')
-        m.box([11.5, 13.4, 3], [14.2, 13.8, 5.6], 'steel', rot=dict(origin=[12, 13, 4], axis='z', angle=22.5)).box([12.5, 13.6, 1.4], [13.3, 14.4, 3], 'pale_wood')
-        m.save('yakisoba_griddle_' + look)
-    cooker('yakisoba_griddle', '焼きそばの鉄板', 'Yakisoba Griddle', ['empty', 'meat', 'meat', 'noodles', 'noodles', 'noodles', 'mixed', 'mixed', 'mixed'])
-    for look in ('empty', 'raw', 'grilled'):
-        m = stand('dark_steel', 'blue', 'cutout').box([.6, 10, 1], [15.4, 13, 15], {'*': 'dark_steel', 'up': 'grate'}, {'up': FULL})
-        if look != 'empty':
-            m.box([1.2, 13.3, 2], [14.8, 13.3, 14], 'squid_' + look, FULL, ['up', 'down']).box([1.2, 13.7, 2], [14.8, 13.7, 14], 'squid_' + look, FULL, ['up', 'down'])
-            for x in (4.6, 11.4): m.box([x - .25, 13.4, 0], [x + .25, 13.7, 13], 'pale_wood')
-        m.save('squid_grill_' + look)
-    cooker('squid_grill', 'いか焼き台', 'Squid Grill', ['empty', 'raw', 'raw', 'grilled', 'grilled', 'grilled', 'grilled'])
-    for look in ('empty', 'raw', 'fried', 'up'):
-        m = stand('steel', 'red', 'cutout')
-        for a, b in (([1, 10, 1], [15, 14, 2]), ([1, 10, 14], [15, 14, 15]), ([1, 10, 2], [2, 14, 14]), ([14, 10, 2], [15, 14, 14])): m.box(a, b, 'steel')
-        m.box([2, 10, 2], [14, 12.6, 14], 'oil')
-        y = 14.4 if look == 'up' else 12.7
-        if look != 'empty': m.box([2.4, y, 2.4], [13.6, y, 13.6], 'chicken_' + ('raw' if look == 'raw' else 'fried'), FULL, ['up', 'down']).box([2.8, y + .7, 2.8], [13.2, y + .7, 13.2], 'chicken_' + ('raw' if look == 'raw' else 'fried'), [16, 0, 0, 16], ['up', 'down'])
-        if look == 'up':
-            for a, b in (([2.2, 14, 2.2], [13.8, 14.3, 2.6]), ([2.2, 14, 13.4], [13.8, 14.3, 13.8]), ([2.2, 14, 2.6], [2.6, 14.3, 13.4]), ([13.4, 14, 2.6], [13.8, 14.3, 13.4])): m.box(a, b, 'dark_steel')
-        m.box([7.4, 14, -.6], [8.6, 14.6, 2.4], 'black')
-        m.save('karaage_fryer_' + look)
-    cooker('karaage_fryer', '唐揚げのフライヤー', 'Karaage Fryer', ['empty', 'raw', 'raw', 'fried', 'fried', 'up'])
-
-
-def cooker(name, ja, en, looks):
-    block(name, ja, en, variants={f'step={i}': name + '_' + looks[min(i, len(looks) - 1)] for i in range(9)}, item=name + '_' + looks[-1])
-
-
 def games():
     # Tank: floor and water everywhere, a wall only where no other tank follows.
     name = 'goldfish_tank'
@@ -641,73 +519,6 @@ def games():
     block('prize_shelf', '射的の景品棚', 'Prize Shelf', m)
 
 
-DISHES = {}
-
-
-def dish(name, ja, en, build):
-    for e in range(3):
-        build(e).save(f'{name}_{e}')
-    block(name, ja, en, variants={f'eaten={e}': f'{name}_{e}' for e in range(3)}, item=name + '_0')
-    DISHES[name] = 1
-
-
-def served():
-    def tray(m, x0=2.5, z0=4.5, x1=13.5, z1=11.5, h=2.2):
-        m.box([x0, 0, z0], [x1, .5, z1], 'tray')
-        for a, b in (([x0, .5, z0], [x1, h, z0 + .4]), ([x0, .5, z1 - .4], [x1, h, z1]), ([x0, .5, z0 + .4], [x0 + .4, h, z1 - .4]), ([x1 - .4, .5, z0 + .4], [x1, h, z1 - .4])): m.box(a, b, 'tray')
-        return m
-
-    def tako(e):
-        m = tray(Model('takoyaki_done'))
-        for i in range(6 - 2 * e):
-            x, z = 4.9 + 3.1 * (i // 2), 6.4 + 3.2 * (i % 2)
-            ball = {'*': 'takoyaki_ball_side', 'up': 'takoyaki_ball_top'}
-            m.box([x - 1.3, .8, z - 1.0], [x + 1.3, 2.8, z + 1.0], ball, FULL).box([x - 1.0, .5, z - 1.3], [x + 1.0, 2.8, z + 1.3], ball, FULL).box([x - 1, 2.8, z - 1], [x + 1, 3.2, z + 1], ball, dict(up=FULL, north=[0, 0, 16, 3], south=[0, 0, 16, 3], east=[0, 0, 16, 3], west=[0, 0, 16, 3]))
-        return m.box([11.6, 1.2, 4], [11.9, 1.5, 9.5], 'pale_wood', rot=dict(origin=[11.7, 1.4, 6], axis='x', angle=22.5))
-    dish('takoyaki', 'たこ焼き', 'Takoyaki', tako)
-
-    def soba(e):
-        m = tray(Model('noodles'))
-        for i, (r, y0, y1) in enumerate(((0, .5, 2), (1.1, 2, 3.2), (2.4, 3.2, 4))[:3 - e]):
-            m.box([3 + r, y0, 5 + r * .7], [13 - r, y1, 11 - r * .7], 'noodles', {f: [1, i * 4, 12, i * 4 + 2] for f in FACES[:4]} | {'up': [1 + i, 2, 14 - i, 11]})
-        top = (4, 3.2, 2)[e]
-        m.box([10.2 - e * .1, top, 7], [11.6, top + .5, 8.6], 'red_ginger')
-        for z in (3.6, 4.1): m.box([3, 2.3, z], [13, 2.55, z + .25], 'pale_wood')
-        return m
-    dish('yakisoba', '焼きそば', 'Yakisoba', soba)
-
-    def ika(e):
-        m = tray(Model('squid_grilled', 'cutout'), 1.5, 4.5, 14.5, 11.5, 1.2)
-        # The squid lies along the tray, its picture turned by a quarter.
-        end = 13.6 - 3.4 * e
-        for y in (1.1, 1.6): m.parts.append({'from': [2.2, y, 5], 'to': [end, y, 11], 'faces': {f: dict(texture='#squid_grilled', uv=[1, 14 - (end - 2.2) * 1.2, 7, 14.4] if f == 'up' else [1, 14.4, 7, 14 - (end - 2.2) * 1.2], rotation=90) for f in ('up', 'down')}})
-        m.tex['squid_grilled'] = ident('block/fair/squid_grilled')
-        return m.box([.4, 1.2, 7.85], [end - 1, 1.5, 8.15], 'pale_wood')
-    dish('ikayaki', 'いか焼き', 'Grilled Squid', ika)
-
-    def kara(e):
-        m = Model('fried').box([5, 0, 5], [11, 1, 11], 'foam')
-        for a, b in (([4.6, 1, 4.6], [11.4, 5, 5]), ([4.6, 1, 11], [11.4, 5, 11.4]), ([4.6, 1, 5], [5, 5, 11]), ([11, 1, 5], [11.4, 5, 11])): m.box(a, b, 'red_white', [0, 2, 16, 12])
-        for x, y, z in ((5.2, 3, 5.3), (8.1, 3.2, 5.6), (5.5, 2.8, 8), (8.2, 3.1, 8.2), (6.6, 5.4, 6.7))[:5 - 2 * e]: m.box([x, y, z], [x + 2.7, y + 2.5, z + 2.6], 'fried').box([x + .4, y + 2.5, z + .5], [x + 2.2, y + 3, z + 2], 'fried')
-        return m.box([9.9, 4, 9.9], [10.2, 8.4 , 10.2], 'pale_wood') if e < 2 else m
-    dish('karaage', '唐揚げ', 'Karaage', kara)
-    for f, ja, en in (('strawberry', 'いちご', 'Strawberry'), ('melon', 'メロン', 'Melon'), ('lemon', 'レモン', 'Lemon'), ('blue', 'ブルーハワイ', 'Blue Hawaii')):
-        def ice(e):
-            m = Model('syrup_' + f).box([6, 0, 6], [10, 1.5, 10], 'foam').box([5.5, 1.5, 5.5], [10.5, 3, 10.5], 'foam').box([5, 3, 5], [11, 4.4, 11], 'foam').box([4.95, 3.5, 4.95], [11.05, 3.9, 11.05], 'blue_enamel')
-            for r, y0, y1, t in ((2.7, 4.4, 5.6, 'snow'), (2.2, 5.6, 7, 'syrup_' + f), (1.3, 7, 8.4, 'syrup_' + f), (.6, 8.4, 9.2, 'syrup_' + f))[:4 - e if e < 2 else 1]: m.box([8 - r, y0, 8 - r], [8 + r, y1, 8 + r], t)
-            if e == 2: m.box([6.4, 5.6, 6.4], [9.6, 5.8, 9.6], 'syrup_' + f)
-            return m.box([9.4, 4.4, 8.6], [9.8, 10.4, 9], 'red_enamel', rot=dict(origin=[9.6, 4.4, 8.8], axis='z', angle=-22.5))
-        dish('shaved_ice_' + f, f'かき氷（{ja}）', f'Shaved Ice ({en})', ice)
-
-    def soda(e):
-        m = Model('vinyl', 'translucent').box([6.4, .4, 6.4], [9.6, (7, 4.6, 2.2)[e], 9.6], 'vinyl')
-        m.box([6.1, 0, 6.1], [9.9, 7.4, 9.9], 'glass').box([6.9, 7.4, 6.9], [9.1, 10.2, 9.1], 'glass').box([6.6, 10.2, 6.6], [9.4, 11.6, 9.4], 'blue_enamel')
-        return m.box([7.5, 7.6, 7.5], [8.5, 8.6, 8.5], 'ice')
-    dish('ramune', 'ラムネ', 'Ramune', soda)
-
-
-# ---- items ----
-
 def art(name, paint, handheld=False, head=False):
     """Paints on 16 pixels and draws the dark outline that the other items have."""
     im = Image.new('RGBA', (16, 16))
@@ -729,78 +540,6 @@ def art(name, paint, handheld=False, head=False):
 
 def items():
     say = lambda name, ja, en: names.__setitem__(f'item.{NS}.{name}', (ja, en))
-    for name, c, light, ja, en in (('strawberry', '#e23b4e', '#ff8d96', 'いちご', 'Strawberry'), ('melon', '#4fb551', '#a5e58c', 'メロン', 'Melon'), ('lemon', '#eec22e', '#fff08c', 'レモン', 'Lemon'), ('blue', '#2f86dc', '#93d3ff', 'ブルーハワイ', 'Blue Hawaii')):
-        def ice(d):
-            d.polygon([(2, 9), (13, 9), (10, 14), (5, 14)], '#f1f5f6'); d.line([(3, 10), (12, 10)], '#5a9fd0'); d.line([(5, 13), (10, 13)], '#cfdbe0')
-            d.ellipse([3, 3, 12, 11], '#f4f9fc'); d.rectangle([2, 9, 13, 9], '#d5e4ec')
-            d.polygon([(7, 1), (8, 1), (12, 6), (10, 7), (9, 6), (7, 8), (5, 6), (3, 7), (4, 4)], c); d.line([(6, 3), (5, 5)], light); d.point([(8, 3), (9, 5)], light)
-            d.line([(12, 1), (10, 5)], RED)
-        art('shaved_ice_' + name, ice); say('shaved_ice_' + name, f'かき氷（{ja}）', f'Shaved Ice ({en})')
-
-    def tray(d): d.polygon([(1, 8), (14, 8), (12, 13), (3, 13)], '#e9ddbc'); d.line([(3, 12), (12, 12)], '#c9b88c')
-
-    def tako(d):
-        tray(d)
-        for x, y in ((3, 6), (7, 6), (11, 6), (5, 3), (9, 3)):
-            d.ellipse([x - 2, y - 1, x + 2, y + 3], '#a5602a'); d.line([x - 1, y, x + 1, y], '#5a2d18'); d.point((x, y), '#7da044'); d.point((x - 1, y + 1), '#e0a35c')
-        d.line([(12, 0), (13, 4)], '#e8cf9a')
-    art('takoyaki', tako); say('takoyaki', 'たこ焼き', 'Takoyaki')
-
-    def soba(d):
-        tray(d); d.ellipse([2, 3, 13, 10], '#a8662f')
-        for i in range(5): d.arc([1 + i * 2, 3 + i % 2, 7 + i * 2, 9], 180, 350, '#d99b52')
-        d.point([(5, 5), (10, 7)], '#7da044'); d.point([(8, 6), (4, 7)], '#d2691f'); d.rectangle([7, 3, 9, 4], '#d8344a')
-    art('yakisoba', soba); say('yakisoba', '焼きそば', 'Yakisoba')
-
-    def squid(body, dark, stick):
-        def f(d):
-            if stick: d.line([(1, 14), (5, 10)], '#d9bd84', 1)
-            d.polygon([(14, 1), (9, 2), (12, 3), (6, 8), (8, 10), (13, 4), (14, 6)], body)
-            for a, b in (((6, 8), (2, 9)), ((7, 9), (4, 12)), ((8, 10), (7, 14))): d.line([a, b], body)
-            for p in (((9, 5), (11, 7)), ((8, 7), (9, 8))): d.line(p, dark)
-            d.point((7, 9), '#231a1a')
-        return f
-    art('ikayaki', squid('#bd6731', '#6d2f17', True), True); say('ikayaki', 'いか焼き', 'Grilled Squid')
-    art('squid', squid('#efe2dc', '#cdb1ad', False)); say('squid', 'いか', 'Raw Squid')
-
-    def octo(d):
-        d.ellipse([4, 1, 11, 8], '#c9544a'); d.point([(5, 3), (6, 2)], '#ee9b8c'); d.point([(6, 6), (9, 6)], '#1f1616')
-        for pts in (((5, 8), (2, 10), (3, 13)), ((7, 8), (6, 11), (7, 14)), ((9, 8), (10, 11), (9, 14)), ((10, 8), (13, 10), (12, 13))): d.line(pts, '#b8443e', 2)
-        d.point([(3, 12), (7, 12), (10, 12), (12, 11)], '#f0b7a8')
-    art('octopus', octo); say('octopus', 'たこ', 'Raw Octopus')
-
-    def chicken(d):
-        d.polygon([(3, 7), (12, 7), (10, 14), (5, 14)], '#f3ead8')
-        for x in (4, 8): d.line([(x + 1, 8), (x + 1, 13)], RED)
-        for x, y in ((3, 4), (8, 3), (6, 1), (10, 5), (5, 5)): d.ellipse([x, y, x + 4, y + 4], '#b86a28'); d.point([(x + 1, y + 1), (x + 3, y + 2)], '#e8a953')
-    art('karaage', chicken); say('karaage', '唐揚げ', 'Karaage')
-
-    def frank(d):
-        d.line([(1, 14), (5, 10)], '#d9bd84'); d.line([(5, 10), (12, 3)], '#a83a26', 4); d.line([(6, 8), (11, 3)], '#d86a4a')
-        d.line([(7, 10), (9, 7), (10, 8), (12, 5)], '#efc337')
-    art('frankfurter', frank, True); say('frankfurter', 'フランクフルト', 'Frankfurter')
-
-    def apple(d): d.line([(2, 14), (7, 9)], '#e8dcc0'); d.ellipse([5, 2, 13, 10], '#c81f2a'); d.ellipse([7, 3, 9, 5], '#ff8d8a'); d.point((7, 4), '#ffffff'); d.line([(11, 8), (12, 6)], '#861019')
-    art('candy_apple', apple, True); say('candy_apple', 'りんご飴', 'Candy Apple')
-
-    def cotton(d):
-        d.line([(3, 14), (7, 9)], '#e8dcc0')
-        for b, c in (((4, 3, 11, 10), '#f7bdd2'), ((7, 1, 13, 7), '#fbd6e3'), ((3, 5, 7, 9), '#f0a3c0'), ((9, 5, 13, 9), '#f4b2ca')): d.ellipse(b, c)
-        d.point([(9, 3), (6, 5), (10, 6)], '#ffffff')
-    art('cotton_candy', cotton, True); say('cotton_candy', '綿あめ', 'Cotton Candy')
-
-    def ramune(d):
-        d.rectangle([6, 6, 10, 14], '#7cc8dc'); d.rectangle([7, 3, 9, 6], '#7cc8dc'); d.rectangle([6, 1, 10, 2], '#3a77c0'); d.line([(7, 7), (7, 13)], '#d6f2f7'); d.rectangle([6, 9, 10, 11], '#f3f3ee'); d.point([(8, 10)], RED); d.point((8, 5), '#e8fbff')
-    art('ramune', ramune); say('ramune', 'ラムネ', 'Ramune')
-
-    def noodle(d):
-        d.ellipse([2, 4, 13, 13], '#e9c778')
-        for i in range(5): d.arc([2 + i, 4 + i, 13 - i, 13 - i % 2], 20 + 60 * i, 260 + 60 * i, '#c79a48' if i % 2 else '#f6dfa0')
-    art('noodles', noodle); say('noodles', '焼きそば用の麺', 'Yakisoba Noodles')
-
-    def bowl(d): d.ellipse([2, 4, 13, 9], '#f0dfae'); d.polygon([(2, 7), (13, 7), (10, 13), (5, 13)], '#b9c2c6'); d.ellipse([3, 4, 12, 8], '#f0dfae'); d.point([(5, 5), (6, 5)], '#fff7dc'); d.line([(9, 5), (13, 1)], '#d9bd84', 1); d.line([(6, 12), (9, 12)], '#8e989d')
-    art('batter', bowl); say('batter', '粉物の生地', 'Batter')
-
     def poi(d):
         d.line([(1, 14), (5, 10)], '#d64a5e', 2); d.ellipse([4, 1, 14, 11], '#d64a5e'); d.ellipse([5, 2, 13, 10], '#fbf7ec'); d.point([(8, 4), (10, 7), (7, 7), (11, 5)], '#e6dfcc')
     art('poi', poi, True); say('poi', 'ポイ', 'Paper Scoop')
@@ -902,11 +641,11 @@ def recipes():
     craft('stall_post', ['N', 'N', 'N'], 4, N='iron_nugget')
     for c in ('red', 'blue'): craft(f'{c}_stall_counter', ['SSS', 'CPC'], 3, S=slabs, C=c + '_carpet', P=planks)
     craft('wooden_stall_counter', ['SSS', 'T T', 'SSS'], 3, S=slabs, T='stick')
-    craft('candy_apple_stand', ['AAA', 'SSS'], 1, A=ident('candy_apple'), S=slabs)
-    craft('cotton_candy_rack', ['TTT', 'CCC', 'S S'], 1, T='stick', C=ident('cotton_candy'), S=slabs)
+    craft('candy_apple_stand', ['AAA', 'SSS'], 1, A=food('candy_apple'), S=slabs)
+    craft('cotton_candy_rack', ['TTT', 'CCC', 'S S'], 1, T='stick', C=food('cotton_candy'), S=slabs)
     craft('mask_rack', ['PPP', 'PDP', 'SSS'], 1, P='paper', D='red_dye', S=slabs)
     craft('pinwheel_rack', ['WWW', 'S S', 'S S'], 1, W=ident('pinwheel'), S='stick')
-    craft('ramune_tub', ['RRR', 'NIN', 'NNN'], 1, R=ident('ramune'), I='ice', N='iron_nugget')
+    craft('ramune_tub', ['RRR', 'NIN', 'NNN'], 1, R=food('ramune'), I='ice', N='iron_nugget')
     craft('taiko', ['LPL', 'PNP', 'S S'], 1, L='leather', P=planks, N='note_block', S='stick')
     craft('yagura_post', ['RWR'], 6, R='red_dye', W='#minecraft:logs'); craft('yagura_railing', ['SSS', 'SRS'], 6, S='stick', R='red_dye')
     craft('festival_bench', ['CCC', 'SSS'], 3, C='red_carpet', S=slabs); craft('spectator_bench', ['SSS', 'N N'], 3, S=slabs, N='iron_nugget')
@@ -916,27 +655,18 @@ def recipes():
     craft('loudspeaker', ['INI', ' R ', ' I '], 1, I='iron_ingot', N='note_block', R='redstone'); craft('generator', ['III', 'RFR', 'III'], 1, I='iron_ingot', R='redstone', F='furnace')
     craft('gas_cylinder', [' N ', 'ICI', 'III'], 1, N='iron_nugget', I='iron_ingot', C='coal'); craft('cooler_box', ['WWW', 'BIB', 'BBB'], 1, W='white_dye', B='blue_dye', I='ice')
     craft('fire_buckets', ['WWW', 'SRS'], 1, W='water_bucket', S=slabs, R='red_dye'); craft('tube_rack', ['PPP', 'IGI', 'SSS'], 2, P='paper', I='iron_nugget', G='gunpowder', S=slabs)
-    craft('shaved_ice_machine', ['III', 'IS ', 'BBB'], 1, I='iron_ingot', S='shears', B='blue_carpet')
-    craft('takoyaki_griddle', ['CCC', 'IFI', 'RRR'], 1, C='copper_ingot', I='iron_ingot', F='campfire', R='red_carpet')
-    craft('yakisoba_griddle', ['III', 'IFI', 'RRR'], 1, I='iron_ingot', F='campfire', R='red_carpet')
-    craft('squid_grill', ['BBB', 'IFI', 'CCC'], 1, B='iron_bars', I='iron_ingot', F='campfire', C='blue_carpet')
-    craft('karaage_fryer', ['I I', 'IUI', 'RFR'], 1, I='iron_ingot', U='cauldron', F='campfire', R='red_carpet')
     craft('goldfish_tank', ['B B', 'BWB'], 2, B='light_blue_dye', W='water_bucket'); craft('goldfish_bowl', ['G G', 'GWG', 'GGG'], 1, G='glass_pane', W='water_bucket')
     craft('prize_shelf', ['  C', ' CS', 'CSS'], 2, C='red_carpet', S=slabs)
     craft('poi', [' P', 'S '], 1, P='paper', S='stick'); craft('cork_rifle', ['  N', ' N ', 'WS '], 1, N='iron_nugget', W=planks, S='string'); craft('cork', ['LL'], 12, L='#minecraft:logs')
     craft('pinwheel', ['PDP', ' S '], 1, P='paper', D='red_dye', S='stick'); craft('festival_fan', ['P', 'B'], 1, P='paper', B='bamboo')
     for k, dye in (('fox', 'white'), ('hyottoko', 'brown'), ('oni', 'red')): craft(k + '_mask', ['PPP', 'PDP', ' S '], 1, P='paper', D=dye + '_dye', S='string')
     craft('remote_igniter', ['ERE', 'IBI', 'III'], 1, E='ender_pearl', R='redstone_torch', I='iron_ingot', B='stone_button')
-    mix('batter', 3, 'wheat', 'wheat', 'egg'); mix('noodles', 3, 'wheat', 'wheat', 'wheat', 'egg')
-    mix('candy_apple', 1, 'apple', 'sugar', 'sugar', 'stick'); mix('cotton_candy', 2, 'sugar', 'sugar', 'sugar', 'stick'); mix('frankfurter', 1, 'cooked_porkchop', 'stick')
-    craft('ramune', ['S', 'P', 'G'], 1, S='sugar', P='potion', G='glass_bottle')
 
 
 def data():
     survive = [dict(condition='minecraft:survives_explosion')]
     for n in loot:
         cond = list(survive)
-        if n in DISHES: cond.append(dict(condition='minecraft:block_state_property', block=ident(n), properties=dict(eaten='0')))
         if n.endswith('_nobori'): cond.append(dict(condition='minecraft:block_state_property', block=ident(n), properties=dict(half='lower')))
         put(D / 'loot_table/blocks' / f'{n}.json', dict(type='minecraft:block', pools=[dict(rolls=1, entries=[dict(type='minecraft:item', name=ident(n))], conditions=cond)]))
     def pick(entries, rolls=1):
@@ -948,24 +678,19 @@ def data():
             out.append(entry)
         return dict(rolls=rolls, entries=out)
     put(D / 'loot_table/gameplay/shooting_prizes.json', dict(type='minecraft:chest', pools=[pick([
-        (ident('ramune'), 12), (ident('cotton_candy'), 10), ('cookie', 12), (ident('pinwheel'), 12), (ident('festival_fan'), 10), (ident('fox_mask'), 6), (ident('hyottoko_mask'), 5), (ident('oni_mask'), 5),
+        (food('ramune'), 12), (food('cotton_candy'), 10), ('cookie', 12), (ident('pinwheel'), 12), (ident('festival_fan'), 10), (ident('fox_mask'), 6), (ident('hyottoko_mask'), 5), (ident('oni_mask'), 5),
         (ident('senko'), 10), (ident('susuki'), 10), ('emerald', 6), ('gold_ingot', 5), ('name_tag', 2), ('music_disc_cat', 1), ('diamond', 1), ('red_wool', 5), (ident('goldfish_bowl'), 4)])]))
     shells = [ident(n) for n in ('shiragiku', 'peony', 'nishiki', 'senrin', 'palm', 'saturn', 'kaleidoscope', 'golden_weep', 'double_core', 'smile')]
     put(D / 'loot_table/chests/launch_stores.json', dict(type='minecraft:chest', pools=[pick([(s, 1, (1, 4)) for s in shells], dict(type='minecraft:uniform', min=4, max=7)),
         pick([('gunpowder', 4, (4, 12)), ('paper', 4, (6, 18)), (ident('tiger_tail'), 2, (1, 3)), (ident('star_bouquet'), 2, (1, 3)), (ident('fountain'), 3, (2, 5)), (ident('gauge'), 1), (ident('remote_igniter'), 1)], 4)]))
-    put(D / 'loot_table/gameplay/squid.json', dict(type='minecraft:entity', pools=[pick([(ident('squid'), 1, (1, 2))])]))
-    put(D / 'loot_table/gameplay/octopus.json', dict(type='minecraft:fishing', pools=[dict(pick([(ident('octopus'), 2), (ident('squid'), 1)]), conditions=[dict(condition='minecraft:random_chance', chance=.12)])]))
-    for name, tables in (('squid', ['entities/squid']), ('octopus', ['gameplay/fishing'])):
-        put(D / 'loot_modifiers' / f'{name}.json', dict(type='neoforge:add_table', conditions=[dict(condition='neoforge:loot_table_id', loot_table_id='minecraft:' + t) for t in tables], table=ident('gameplay/' + name)))
-    put(BASE / 'data/neoforge/loot_modifiers/global_loot_modifiers.json', dict(replace=False, entries=[ident('squid'), ident('octopus')]))
     put(BASE / 'data/minecraft/tags/point_of_interest_type/acquirable_job_site.json', dict(values=[ident(j[0]) for j in JOBS]))
     put(D / 'tags/worldgen/structure/holds_festivals.json', dict(values=['#minecraft:village'] + [dict(id='japanese_hot_springs:' + t, required=False) for t in ('onsen_town', 'hillside_town', 'river_town')]))
     put(D / 'tags/worldgen/biome/has_structure/fireworks_venue.json', dict(values=['minecraft:' + b for b in ('plains', 'sunflower_plains', 'meadow', 'savanna', 'snowy_plains', 'forest', 'flower_forest', 'birch_forest', 'old_growth_birch_forest', 'cherry_grove', 'taiga', 'snowy_taiga', 'savanna_plateau')]))
     put(D / 'worldgen/structure/fireworks_venue.json', dict(type=ident('fireworks_venue'), biomes='#' + ident('has_structure/fireworks_venue'), step='top_layer_modification', terrain_adaptation='beard_thin', spawn_overrides=dict(monster=dict(bounding_box='piece', spawns=[]))))
     put(D / 'worldgen/structure_set/fireworks_venue.json', dict(structures=[dict(structure=ident('fireworks_venue'), weight=1)],
         placement=dict(type='minecraft:random_spread', salt=508271093, spacing=64, separation=32, exclusion_zone=dict(other_set='minecraft:villages', chunk_count=8))))
-    metal = [n for n in loot if n in ('stall_post', 'floodlight', 'ramune_tub', 'spectator_bench', 'trash_bins', 'barricade', 'loudspeaker', 'generator', 'gas_cylinder', 'fire_buckets', 'shaved_ice_machine', 'takoyaki_griddle', 'yakisoba_griddle', 'squid_grill', 'karaage_fryer')]
-    for tool, extra in (('axe', [n for n in loot if n not in metal and n not in DISHES]), ('pickaxe', metal)):
+    metal = [n for n in loot if n in ('stall_post', 'floodlight', 'ramune_tub', 'spectator_bench', 'trash_bins', 'barricade', 'loudspeaker', 'generator', 'gas_cylinder', 'fire_buckets')]
+    for tool, extra in (('axe', [n for n in loot if n not in metal]), ('pickaxe', metal)):
         path = BASE / f'data/minecraft/tags/block/mineable/{tool}.json'
         old = json.loads(path.read_text())['values'] if path.exists() else []
         put(path, dict(values=old + [ident(n) for n in extra if ident(n) not in old]))
@@ -978,22 +703,12 @@ TEXT = {
  f'commands.{NS}.hold': ('祭りの屋台を%s軒出しました', 'Set up a festival with %s stalls'),
  f'commands.{NS}.show': ('%s, %s の会場で花火を打ち上げました', 'Fired a show at the ground at %s, %s'),
  f'commands.{NS}.none': ('近くに花火大会の会場がありません', 'There is no launch ground nearby'),
- 'cook': dict(set_down=('スニーク＋右クリックで置く', 'Sneak + right-click to set it down'), add=('%s を入れる', 'Add %s'), wait=('火が通るのを待っています', 'Cooking. Wait a moment'), take=('できあがり。右クリックで受け取る', 'Ready. Right-click to take it'), crank=('ハンドルを回して氷を削る（右クリック）', 'Turn the crank to shave the ice (right-click)'),
-    quarter=('千枚通しで90度返す（右クリック）', 'Turn the balls a quarter (right-click)'), turn=('くるりと返して丸くする（右クリック）', 'Turn them over into balls (right-click)'), stir=('ヘラで炒める（右クリック）', 'Stir with the spatulas (right-click)'),
-    flip=('裏返す（右クリック）', 'Flip it (right-click)'), sauce=('しょうゆだれを塗る（右クリック）', 'Brush on the soy sauce (right-click)'), lift=('油から上げて空気に触れさせる（右クリック）', 'Lift them out of the oil for a moment (right-click)')),
  'fish': dict(how=('ポイを手に持ち、水面を狙って右クリックを押し続けます。金魚の下で離すとすくえます', 'Hold a paper scoop and keep right-click pressed over the water. Let go under a fish'), torn=('ポイの紙が破れた！', 'The paper tore!'), missed=('逃げられた', 'It got away'), caught=('%sをすくった！', 'You scooped a %s!')),
  'shooting': dict(how=('コルク銃で景品を撃ち落とします。上の角を狙うと倒れやすくなります', 'Knock the prizes off with a cork rifle. Aim for the top'), won=('%sを落とした！', 'You won: %s'), wobble=('ぐらついた。もう一発！', 'It wobbles. Once more!'), empty=('コルク弾がありません', 'No corks left')),
  'igniter': dict(linked=('登録しました（%s台）', 'Linked (%s)'), unlinked=('登録を外しました（残り%s台）', 'Unlinked (%s left)'), full=('登録できるのは%s台までです', 'It holds up to %s launchers'), empty=('スニークしながら打ち上げ台を右クリックして登録してください', 'Sneak and right-click a launcher to link it'),
     elsewhere=('登録した台は別のディメンションにあります', 'The linked launchers are in another dimension'), fire=('%s台に点火の合図を送りました', 'Signal sent to %s launchers'), together=('打つ間隔: 同時', 'Interval: all at once'), gap=('打つ間隔: %s秒', 'Interval: %s s'), links=('登録: %s台', 'Linked: %s'),
     **{'tip.0': ('スニーク＋右クリック（打ち上げ台）で登録・解除', 'Sneak + right-click a launcher to link or unlink it'), 'tip.1': ('右クリックで点火。どれだけ離れていても届きます', 'Right-click to fire, from any distance'), 'tip.2': ('スニーク＋右クリック（空中）で打つ間隔を変更', 'Sneak + right-click the air to change the interval')}),
- 'works': dict(shaved_ice=('かき氷づくり', 'Shaving Ice'), takoyaki=('たこ焼きづくり', 'Making Takoyaki'), yakisoba=('焼きそばづくり', 'Making Yakisoba'), ikayaki=('いか焼きづくり', 'Grilling Squid'), karaage=('唐揚げづくり', 'Frying Karaage')),
 }
-STEP = dict(shaved_ice=('氷を入れ、空いた手で3回ハンドルを回す。最後に入れた材料で味が決まる。', 'Add ice and turn the crank 3 times. The last ingredient decides the flavour.'),
- takoyaki=('生地、たこの順に入れる。焼けたら空いた手で返し、もう一度焼いて丸くする。', 'Add batter, then octopus. Turn the balls with an empty hand twice while they cook.'),
- yakisoba=('豚肉、にんじん、麺の順に入れる。空いた手で2回炒める。', 'Add pork, carrot and noodles. Stir twice with an empty hand.'),
- ikayaki=('いかをのせて焼く。裏返し、最後にたれを塗る。', 'Grill the squid, flip it and brush on the sauce.'),
- karaage=('鶏肉、生地の順に入れて揚げる。一度上げて二度揚げにする。', 'Add chicken and batter. Lift it once and fry it a second time.'))
-
 
 def lang():
     for i, code in enumerate(('ja_jp', 'en_us')):
@@ -1004,11 +719,10 @@ def lang():
             if isinstance(v, tuple): s[k] = v[i]
             else:
                 for sub, t in v.items(): s[f'{k}.{NS}.{sub}'] = t[i]
-        for k, v in STEP.items(): s[f'works.{NS}.{k}.step'] = v[i]
         put(path, s)
 
 
 def generate():
     textures()
     plain('water_blue', '#5aa9cc', 4)
-    lights(); cloths(); stalls(); square(); staff(); appliances(); games(); served(); items(); villagers(); recipes(); data(); lang()
+    lights(); cloths(); stalls(); square(); staff(); games(); items(); villagers(); recipes(); data(); lang()

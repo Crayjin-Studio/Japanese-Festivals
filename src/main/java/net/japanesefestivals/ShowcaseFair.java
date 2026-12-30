@@ -10,7 +10,7 @@ final class ShowcaseFair {
     private static void shoot(Minecraft mc,String name) { Screenshot.grab(mc.gameDirectory,"fair-"+name+".png",mc.getMainRenderTarget(),System.out::println); }
     /** x y z yaw pitch */
     private static final String[][] VIEWS={
-        {"food-a","42 -57.6 26.5 0 32"},{"food-b","42 -56.6 38.5 0 32"},{"stalls-a","-14 -58.6 9 180 4"},{"stalls-b","10 -58.6 9 180 4"},{"cook","-21.5 -58.4 2.6 180 28"},{"cook2","-14.5 -58.4 2.6 180 28"},{"cook3","-7.5 -58.4 2.6 180 28"},{"cook4","-0.5 -58.4 2.6 180 28"},{"cook5","6.5 -58.4 2.6 180 28"},
+        {"stalls-a","-14 -58.6 9 180 4"},{"stalls-b","10 -58.6 9 180 4"},{"cook","-21.5 -58.4 2.6 180 28"},{"cook2","-14.5 -58.4 2.6 180 28"},{"cook3","-7.5 -58.4 2.6 180 28"},{"cook4","-0.5 -58.4 2.6 180 28"},{"cook5","6.5 -58.4 2.6 180 28"},
         {"fish","13.5 -58.4 2.2 180 40"},{"shoot","20.5 -58.4 2.8 180 5"},{"mask","27.5 -58.4 3 180 10"},{"blocks-a","-10 -57 46 0 22"},{"blocks-b","10 -57 46 0 22"},{"yagura","-12 -55 -30 150 5"},
         {"venue-gate","0.5 -57 163 0 5"},{"venue-street","-31 -57.6 179.5 -90 3"},{"venue-air","-55 -30 160 -50 33"},{"venue-seat","-12 -58 199 0 0"},{"venue-far","-30 -30 150 -10 18"},{"launch","24 -48 280 -40 28"},{"launch-crew","-10 -57 294 65 14"},{"launch-back","0 -50 325 180 12"}};
 
@@ -28,16 +28,6 @@ final class ShowcaseFair {
                     var g=new Grounds();
                     g.stall(new Grounds.Frame(new BlockPos(-22+7*i,-60,-1),Direction.SOUTH),stalls[i],r);
                     g.build(l,null,r);
-                }
-                int n=0;
-                for(var name:Fair.ITEM.keySet()) if(Fair.BLOCK.containsKey(name) && Fair.block(name) instanceof Served) {
-                    for(int e=0;e<3;e++) {
-                        var p=new BlockPos(38+n%5*2,-60+n/5,30+3*e+n/5*12);
-                        l.setBlock(p,Fair.block("wooden_stall_counter").defaultBlockState(),2);
-                        for(int y=-60;y<p.getY();y++) l.setBlock(p.atY(y),Blocks.SMOOTH_STONE.defaultBlockState(),2);
-                        l.setBlock(p.above(),Fair.block(name).defaultBlockState().setValue(Served.EATEN,2-e),18);
-                    }
-                    n++;
                 }
                 int i=0;
                 for(var b:Fair.BLOCK.values()) {
