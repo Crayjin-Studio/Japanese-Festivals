@@ -29,6 +29,7 @@ neoForge {
             if (project.hasProperty("stand")) { systemProperty "festival.shot", "true"; systemProperty "festival.stand", project.property("stand") }
             if (project.hasProperty("shaders")) { systemProperty "festival.shot", "true"; systemProperty "festival.shaders", project.property("shaders") }
             if (project.hasProperty("bankLength")) systemProperty "festival.bankLength", project.property("bankLength")
+            if (project.hasProperty("mark")) systemProperty "festival.mark", project.property("mark")
             if (project.hasProperty("workshop")) systemProperty "festival.workshop", "true"
             if (project.hasProperty("acoustics")) { systemProperty "festival.shot", "true"; systemProperty "festival.acoustics", "true" }
         }
@@ -49,8 +50,8 @@ repositories {
     maven { url = "https://maven.createmod.net"; content { includeGroup "net.createmod.ponder" } }
 }
 dependencies {
-    // Japanese Cuisine 0.1.0 is required and brings the food. Its jar is kept in libs/, it needs Farmer's Delight 1.3.4
-    implementation files("libs/japanese-cuisine-0.1.0.jar")
+    // Japanese Cuisine 0.2.0 or later is required and brings the food. Its jar is kept in libs/, it needs Farmer's Delight 1.3.4
+    implementation files("libs/japanese-cuisine-0.2.1.jar")
     implementation "maven.modrinth:farmers-delight:XTVZDOol"
     compileOnly sourceSets.mediaSystemsApi.output
     // Optional companions: Ponder (part of Create) and the recipe viewers JEI 19.76, REI 16.0 and EMI 1.1

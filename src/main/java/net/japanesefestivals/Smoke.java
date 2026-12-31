@@ -1,9 +1,11 @@
 package net.japanesefestivals;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import static net.japanesefestivals.Sky.*;
@@ -80,8 +82,10 @@ final class Smoke {
 
     private record Light(Vec3 origin, double radius, double power, int rgb) {}
 
-    static void draw(double now, float partial) {
+    /** "Solid" is the picture that has the depth of the level, or null if it cannot be read. */
+    static void draw(double now, float partial, RenderTarget solid) {
         if (clouds.isEmpty()) return;
+        long began=System.nanoTime();
         List<Light> lights = new ArrayList<>();
         for (var b : shells) {
             double age = (now-b.start-b.caliber.riseTicks)/20;
@@ -120,62 +124,67 @@ final class Smoke {
             if(glare!=null && glare.getValue()>.01) lights.add(new Light(show.volley.middle(),0,glare.getValue(),glare.getKey()));
         }
 
+        // A light too faint to change a single step of colour only costs time.
+        lights.removeIf(l->l.power<.004);
+        glare=lights.toArray(Light[]::new);
+
         // The density sprite has opaque alpha. Multiply the background by its transmission,
         // then add the scattered light. Both passes use the same depth test.
-        RenderSystem.setShaderTexture(0,DENSITY);
         double daylight = MC.level.getSkyDarken(partial);
         double time = (MC.level.getGameTime()+partial)/20.;
         double weather = 1 + .55*MC.level.getRainLevel(partial);
-        List<Billow> visible = new ArrayList<>();
-        for (var cloud:clouds)
-            cloud.collect(visible, lights, (now-cloud.born)/20, time, weather, daylight);
-        if (visible.isEmpty()) return;
         // Night skies of shader packs glow far more than the vanilla one. Smoke that dims them as much would look like soot.
         double dim=ShaderPacks.active()?.3+.7*daylight:1;
-        for (boolean shade : new boolean[]{true,false}) {
-            if (shade) RenderSystem.blendFunc(0,769); // ZERO, ONE_MINUS_SRC_COLOR
-            else RenderSystem.blendFunc(770,1); // SRC_ALPHA, ONE
-            begin();
-            for (var b : visible) {
-                if (shade) quad(b.p,b.q,b.w,0xffffff,b.opacity*dim,0,1);
-                else {
-                    // Keep vertex alpha above the cutout threshold, even on faint wisps.
-                    int alpha = Math.min(255,(int)(b.opacity*2550));
-                    texturedQuad(b.p,b.q,b.w,alpha<<24 | b.rgb,0,1);
-                }
-            }
-            flush();
-        }
+        cover=0;
+        lens=RenderSystem.getProjectionMatrix().m11();
+        for (var cloud:clouds) cloud.collect((now-cloud.born)/20, time, weather, daylight, dim);
+        cost=System.nanoTime()-began;
+        // A few wisps are painted straight into the picture. Only when they cover it several times over is the way round worth it.
+        if(solid==null || cover<3) { shade();glow(); }
+        else Haze.draw(solid,Smoke::shade,Smoke::glow);
+    }
+    private static final Brush shades=new Brush(),glows=new Brush();
+    /** How many times over the smoke covers the whole picture. */
+    private static double cover,lens;
+    private static Light[] glare={};
+    /** Time spent on the puffs of the last frame, read by the development checks. */
+    static long cost;
+    private static void shade() {
+        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+        RenderSystem.setShaderTexture(0,DENSITY);
+        RenderSystem.blendFunc(0,769); // ZERO, ONE_MINUS_SRC_COLOR
+        shades.flush();
+    }
+    private static void glow() {
+        RenderSystem.blendFunc(770,1); // SRC_ALPHA, ONE
+        glows.flush();
     }
 
-    private record Billow(Vec3 p,Vec3 q,Vec3 w,double opacity,int rgb) {}
-
-    private void collect(List<Billow> visible, List<Light> lights,double t,double time,double weather,double day) {
+    private void collect(double t,double time,double weather,double day,double dim) {
         if (t<=0 || t>=LIFETIME) return;
         // Integrate the same slow gusts for every cloud, even when fired several seconds apart.
         double dx = (2.8*t+6*(Math.sin(time*.17)-Math.sin((time-t)*.17)))*weather;
         double dz = 9*(Math.cos((time-t)*.105)-Math.cos(time*.105))*weather;
         double spread = 1-Math.exp(-1.65*t);
         double opacity = .165 * Math.min(1,t*2.3) * Math.pow(1-t/LIFETIME,1.25) / (1+.095*t);
-        // Transfer density from the small eddies to their neighbours as they disperse.
-        double disperse = Math.clamp((t-5)/2,0,1);
-        int stride = t>7 ? 2 : 1;
+        // Transfer density from the small eddies to their neighbours as they grow into each other, first to every second and then to every fourth.
+        double disperse = Math.clamp((t-1.6)/1.4,0,1),settle = Math.clamp((t-6)/2,0,1);
+        int stride = t>8 ? 4 : t>3 ? 2 : 1;
+        double ambient = .05+.51*day;
         for(int i=0;i<puffs.size();i+=stride) {
-            double density=opacity*(i%2==0 ? 1+disperse : 1-disperse);
+            double density=opacity*(i%2==0 ? 1+disperse : 1-disperse)*(i%4==0 ? 1+settle : 1-settle);
             if (density<.011) continue;
             Puff puff=puffs.get(i);
-            Vec3 offset=puff.offset.scale(spread);
-            double shear = t*(.07*offset.y + .05*offset.x + .7*Math.sin(puff.angle));
-            Vec3 pos=center.add(offset).add(dx+shear+t*.23*Math.sin(puff.angle+t*.4),
-                puff.buoyancy*t+.9*spread, dz+t*.12*Math.cos(puff.angle+t*.6));
+            double ox=puff.offset.x*spread,oy=puff.offset.y*spread,oz=puff.offset.z*spread;
+            double shear = t*(.07*oy + .05*ox + .7*Math.sin(puff.angle));
+            double x=center.x+ox+dx+shear+t*.23*Math.sin(puff.angle+t*.4),y=center.y+oy+puff.buoyancy*t+.9*spread,
+                z=center.z+oz+dz+t*.12*Math.cos(puff.angle+t*.6);
             double radius=puff.size*(.31+.66*spread+.09*t);
-            double angle=puff.angle+puff.spin*t;
-            var u=right.scale(radius*Math.cos(angle)).add(up.scale(radius*Math.sin(angle)));
-            var v=up.scale(radius*Math.cos(angle)).subtract(right.scale(radius*Math.sin(angle)));
-            double ambient = .05+.51*day;
+            if(!seen(x,y,z,radius*1.42)) continue;
             double red=ambient*.94,green=ambient*.96,blue=ambient;
-            for (var light:lights) {
-                double d=Math.abs(pos.distanceTo(light.origin)-light.radius);
+            for (var light:glare) {
+                double lx=x-light.origin.x,ly=y-light.origin.y,lz=z-light.origin.z;
+                double d=Math.sqrt(lx*lx+ly*ly+lz*lz)-light.radius;
                 double power=light.power/(1+d*d/155);
                 red+=power*(light.rgb>>16&255)/255;
                 green+=power*(light.rgb>>8&255)/255;
@@ -183,9 +192,13 @@ final class Smoke {
             }
             // Compress intense light equally across channels so the flash keeps its tint.
             double scale=25.5/(1+.88*Math.max(red,Math.max(green,blue)));
+            double angle=puff.angle+puff.spin*t,cos=radius*Math.cos(angle),sin=radius*Math.sin(angle);
+            x-=Brush.eyeX;y-=Brush.eyeY;z-=Brush.eyeZ;
+            cover+=Math.min(1,.56*lens*lens*radius*radius/(x*x+y*y+z*z+1));
+            shades.puff(x,y,z,cos,sin,Brush.lit(0xffffff,density*dim));
+            // Keep vertex alpha above the cutout threshold, even on faint wisps.
             // These are small numbers: truncation alone would turn neutral smoke green.
-            int rgb=(int)Math.round(red*scale)<<16 | (int)Math.round(green*scale)<<8 | (int)Math.round(blue*scale);
-            visible.add(new Billow(pos.subtract(u),pos.add(u),v,density,rgb));
+            glows.puff(x,y,z,cos,sin,Math.min(255,(int)(density*2550))<<24 | (int)Math.round(blue*scale)<<16 | (int)Math.round(green*scale)<<8 | (int)Math.round(red*scale));
         }
     }
 

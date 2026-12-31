@@ -109,7 +109,7 @@ final class PonderScenes implements PonderPlugin {
     private static void burst(SceneBuilder scene,Vec3 foot,double scale,Shell shell,Caliber size,long seed,double wait,int dx) {
         scene.addInstruction(s->{
             var bloom=new Sky.Bloom(new Shot(UNDER,shell.ordinal()+32*size.ordinal(),seed,0,dx,0,0));
-            s.addElement(new Miniature(foot,scale,wait+size.riseTicks/20.+7,t->bloom.render(t-wait)));
+            s.addElement(new Miniature(foot,scale,wait+size.riseTicks/20.+7,t->bloom.render(Sky.brush,t-wait)));
         });
     }
     private static void fountain(SceneBuilder scene,Vec3 foot,double scale,Novelty.Type type,int power,int lean,double wait,long seed) {

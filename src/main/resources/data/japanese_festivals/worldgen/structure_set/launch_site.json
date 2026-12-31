@@ -1,0 +1,17 @@
+{
+  "structures": [
+    {
+      "structure": "japanese_festivals:launch_site",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "japanese_festivals:level_land",
+    "salt": 508271093,
+    "spacing": 512,
+    "separation": 326,
+    "biomes": "#japanese_festivals:has_structure/fireworks_venue",
+    "avoid": "minecraft:villages",
+    "launch_site": true
+  }
+}

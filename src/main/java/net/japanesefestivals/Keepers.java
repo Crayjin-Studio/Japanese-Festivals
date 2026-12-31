@@ -165,10 +165,14 @@ final class Keepers {
             }
             who.getBrain().stopAll(l,who);
             who.getBrain().removeAllBehaviors();
-            who.getNavigation().stop();
+            if(!tag.getBoolean("Works")) who.getNavigation().stop();
             if(who.isSleeping()) who.stopSleeping();
             if(who.tickCount%2400==1 && who.getOffers().stream().anyMatch(MerchantOffer::needsRestock)) who.restock();
         }
+        // The crew of a launch site walks about. Everybody else stays behind a counter.
+        boolean works=tag.getString("Job").equals("pyrotechnician") && l.isLoaded(anchor) && Hands.work(l,who,anchor);
+        if(works!=tag.getBoolean("Works")) tag.putBoolean("Works",works);
+        if(works) return;
         var home=new Vec3(tag.getDouble("X"),tag.getDouble("Y"),tag.getDouble("Z"));
         if(who.position().distanceToSqr(home)>.09) who.teleportTo(home.x,home.y,home.z);
         float face=tag.getFloat("Face");

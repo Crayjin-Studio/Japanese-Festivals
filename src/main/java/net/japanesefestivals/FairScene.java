@@ -27,6 +27,7 @@ final class FairScene {
         @SubscribeEvent
         static void renderers(EntityRenderersEvent.RegisterRenderers e) {
             e.registerEntityRenderer(Fair.CORK_ENTITY.get(),c->new ThrownItemRenderer<>(c,.5f,false));
+            e.registerEntityRenderer(Fair.SEAT_ENTITY.get(),net.minecraft.client.renderer.entity.NoopRenderer::new);
             e.registerBlockEntityRenderer(Fair.TANK_ENTITY.get(),c->(tank,partial,pose,source,light,overlay)->tank(tank,partial,pose,source,light));
             e.registerBlockEntityRenderer(Fair.BOWL_ENTITY.get(),c->(bowl,partial,pose,source,light,overlay)->bowl(bowl,partial,pose,source,light));
             e.registerBlockEntityRenderer(Fair.SHELF_ENTITY.get(),c->(shelf,partial,pose,source,light,overlay)->shelf(shelf,partial,pose,source,light));

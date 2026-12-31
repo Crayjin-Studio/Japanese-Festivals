@@ -290,7 +290,10 @@ public class Showcase {
         if("cover".equals(System.getProperty("festival.stand")) && t>40) { ShowcaseCover.tick(mc,t-40);return; }
         if(System.getProperty("festival.stand","").startsWith("world") && t>40) { ShowcaseWorld.tick(mc,t-40);return; }
         if("far".equals(System.getProperty("festival.stand")) && t>40) { ShowcaseFar.tick(mc,t-40);return; }
+        if("bench".equals(System.getProperty("festival.stand")) && t>40) { ShowcaseBench.tick(mc,t-40);return; }
         if("play".equals(System.getProperty("festival.stand")) && t>40) { ShowcasePlay.tick(mc,t-40);return; }
+        if("seat".equals(System.getProperty("festival.stand")) && t>40) { ShowcaseSeat.tick(mc,t-40);return; }
+        if("crew".equals(System.getProperty("festival.stand")) && t>40) { ShowcaseCrew.tick(mc,t-40);return; }
         if("fair".equals(System.getProperty("festival.stand")) && t>40) { ShowcaseFair.tick(mc,t-40);return; }
         if(System.getProperty("festival.stand")!=null && t>40) { ShowcaseStand.tick(mc,t-40);return; }
         if(System.getProperty("festival.shaders")!=null && t>40) { ShowcaseShaders.tick(mc,t-40);return; }

@@ -39,9 +39,27 @@ final class ShowcaseWorld {
                 } else {
                     goal=Festivities.nearest(l,BlockPos.ZERO);
                     if(kind.equals("survey")) {
-                        int found=0,cells=0;
-                        for(int x=-8;x<8;x++) for(int z=-8;z<8;z++) { cells++;if(Festivities.known(l,x,z)) found++; }
-                        System.out.println("World test survey "+found+" of "+cells);
+                        var all=new ArrayList<Festivities.Site>();
+                        int cells=0;
+                        for(int x=-3;x<3;x++) for(int z=-3;z<3;z++) Festivities.ask(l,x,z);
+                        for(int x=-3;x<3;x++) for(int z=-3;z<3;z++) {
+                            cells++;
+                            var one=Festivities.known(l,x,z);
+                            if(one==null) continue;
+                            all.add(one);
+                            // The real land against what the search believed
+                            int low=999,high=0;
+                            var f=new Grounds.Frame(one.middle(),one.front());
+                            for(int u=Grounds.LEFT;u<=Grounds.RIGHT;u+=20) for(int v=Grounds.FRONT;v<=Grounds.BACK;v+=20) {
+                                var q=f.at(u,0,v);
+                                int h=l.getChunkSource().getGenerator().getBaseHeight(q.getX(),q.getZ(),Heightmap.Types.OCEAN_FLOOR_WG,l,l.getChunkSource().randomState());
+                                low=Math.min(low,h);high=Math.max(high,h);
+                            }
+                            System.out.println("World test site "+one+" land "+low+" to "+high);
+                        }
+                        double near=1e9;
+                        for(var one:all) for(var two:all) if(one!=two) near=Math.min(near,Math.sqrt(one.launch().distSqr(two.launch())));
+                        System.out.println("World test survey "+all.size()+" of "+cells+", nearest pair "+(int)near+", ms "+(System.nanoTime()-a)/1000000);
                         goal=null;
                     }
                 }
@@ -75,31 +93,59 @@ final class ShowcaseWorld {
         } else if(kind.equals("night")) {
             // Nobody asks for this show: the crew fires it by itself.
             if(n==1) Festivals.receive=((java.util.function.Consumer<Festivals.Shot>)s->System.out.println("World test shell "+s.pos()+" at "+n(mc))).andThen(Festivals.receive);
-            if(n==300) { mc.player.connection.sendCommand("time set 14500");look(mc,goal.getX()+3,goal.getY()+1.5,goal.getZ()+(Festivities.site(goal).front()==Direction.NORTH?-1:1),Festivities.site(goal).launch().above(60)); }
-            // Then the same show over the stalls, and the crew's own ground by day.
-            if(n==560) { double z=goal.getZ()+(Festivities.site(goal).front()==Direction.NORTH?-34:34);look(mc,goal.getX()+14,goal.getY()+7,z,Festivities.site(goal).launch().above(52)); }
-            if(n>=560 && n<800 && n%120==0) mc.player.connection.sendCommand("festival show");
-            if(n==800) { mc.player.connection.sendCommand("time set 9000");var at=Festivities.site(goal).launch();look(mc,at.getX()+22,at.getY()+9,at.getZ()-15,at.offset(-4,0,2)); }
-            if(n>400 && n<800 && n%25==0 || n==880) shoot(mc,"%04d".formatted(n));
-            if(n==700) server.execute(()->{
-                var l=server.overworld();var site=Festivities.site(goal);
-                int trees=0;
-                for(var p:BlockPos.betweenClosed(site.launch().offset(-24,0,-7),site.launch().offset(24,20,7))) if(l.getBlockState(p).is(net.minecraft.tags.BlockTags.LEAVES) || l.getBlockState(p).is(net.minecraft.tags.BlockTags.LOGS)) trees++;
-                System.out.println("World test trees in the launch site "+trees+", monsters allowed "+l.getChunkSource().getGenerator().getMobsAt(l.getBiome(goal),l.structureManager(),net.minecraft.world.entity.MobCategory.MONSTER,goal).unwrap().size());
-            });
-            if(n==890) mc.stop();
+            var site=Festivities.site(goal);
+            var f=new Grounds.Frame(goal,site.front());
+            if(n==1) server.execute(()->{ var l=server.overworld();hold(l,site.frame(),-Grounds.WIDE-20,Grounds.WIDE+20,-Grounds.DEEP-20,Grounds.DEEP+20); });
+            // First the crew at work in the afternoon.
+            if(n==1) { mc.player.connection.sendCommand("time set 9000");var e=site.frame().at(-26,7,-15);look(mc,e.getX(),e.getY(),e.getZ(),site.frame().at(-20,0,2)); }
+            if(n>=300 && n<900 && n%100==0) {
+                shoot(mc,"crew"+n);
+                server.execute(()->server.overworld().getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class,new net.minecraft.world.phys.AABB(site.launch()).inflate(60,20,60)).forEach(v->System.out.println("World test crew "+n+" "+v.getId()+" "+v.blockPosition().subtract(site.launch())+" "+v.getMainHandItem())));
+            }
+            // A night without a full moon stays quiet.
+            if(n==900) { mc.player.connection.sendCommand("time set 38000");var e=f.at(20,10,0);look(mc,e.getX()+.5,e.getY(),e.getZ()+.5,site.launch().above(60)); }
+            if(n==1300) { System.out.println("World test full moon from "+n);mc.player.connection.sendCommand("time set 206000"); }
+            if(n==1700) { var e=f.at(9,5,-52);look(mc,e.getX()+.5,e.getY(),e.getZ()+.5,site.launch().above(70)); }
+            if(n==1900) mc.player.connection.sendCommand("time set 213600");
+            if(n>=1700 && n<2100 && n%160==0) mc.player.connection.sendCommand("festival show");
+            if(n>1300 && n<2100 && n%25==0) shoot(mc,"%04d".formatted(n));
+            if(n==2110) mc.stop();
             return;
         } else if(kind.equals("venue")) {
-            if(n==40) server.execute(()->System.out.println("World test site "+Festivities.site(goal)));
-            if(n<360) return;
+            // Everything is made and tidied before the first picture.
+            if(n==1) {
+                if(System.getProperty("festival.mark","").startsWith("full")) mc.player.connection.sendCommand("time set 1000");
+                server.execute(()->{
+                var l=server.overworld();var site=Festivities.site(goal);
+                System.out.println("World test site "+site);
+                hold(l,new Grounds.Frame(site.middle(),site.front()),Grounds.LEFT-20,Grounds.RIGHT+20,Grounds.FRONT-20,130);
+                hold(l,site.frame(),-Grounds.WIDE-20,Grounds.WIDE+20,-Grounds.DEEP-20,Grounds.DEEP+20);
+            }); }
+            if(!made) {
+                if(n%20==10) server.execute(()->{
+                    var untidy=Festivities.Diary.of(server.overworld()).untidy;
+                    long open=chunks.stream().filter(c->untidy.contains((long)c) || server.overworld().getChunkSource().getChunkNow(net.minecraft.world.level.ChunkPos.getX(c),net.minecraft.world.level.ChunkPos.getZ(c))==null).count();
+                    if(!chunks.isEmpty() && open==0) { System.out.println("World test made after "+n(mc));from+=n(mc)-440;made=true;scan(server.overworld()); }
+                });
+                return;
+            }
         }
         if(!kind.equals("far")) {
-            int i=(n-470)/50,at=(n-470)%50;
+            int pace=kind.equals("venue")?90:50,i=(n-470)/pace,at=(n-470)%pace;
             if(n<470) return;
-            double[][] eyes=kind.equals("village")?new double[][]{{-34,26,-34},{34,26,34},{-34,22,34},{18,8,-16},{-16,7,12}}:new double[][]{{-60,45,-60},{60,45,60},{70,60,-70},{-90,70,90},{-20,8,-16},{0,130,.5}};
+            double[][] eyes=kind.equals("village")?new double[][]{{-34,26,-34},{34,26,34},{-34,22,34},{18,8,-16},{-16,7,12}}:new double[][]{{-120,75,-120},{120,75,120},{0,210,.5},{0,5,0},{0,5,0},{0,5,0},{0,5,0},{0,5,0},{0,5,0},{0,5,0},{0,5,0},{0,5,0},{0,5,0}};
             if(i>=eyes.length) { mc.stop();return; }
-            if(at==0) look(mc,goal.getX()+eyes[i][0],goal.getY()+eyes[i][1],goal.getZ()+eyes[i][2],goal);
-            if(at==46) shoot(mc,""+i);
+            var site=kind.equals("venue")?Festivities.site(goal):null;
+            if(at==0 && site!=null && i>2) {
+                // Walk through both grounds: eye and target in the frame of the ground.
+                int[][] tour={{0,6,-92,0,2,-55},{-40,3,-53,20,2,-53},{0,9,-40,8,0,-20},{-30,14,-2,-56,4,22},{30,4,22,30,14,90},{20,12,3,20,8,300},{60,30,80,20,0,10},
+                    {-60,24,-34,0,0,0},{50,14,-28,0,0,0},{-30,4,-9,-10,1,3}};
+                int[] v=tour[i-3];
+                var f=i<10?new Grounds.Frame(goal,site.front()):site.frame();
+                var eye=f.at(v[0],v[1],v[2]);
+                look(mc,eye.getX()+.5,eye.getY(),eye.getZ()+.5,f.at(v[3],v[4],v[5]));
+            } else if(at==0) look(mc,goal.getX()+eyes[i][0],goal.getY()+eyes[i][1],goal.getZ()+eyes[i][2],goal);
+            if(at==pace-4) shoot(mc,""+i);
             return;
         }
         if(n==1) {
@@ -113,6 +159,45 @@ final class ShowcaseWorld {
         if(n==500) mc.player.connection.sendCommand("festival show");
         if(n>=530 && n<800 && n%30==0) shoot(mc,"b"+n);
         if(n==820) mc.stop();
+    }
+    /** Counts what should not be there any more: floating wood and leaves, fluids, boulders, and edges that are too steep. */
+    private static void scan(net.minecraft.server.level.ServerLevel l) {
+        var site=Festivities.site(goal);
+        for(boolean launch:new boolean[]{false,true}) {
+            var f=launch?site.frame():new Grounds.Frame(site.middle(),site.front());
+            int left=launch?-Grounds.WIDE:Grounds.LEFT,front=launch?-Grounds.DEEP:Grounds.FRONT,back=launch?Grounds.DEEP:Grounds.BACK,m=Venue.Site.MARGIN-1;
+            int wood=0,leaves=0,fluid=0,boulders=0,steep=0,worst=0,holes=0;
+            for(int u=left-m;u<=-left+m;u++) {
+                int last=-999;
+                for(int v=front-m;v<=back+m;v++) {
+                    var p=f.at(u,0,v);
+                    int top=999;
+                    for(int y=30;y>=-12;y--) {
+                        var s=l.getBlockState(p.above(y));
+                        boolean flat=u>=left && u<=-left && v>=front && v<=back;
+                        if(!flat && s.is(net.minecraft.tags.BlockTags.LOGS)) { if(wood++==0) System.out.println("World test log at "+p.above(y)+" "+u+" "+v); }
+                        if(s.is(net.minecraft.tags.BlockTags.LEAVES)) { if(leaves++==0) System.out.println("World test leaf at "+p.above(y)+" "+u+" "+v); }
+                        if(top==999 && !s.getFluidState().isEmpty()) { if(fluid++==0) System.out.println("World test fluid "+s+" at "+p.above(y)+" "+u+" "+v); }
+                        if(s.is(net.minecraft.world.level.block.Blocks.MOSSY_COBBLESTONE)) boulders++;
+                        if(top==999 && s.isCollisionShapeFullBlock(l,p.above(y)) && (!flat || y<0)) top=y;
+                    }
+                    if(u>=left && u<=-left && v>=front && v<=back && top!=-1 && !l.getBlockState(p.below()).is(net.minecraft.world.level.block.Blocks.DIRT_PATH)) holes++;
+                    if(last!=-999 && Math.abs(top-last)>2) { steep++;worst=Math.max(worst,Math.abs(top-last)); }
+                    last=top;
+                }
+            }
+            System.out.println("World test scan "+(launch?"launch":"venue")+" wood "+wood+" leaves "+leaves+" fluid "+fluid+" boulders "+boulders+" holes "+holes+" steep "+steep+" worst "+worst);
+        }
+    }
+    private static volatile boolean made;
+    private static final Set<Long> chunks=java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static void hold(net.minecraft.server.level.ServerLevel l,Grounds.Frame f,int left,int right,int front,int back) {
+        BlockPos a=f.at(left,0,front),b=f.at(right,0,back);
+        int x0=Math.min(a.getX(),b.getX())>>4,x1=Math.max(a.getX(),b.getX())>>4,z0=Math.min(a.getZ(),b.getZ())>>4,z1=Math.max(a.getZ(),b.getZ())>>4;
+        for(int x=x0-1;x<=x1+1;x++) for(int z=z0-1;z<=z1+1;z++) {
+            l.setChunkForced(x,z,true);
+            if(x>=x0 && x<=x1 && z>=z0 && z<=z1) chunks.add(net.minecraft.world.level.ChunkPos.asLong(x,z));
+        }
     }
     private static final List<BlockPos> held=new ArrayList<>();
     /** Festivals in one settlement of every sort, seen from above. */

@@ -292,7 +292,7 @@ final class Volley {
             double age=t-c.at;
             if(age<0 || age>c.over) continue;
             int star=0;
-            for(var s:c.stars) if(c.stars.size()<8 || net.minecraft.util.Mth.frac(star++*.618+c.at*7+c.from.x*.37+c.from.z*.37)<loose) s.draw(c.from,age);
+            for(var s:c.stars) if(c.stars.size()<8 || net.minecraft.util.Mth.frac(star++*.618+c.at*7+c.from.x*.37+c.from.z*.37)<loose) s.draw(brush,c.from,age);
             if(age<.4) {
                 double k=Math.sqrt(power/20)*c.flash;
                 spark(c.from.add(0,.3,0),.8*k,WHITE,flare*Math.exp(-16*age));
@@ -301,7 +301,7 @@ final class Volley {
             }
         }
         int order=0;
-        for(var f:florets) if(order++*.618%1<keep && t>=f.delay() && t<f.delay()+2) f.draw(t);
+        for(var f:florets) if(order++*.618%1<keep && t>=f.delay() && t<f.delay()+2) f.draw(brush,t);
         for(var c:crackles) {
             double age=t-c.at;
             if(age>=0 && age<c.over) draw(c,age);

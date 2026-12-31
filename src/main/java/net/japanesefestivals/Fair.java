@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour.Properties;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
+import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
 import net.minecraft.world.level.material.*;
 import net.minecraft.world.phys.shapes.*;
 import net.neoforged.bus.api.IEventBus;
@@ -63,8 +64,8 @@ final class Fair {
         decor("red_white_curtain",Fair::cloth,false,box(0,0,14,16,16,16));
         decor("ice_flag",Fair::cloth,false,box(1,1,14,15,16,16));
         for(var word:FLAGS) place(word+"_nobori",()->new Decor.Nobori(cloth()));
-        decor("blue_sheet",Fair::cloth,true,box(0,0,0,16,.5,16));
-        decor("straw_mat",Fair::cloth,true,box(0,0,0,16,1,16));
+        place("blue_sheet",()->new Seat(cloth(),box(0,0,0,16,.5,16)));
+        place("straw_mat",()->new Seat(cloth(),box(0,0,0,16,1,16)));
         // Stalls
         decor("stall_post",Fair::metal,true,box(6,0,6,10,16,10));
         for(var c:List.of("red","blue","wooden")) decor(c+"_stall_counter",Fair::wood,true,box(0,0,0,16,16,16));
@@ -77,8 +78,8 @@ final class Fair {
         place("taiko",()->new Decor.Taiko(wood()));
         decor("yagura_post",Fair::wood,true,box(5,0,5,11,16,11));
         decor("yagura_railing",Fair::wood,true,box(0,0,0,16,14,2));
-        decor("festival_bench",Fair::wood,true,box(0,0,2,16,7,14));
-        decor("spectator_bench",Fair::metal,true,box(0,0,4,16,8,12));
+        place("festival_bench",()->new Seat(wood(),box(0,0,2,16,7,14)));
+        place("spectator_bench",()->new Seat(metal(),box(0,0,4,16,8,12)));
         decor("bamboo_lattice",Fair::wood,true,box(0,0,6,16,16,10));
         decor("festival_board",Fair::wood,true,box(0,0,6,16,16,10));
         decor("trash_bins",Fair::metal,true,box(1,0,3,15,14,13));
@@ -122,6 +123,8 @@ final class Fair {
     private static final DeferredRegister<EntityType<?>> MOVING=DeferredRegister.create(Registries.ENTITY_TYPE,ID);
     static final DeferredHolder<EntityType<?>,EntityType<Gallery.Cork>> CORK_ENTITY=MOVING.register("cork",
         ()->EntityType.Builder.<Gallery.Cork>of(Gallery.Cork::new,MobCategory.MISC).sized(.12f,.12f).clientTrackingRange(4).updateInterval(2).build("cork"));
+    static final DeferredHolder<EntityType<?>,EntityType<Seat.Place>> SEAT_ENTITY=MOVING.register("seat",
+        ()->EntityType.Builder.<Seat.Place>of(Seat.Place::new,MobCategory.MISC).sized(.2f,.2f).clientTrackingRange(6).updateInterval(20).fireImmune().build("seat"));
 
     private static final DeferredRegister<PoiType> POINTS=DeferredRegister.create(Registries.POINT_OF_INTEREST_TYPE,ID);
     private static final DeferredRegister<VillagerProfession> PROFESSIONS=DeferredRegister.create(Registries.VILLAGER_PROFESSION,ID);
@@ -151,6 +154,8 @@ final class Fair {
     }
     private static final DeferredRegister<StructureType<?>> STRUCTURES=DeferredRegister.create(Registries.STRUCTURE_TYPE,ID);
     static final DeferredHolder<StructureType<?>,StructureType<Venue>> VENUE=STRUCTURES.register("fireworks_venue",()->()->Venue.CODEC);
+    private static final DeferredRegister<StructurePlacementType<?>> PLACEMENTS=DeferredRegister.create(Registries.STRUCTURE_PLACEMENT,ID);
+    static final DeferredHolder<StructurePlacementType<?>,StructurePlacementType<Spots>> SPOTS=PLACEMENTS.register("level_land",()->()->Spots.CODEC);
     private static final DeferredRegister<StructurePieceType> PIECES=DeferredRegister.create(Registries.STRUCTURE_PIECE,ID);
     static final DeferredHolder<StructurePieceType,StructurePieceType> VENUE_PIECE=PIECES.register("fireworks_venue",()->(context,tag)->new Venue.Site(tag));
 
@@ -159,6 +164,7 @@ final class Fair {
         POINTS.register(bus);
         PROFESSIONS.register(bus);
         STRUCTURES.register(bus);
+        PLACEMENTS.register(bus);
         PIECES.register(bus);
     }
 }

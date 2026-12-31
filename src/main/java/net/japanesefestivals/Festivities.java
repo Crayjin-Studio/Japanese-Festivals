@@ -15,13 +15,11 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.*;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.datafix.DataFixTypes;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.*;
-import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 import net.minecraft.world.level.levelgen.structure.structures.JigsawStructure;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.AABB;
@@ -44,26 +42,28 @@ final class Festivities {
         var b=new ModConfigSpec.Builder();
         VILLAGE=b.comment("Share of newly generated villages that hold a festival.").defineInRange("villageFestivals",.12,0,1);
         TOWN=b.comment("Share of newly generated hot spring towns (Japanese Hot Springs) that hold a festival.").defineInRange("hotSpringTownFestivals",.25,0,1);
-        SHOWS=b.comment("Whether pyrotechnicians fire shows at the launch grounds every night.").define("nightlyShows",true);
+        SHOWS=b.comment("Whether pyrotechnicians fire shows at the launch grounds. They do so in the nights of the full moon.").define("nightlyShows",true);
         CONFIG=b.build();
     }
     /** Structures whose squares may hold a festival. */
     static final TagKey<Structure> PLACES=TagKey.create(Registries.STRUCTURE,ResourceLocation.fromNamespaceAndPath(ID,"holds_festivals"));
 
-    /** Villages that wait until all of their land is there, and launch grounds that fell silent. */
+    /** Villages that wait until all of their land is there, chunks of venues that wait for their neighbours, and launch grounds that fell silent. */
     static final class Diary extends SavedData {
         final Set<BlockPos> waiting=new LinkedHashSet<>();
-        final Set<Long> silent=new HashSet<>();
+        final Set<Long> silent=new HashSet<>(),untidy=new LinkedHashSet<>();
         static Diary of(ServerLevel l) { return l.getDataStorage().computeIfAbsent(new Factory<>(Diary::new,Diary::load,DataFixTypes.LEVEL),ID+"_festivals"); }
         private static Diary load(CompoundTag t,HolderLookup.Provider r) {
             var d=new Diary();
             for(long p:t.getLongArray("Waiting")) d.waiting.add(BlockPos.of(p));
             for(long p:t.getLongArray("Silent")) d.silent.add(p);
+            for(long p:t.getLongArray("Untidy")) d.untidy.add(p);
             return d;
         }
         @Override public CompoundTag save(CompoundTag t,HolderLookup.Provider r) {
             t.putLongArray("Waiting",waiting.stream().map(BlockPos::asLong).toList());
             t.putLongArray("Silent",new ArrayList<>(silent));
+            t.putLongArray("Untidy",new ArrayList<>(untidy));
             return t;
         }
     }
@@ -71,6 +71,10 @@ final class Festivities {
     @SubscribeEvent
     static void born(ChunkEvent.Load event) {
         if(!event.isNewChunk() || !(event.getLevel() instanceof ServerLevel l)) return;
+        for(var structure:event.getChunk().getAllReferences().keySet()) if(structure instanceof Venue) {
+            var diary=Diary.of(l);
+            if(diary.untidy.add(event.getChunk().getPos().toLong())) diary.setDirty();
+        }
         var starts=event.getChunk().getAllStarts();
         if(starts.isEmpty()) return;
         var registry=l.registryAccess().registryOrThrow(Registries.STRUCTURE);
@@ -92,6 +96,27 @@ final class Festivities {
     static BlockPos middle(Structure structure,StructureStart start) {
         return structure instanceof JigsawStructure && !start.getPieces().isEmpty()?start.getPieces().getFirst().getBoundingBox().getCenter()
             :start.getChunkPos().getMiddleBlockPosition(start.getBoundingBox().getCenter().getY());
+    }
+    /** Looks after chunks of venues whose neighbours are all there by now, a few at a time. */
+    private static void tidy(ServerLevel l) {
+        var diary=Diary.of(l);
+        int done=0;
+        for(var it=diary.untidy.iterator();it.hasNext() && done<4;) {
+            var chunk=new ChunkPos(it.next());
+            boolean there=true;
+            for(int i=0;i<9 && there;i++) there=l.getChunkSource().getChunkNow(chunk.x+i%3-1,chunk.z+i/3-1)!=null;
+            if(!there) continue;
+            it.remove();
+            diary.setDirty();
+            done++;
+            var registry=l.registryAccess().registryOrThrow(Registries.STRUCTURE);
+            for(var key:List.of(Venue.KEY,Venue.LAUNCH)) {
+                var structure=registry.get(key);
+                if(structure==null) continue;
+                for(var start:l.structureManager().startsForStructure(SectionPos.bottomOf(l.getChunk(chunk.x,chunk.z)),structure))
+                    for(var piece:start.getPieces()) if(piece instanceof Venue.Site site) Gardener.tidy(l,site,chunk);
+            }
+        }
     }
     private static final int REACH=44;
     private static boolean ready(ServerLevel l,BlockPos p) {
@@ -303,35 +328,43 @@ final class Festivities {
     // ---- launch grounds ----
 
     /** A launch ground of the seed. It is worked out from the terrain, so it is known before anyone has been there. */
-    record Site(ChunkPos chunk,BlockPos middle,BlockPos launch,Direction front) {
+    record Site(BlockPos middle,BlockPos launch,Direction front) {
         /** Of the launch site. */
         Grounds.Frame frame() { return new Grounds.Frame(launch,front); }
     }
     private static final Map<Long,CompletableFuture<Optional<Site>>> sites=new HashMap<>();
     private static final Map<Site,Long> next=new HashMap<>();
     private static ServerLevel known;
-    private static final int MAPPED=6;
+    private static final int MAPPED=3;
 
-    private static RandomSpreadStructurePlacement placement(ServerLevel l) {
+    static Spots placement(ServerLevel l) {
         if(!l.structureManager().shouldGenerateStructures()) return null;
         var set=l.registryAccess().registryOrThrow(Registries.STRUCTURE_SET).get(Venue.SET);
-        return set!=null && set.placement() instanceof RandomSpreadStructurePlacement p?p:null;
+        return set!=null && set.placement() instanceof Spots p?p:null;
     }
     /** Judging a place takes many samples of the terrain, so workers do it. */
-    private static CompletableFuture<Optional<Site>> find(ServerLevel l,RandomSpreadStructurePlacement p,int cx,int cz) {
+    private static CompletableFuture<Optional<Site>> find(ServerLevel l,Spots p,int cx,int cz) {
         return sites.computeIfAbsent(ChunkPos.asLong(cx,cz),k->CompletableFuture.<Optional<Site>>supplyAsync(()->{
-            var source=l.getChunkSource();
-            var state=source.getGeneratorState();
-            var chunk=p.getPotentialStructureChunk(l.getSeed(),cx*p.spacing(),cz*p.spacing());
-            if(!p.isStructureChunk(state,chunk.x,chunk.z)) return Optional.empty();
-            var structure=l.registryAccess().registryOrThrow(Registries.STRUCTURE).get(Venue.KEY);
-            if(structure==null) return Optional.empty();
-            var start=structure.generate(l.registryAccess(),source.getGenerator(),source.getGenerator().getBiomeSource(),source.randomState(),l.getStructureManager(),l.getSeed(),chunk,0,l,structure.biomes()::contains);
-            return start.isValid() && start.getPieces().getFirst() instanceof Venue.Site s && start.getPieces().getLast() instanceof Venue.Site t && t.launch?Optional.<Site>of(new Site(chunk,s.middle,t.middle,s.front)):Optional.<Site>empty();
-        },Util.backgroundExecutor()).exceptionally(e->Optional.<Site>empty()));
+            var lay=p.lay(l.getChunkSource().getGeneratorState(),cx,cz);
+            if(lay==null) return Optional.empty();
+            var ground=start(l,Venue.KEY,lay.chunk(false));
+            var launch=start(l,Venue.LAUNCH,lay.chunk(true));
+            return ground==null || launch==null?Optional.<Site>empty():Optional.of(new Site(ground.middle,launch.middle,ground.front));
+        },Util.backgroundExecutor()).exceptionally(e->{
+            com.mojang.logging.LogUtils.getLogger().error("Japanese Festivals: cannot look for a venue",e);
+            return Optional.<Site>empty();
+        }));
+    }
+    private static Venue.Site start(ServerLevel l,net.minecraft.resources.ResourceKey<Structure> key,ChunkPos chunk) {
+        var source=l.getChunkSource();
+        var structure=l.registryAccess().registryOrThrow(Registries.STRUCTURE).get(key);
+        if(structure==null) return null;
+        var start=structure.generate(l.registryAccess(),source.getGenerator(),source.getGenerator().getBiomeSource(),source.randomState(),l.getStructureManager(),l.getSeed(),chunk,0,l,structure.biomes()::contains);
+        return start.isValid() && start.getPieces().getFirst() instanceof Venue.Site s?s:null;
     }
     static Site site(BlockPos middle) { return sites.values().stream().flatMap(cell->cell.getNow(Optional.empty()).stream()).filter(s->s.middle.equals(middle)).findFirst().orElse(null); }
-    static boolean known(ServerLevel l,int cx,int cz) { return find(l,placement(l),cx,cz).join().isPresent(); }
+    static Site known(ServerLevel l,int cx,int cz) { reset(l);return find(l,placement(l),cx,cz).join().orElse(null); }
+    static CompletableFuture<Optional<Site>> ask(ServerLevel l,int cx,int cz) { reset(l);return find(l,placement(l),cx,cz); }
     private static void reset(ServerLevel l) {
         if(known==l) return;
         known=l;
@@ -345,9 +378,9 @@ final class Festivities {
         if(p==null || l.dimension()!=Level.OVERWORLD) return null;
         int cx=Math.floorDiv(from.getX()>>4,p.spacing()),cz=Math.floorDiv(from.getZ()>>4,p.spacing());
         BlockPos best=null;
-        for(int ring=0;ring<=MAPPED && best==null;ring++) {
+        for(int ring=1;ring<=MAPPED && best==null;ring++) {
             var cells=new ArrayList<CompletableFuture<Optional<Site>>>();
-            for(int x=-ring;x<=ring;x++) for(int z=-ring;z<=ring;z++) if(Math.max(Math.abs(x),Math.abs(z))==ring) cells.add(find(l,p,cx+x,cz+z));
+            for(int x=-ring;x<=ring;x++) for(int z=-ring;z<=ring;z++) if(ring==1 || Math.max(Math.abs(x),Math.abs(z))==ring) cells.add(find(l,p,cx+x,cz+z));
             for(var cell:cells) {
                 var site=cell.join();
                 if(site.isPresent() && (best==null || site.get().middle.distSqr(from)<best.distSqr(from))) best=site.get().middle;
@@ -360,6 +393,7 @@ final class Festivities {
     static void tick(LevelTickEvent.Post event) {
         if(!(event.getLevel() instanceof ServerLevel l)) return;
         long now=l.getGameTime();
+        if(now%10==4) tidy(l);
         if(now%40==7) {
             var diary=Diary.of(l);
             for(var it=diary.waiting.iterator();it.hasNext();) {
@@ -373,7 +407,8 @@ final class Festivities {
         }
         if(l.dimension()!=Level.OVERWORLD || now%20!=3 || !SHOWS.get()) return;
         long day=l.getDayTime()%24000;
-        boolean night=day>=DUSK && day<=END;
+        // Large festivals are held in the nights of the full moon only.
+        boolean night=day>=DUSK && day<=END && l.getMoonPhase()==0;
         if(l.players().isEmpty()) return;
         reset(l);
         var p=placement(l);
@@ -391,7 +426,7 @@ final class Festivities {
         }
     }
     /** A crew starts its show for anyone this near. Farther away it would only be a speck above the horizon. */
-    static final int AUDIENCE=2560;
+    static final int AUDIENCE=2250;
     static final int DUSK=13000,FINALE=21400,END=22200;
 
     private static void show(ServerLevel l,Site site,long day) {
@@ -409,18 +444,23 @@ final class Festivities {
     /** Without a pyrotechnician nothing goes up. Far from every player the last known state counts. */
     private static boolean staffed(ServerLevel l,Site site) {
         var diary=Diary.of(l);
-        long key=site.chunk.toLong();
-        var crew=site.frame().at(-18,0,0);
-        if(l.isLoaded(crew) && l.areEntitiesLoaded(ChunkPos.asLong(crew))) {
-            var start=l.getChunk(site.chunk.x,site.chunk.z).getStartForStructure(l.registryAccess().registryOrThrow(Registries.STRUCTURE).get(Venue.KEY));
-            var staff=l.getEntitiesOfClass(Villager.class,new AABB(site.launch).inflate(30,16,30),v->Keepers.works(v,"pyrotechnician"));
-            boolean there=start!=null && start.isValid() && !staff.isEmpty();
-            if(there?diary.silent.remove(key):diary.silent.add(key)) diary.setDirty();
-            staff.forEach(v->v.swing(InteractionHand.MAIN_HAND,true));
+        long key=new ChunkPos(site.launch).toLong();
+        // The crew may be anywhere on the site, so it only counts while all of it is there.
+        boolean there=true;
+        for(int x=-Grounds.WIDE;x<=Grounds.WIDE && there;x+=11) for(int z=-Grounds.DEEP;z<=Grounds.DEEP && there;z+=16) {
+            var at=site.frame().at(x,0,z);
+            there=l.isLoaded(at) && l.areEntitiesLoaded(ChunkPos.asLong(at));
+        }
+        if(there) {
+            var structure=l.registryAccess().registryOrThrow(Registries.STRUCTURE).get(Venue.LAUNCH);
+            var start=structure==null?null:l.getChunk(site.launch).getStartForStructure(structure);
+            var staff=l.getEntitiesOfClass(Villager.class,new AABB(site.launch).inflate(Grounds.WIDE+6,16,Grounds.WIDE+6),v->Keepers.works(v,"pyrotechnician"));
+            if(start!=null && start.isValid() && !staff.isEmpty()?diary.silent.remove(key):diary.silent.add(key)) diary.setDirty();
         }
         return !diary.silent.contains(key);
     }
-    private static final Caliber[] SINGLE={Caliber.FIVE,Caliber.SEVEN,Caliber.SEVEN,Caliber.TEN,Caliber.TEN,Caliber.TWENTY,Caliber.THIRTY};
+    /** The seats are far away, so even the smallest shells are larger than in a garden. */
+    private static final Caliber[] SINGLE={Caliber.TEN,Caliber.TEN,Caliber.TWENTY,Caliber.TWENTY,Caliber.TWENTY,Caliber.THIRTY,Caliber.THIRTY,Caliber.FORTY};
     private static void programme(ServerLevel l,Site site,boolean finale) {
         var r=l.random;
         var f=site.frame();
@@ -431,29 +471,35 @@ final class Festivities {
             int count=1+r.nextInt(3);
             for(int i=0;i<count;i++) launch(l,f,-Grounds.ROW+4*r.nextInt(Grounds.ROW/2+1),0,r.nextInt(SHELLS.size())+32*SINGLE[r.nextInt(SINGLE.length)].ordinal(),i*(30+r.nextInt(20)),0,across);
         } else if(kind<8) {
-            // A starmine of one or two designs from both batteries.
-            int a=r.nextInt(SHELLS.size()),b=r.nextInt(SHELLS.size());
+            // A starmine of one or two designs from two of the batteries.
+            int a=r.nextInt(SHELLS.size()),b=r.nextInt(SHELLS.size()),place=Grounds.SIDES[finale?1:r.nextInt(Grounds.SIDES.length)];
             if(finale) a=Shell.GOLDEN_WEEP.ordinal();
             var modes=Salvo.Mode.values();
             var mode=finale?Salvo.Mode.FINALE:modes[r.nextInt(modes.length)];
-            for(int side=-10;side<=10;side+=20) {
+            for(int side=-place;side<=place;side+=2*place) {
                 var loads=new ArrayList<Integer>();
-                for(int i=0;i<Salvo.LIMIT;i++) loads.add((i%3==2?b:a)+32*(finale?Caliber.SEVEN:i%4==3?Caliber.SEVEN:Caliber.FIVE).ordinal());
+                for(int i=0;i<Salvo.LIMIT;i++) loads.add((i%3==2?b:a)+32*(i%4==3?Caliber.TWENTY:Caliber.TEN).ordinal());
                 var beats=Salvo.beats(mode,mode.start,loads);
                 // The batteries take turns, so that every flower can be seen. Both fire everything at the end.
-                for(int i=finale || side<0?0:1;i<beats.size();i+=finale?1:2) launch(l,f,side+beats.get(i).station(),-3,loads.get(i),beats.get(i).delay(),beats.get(i).offset(),across);
+                for(int i=finale || side<0?0:1;i<beats.size();i+=finale?1:2) launch(l,f,side+beats.get(i).station(),-4,loads.get(i),beats.get(i).delay(),beats.get(i).offset()*3/2,across);
             }
         } else {
-            // Low fans from the front row, with one large shell above.
+            // A wide row of fans, with one large shell above.
             var type=new Novelty.Type[]{Novelty.Type.TIGER_TAIL,Novelty.Type.STAR_BOUQUET,Novelty.Type.CRACKLE_FLOWERS}[r.nextInt(3)];
-            for(int x=-12;x<=12;x+=6) Festivals.show(l,f.at(x,0,0),new Shot(f.at(x,-1,-4),-1-type.ordinal(),r.nextLong(),(x+12)*2,0,0,f.front().getOpposite().get2DDataValue()));
-            launch(l,f,0,0,r.nextInt(SHELLS.size())+32*Caliber.TEN.ordinal(),50,0,across);
+            for(int x=Grounds.FAN;x<=-Grounds.FAN;x+=8) send(l,f.at(x,0,0),new Shot(f.at(x,-1,-10),-1-type.ordinal(),r.nextLong(),x-Grounds.FAN,0,FANS,f.front().getOpposite().get2DDataValue()));
+            launch(l,f,0,0,r.nextInt(SHELLS.size())+32*Caliber.TWENTY.ordinal(),50,0,across);
         }
         l.playSound(null,f.at(0,0,0),Festivals.sound(Cue.IGNITE),SoundSource.BLOCKS,1,.9f);
     }
+    /** Height of the fans in blocks. Lower ones would not clear the trees between the two grounds. */
+    private static final int FANS=44;
     private static void launch(ServerLevel l,Grounds.Frame f,int x,int z,int code,int delay,int offset,Direction across) {
         var from=f.at(x,0,z);
-        Festivals.show(l,from,new Shot(from,code,l.random.nextLong(),delay,offset*across.getStepX(),offset*across.getStepZ(),0));
+        send(l,from,new Shot(from,code,l.random.nextLong(),delay,offset*across.getStepX(),offset*across.getStepZ(),0));
+    }
+    /** Two venues are always more than twice the audience's distance apart, so nobody ever sees or hears the shows of both. */
+    private static void send(ServerLevel l,BlockPos from,Shot shot) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersNear(l,null,from.getX(),from.getY(),from.getZ(),AUDIENCE,shot);
     }
 
     @SubscribeEvent

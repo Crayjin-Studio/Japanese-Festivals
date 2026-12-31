@@ -2,7 +2,7 @@
 
 日本の夜空に打ち上げる花火を作る、Japanese Hot Springs シリーズの独立したMODです。Minecraft Java 1.21.1、NeoForge 21.1.268 以降、Java 21 向け。クライアントとサーバーの両方に導入してください。Japanese Hot Springs や Create は不要です。
 
-[0.8.0 JAR](dist/japanese-festivals-0.8.0.jar) ・ [SHA-256](dist/SHA256SUMS) ・ [開発ロードマップ](docs/roadmap.md)
+[0.8.1 JAR](dist/japanese-festivals-0.8.1.jar) ・ [SHA-256](dist/SHA256SUMS) ・ [開発ロードマップ](docs/roadmap.md)
 
 [全25種・7号数とスターマイン、仕掛け・手持ち・地上花火の作り方](docs/hanabi.md)
 
@@ -14,12 +14,14 @@
 
 | MOD | 入れる場所 | 確認した版 |
 | --- | --- | --- |
-| [Japanese Cuisine](https://github.com/jinsh1228/Japanese-Cuisine) | クライアントとサーバー | 0.1.0 |
+| [Japanese Cuisine](https://github.com/jinsh1228/Japanese-Cuisine) | クライアントとサーバー | 0.2.1（0.2.0以降が必要） |
 | [Farmer's Delight](https://modrinth.com/mod/farmers-delight) | クライアントとサーバー（Japanese Cuisine の前提） | 1.3.4 |
 | [First Person Model](https://modrinth.com/mod/first-person-model/version/UnFqHSAN) | クライアントのみ | 2.8.0 |
 | [Not Enough Animations](https://modrinth.com/mod/not-enough-animations/version/wu7rqD9A) | クライアントのみ（First Person Model の前提） | 1.12.8 |
 
 どれも JAR には同梱していません。Minecraft 1.21.1 用の NeoForge 版を選んでください。
+
+**0.8.0 から更新するとき**　Japanese Cuisine も 0.2.0 以降に更新してください。すでにある花火大会の会場は残りますが、花火が自動で上がるのは、これから生成される新しい会場だけです。
 
 **0.7.0 から更新するとき**　屋台の食べ物と調理器具は Japanese Cuisine に移りました。置いてある器具や料理、チェストの中身、村人の取引はそのまま引き継がれます。念のため、更新前にワールドのバックアップを取ってください。
 
@@ -41,7 +43,7 @@
 
 ![夜の花火大会の会場](docs/venue-night.png)
 
-村や温泉街ではときどき夏祭りが行われ、櫓のまわりに屋台が並びます。屋台では金魚すくいと射的を遊べて、村人からかき氷やたこ焼きを買えます。ごくまれに花火大会の会場も見つかり、花火師が毎晩花火を上げます。花火は描画距離や演算距離の外からでも見えて、音も届きます。詳しくは[夏祭りと花火大会の会場](docs/matsuri.md)をご覧ください。
+村や温泉街ではときどき夏祭りが行われ、櫓のまわりに屋台が並びます。屋台では金魚すくいと射的を遊べて、村人からかき氷やたこ焼きを買えます。ごくまれに大きな花火大会の会場も見つかり、満月の夜に花火師が花火を上げます。椅子やブルーシートには座って観覧できます。花火は描画距離や演算距離の外からでも見えて、音も届きます。詳しくは[夏祭りと花火大会の会場](docs/matsuri.md)をご覧ください。
 
 ![夜空に開く白菊、芯入牡丹と錦冠菊](docs/fireworks.png)
 

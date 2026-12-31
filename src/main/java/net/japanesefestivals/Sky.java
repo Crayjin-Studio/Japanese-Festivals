@@ -106,19 +106,19 @@ public final class Sky {
         final List<Floret> florets=new ArrayList<>();
         final Reports reports;
         private final Vec3 across,upright,toward;
-        private double duration=1;
+        private double duration=1,spread;
 
         /** A small flower with its own break. Negative delays open during the climb. */
         record Floret(Vec3 origin,double delay,int color,double flash,List<Star> petals) {
-            void draw(double t) {
+            void draw(Brush b,double t) {
                 if(t<delay) return;
                 double local=t-delay;
                 if(local<.42) {
-                    spark(origin,flash,color,Math.exp(-15*local));
-                    spark(origin,flash*.34,WHITE,Math.exp(-11*local));
-                    spark(origin,flash*3.4,color,.13*Math.exp(-10*local));
+                    b.spark(origin,flash,color,Math.exp(-15*local));
+                    b.spark(origin,flash*.34,WHITE,Math.exp(-11*local));
+                    b.spark(origin,flash*3.4,color,.13*Math.exp(-10*local));
                 }
-                for(Star star:petals) star.draw(origin,local);
+                for(Star star:petals) star.draw(b,origin,local);
             }
         }
 
@@ -157,7 +157,18 @@ public final class Sky {
             });
             for(var s:stars) duration=Math.max(duration,s.expires());
             for(var f:florets) for(var s:f.petals) duration=Math.max(duration,f.delay+s.expires());
+            // How far anything of it gets from the middle between the tube and the break.
+            for(var s:stars) spread=Math.max(spread,reach(s));
+            for(var f:florets) for(var s:f.petals) spread=Math.max(spread,f.origin.distanceTo(center)+reach(s));
+            spread+=base.distanceTo(center)/2+25*Math.max(1,k);
         }
+
+        private double reach(Star s) {
+            double most=0;
+            for(int i=1;i<=6;i++) most=Math.max(most,s.at(Vec3.ZERO,s.life*i/6).length());
+            return most+4*s.tail;
+        }
+        boolean seen() { return Sky.seen((base.x+center.x)/2,(base.y+center.y)/2,(base.z+center.z)/2,spread); }
 
         Vec3 facing(double x,double y,double z) {
             return across.scale(x).add(upright.scale(y)).add(toward.scale(z));
@@ -220,7 +231,7 @@ public final class Sky {
             return base.lerp(center,t*(2-t)).add(sway+r*Math.cos(27*t),0,sway*.6+r*Math.sin(27*t));
         }
 
-        private void climb(double age,double flight) {
+        private void climb(Brush b,double age,double flight) {
             // A rising comet for the shells that have one, a thread of sparks for the others.
             boolean comet=kind==GOLDEN_WEEP || kind==PALM || kind==DRAGON || kind==RISING_FLOWERS;
             int ember=kind==DRAGON || kind==GOLDEN_WEEP?0xe9f1ff:kind==SILVER_FALLS || kind==BEES?0xdfe6f2:0xffb26a;
@@ -237,7 +248,7 @@ public final class Sky {
                 double noise=hash(i*7),energy=Math.pow(1-f,1.8)*(.3+.7*noise)*Math.min(1,.2+(flight-release)*2.6);
                 Vec3 p=rise(release/flight).add(.5*lag*lag,-.9*lag*lag,0);
                 int c=Star.cool(ember,f);
-                if(q!=null) ribbon(p,q,wide*(.5+3.2*f),c,energy*.42/(1+f),tone,before*.42/(1+f));
+                if(q!=null) b.ribbon(p,q,wide*(.5+3.2*f),c,energy*.42/(1+f),tone,before*.42/(1+f));
                 q=p;before=energy;tone=c;
             }
             double interval=(comet?.0032:.007)/detail;
@@ -247,12 +258,12 @@ public final class Sky {
                 if(lag<0 || lag>life || release>flight) continue;
                 double f=lag/life,out=(comet?2.7:1.2)*Math.pow(lag,.8);
                 Vec3 p=rise(release/flight).add((hash(i+9)-.5)*out+.4*lag,-1.7*lag*lag-.6*lag*hash(i+3),(hash(i+13)-.5)*out);
-                mote(p.x,p.y,p.z,(comet?.12:.08)*(.5+hash(i+17)),Star.cool(ember,f),(1-f)*(.5+.5*hash(i+(int)(age*30))));
+                b.mote(p.x,p.y,p.z,(comet?.12:.08)*(.5+hash(i+17)),Star.cool(ember,f),(1-f)*(.5+.5*hash(i+(int)(age*30))));
             }
             if(age<flight) {
                 double bright=comet?1:.55*(1.15-age/flight);
-                spark(rise(age/flight),.24,WHITE,bright);
-                spark(rise(age/flight),.9,ember,bright*.32);
+                b.spark(rise(age/flight),.24,WHITE,bright);
+                b.spark(rise(age/flight),.9,ember,bright*.32);
             }
         }
 
@@ -262,120 +273,49 @@ public final class Sky {
             return ((x^(x>>>32))>>>11)*0x1.0p-53;
         }
 
-        private void muzzle(double age) {
+        private void muzzle(Brush b,double age) {
             if(age>.5) return;
             double k=Math.sqrt(caliber.scale);
-            spark(base.add(0,1.2*k,0),2.6*k,0xffc27a,Math.exp(-19*age));
-            spark(base.add(0,1.5*k,0),11*k,0xff9a4a,.2*Math.exp(-13*age));
+            b.spark(base.add(0,1.2*k,0),2.6*k,0xffc27a,Math.exp(-19*age));
+            b.spark(base.add(0,1.5*k,0),11*k,0xff9a4a,.2*Math.exp(-13*age));
             for(int i=0;i<46;i++) {
                 double life=.14+.34*hash(i+300);
                 if(age>life) continue;
                 double run=-Math.expm1(-7*age)/7,speed=k*(16+30*hash(i+400)),a=hash(i+500)*Math.TAU,s=.03+.2*hash(i+600);
                 Vec3 p=base.add(Math.cos(a)*s*speed*run,speed*run-4*age*age,Math.sin(a)*s*speed*run);
-                spark(p,.1+.1*hash(i),Star.cool(0xffa050,age/life),1-age/life);
+                b.spark(p,.1+.1*hash(i),Star.cool(0xffa050,age/life),1-age/life);
             }
         }
 
-        void render(double age) {
+        void render(Brush b,double age) {
             double flight=caliber.riseTicks/20.;
             if(age<0) return;
-            muzzle(age);
-            climb(age,flight);
+            muzzle(b,age);
+            climb(b,age,flight);
             double t=age-flight,warped=t/pace;
-            for(var f:florets) f.draw(f.delay<0?t:warped);
+            for(var f:florets) f.draw(b,f.delay<0?t:warped);
             if(t<0) return;
             double power=kind==WILLOW || kind==SILVER_FALLS?.55:1,k=Math.pow(caliber.scale,.85);
             if(t<.7) {
-                spark(center,k*(2.6+34*t),0xffe3bd,power*Math.exp(-17*t));
-                spark(center,k*(9+20*t),0xffb877,power*.42*Math.exp(-13*t));
-                spark(center,k*46,0xffcf9c,power*.10*Math.exp(-9*t));
-                for(var star:fire) star.draw(center,t);
+                b.spark(center,k*(2.6+34*t),0xffe3bd,power*Math.exp(-17*t));
+                b.spark(center,k*(9+20*t),0xffb877,power*.42*Math.exp(-13*t));
+                b.spark(center,k*46,0xffcf9c,power*.10*Math.exp(-9*t));
+                for(var star:fire) star.draw(b,center,t);
             }
-            for(var star:stars) star.draw(center,warped);
+            for(var star:stars) star.draw(b,center,warped);
         }
     }
 
     static Vec3 eye,right,up;
-    static BufferBuilder buffer;
     // Share of loose sparks to draw. It falls when many large shells burn at once.
     static double detail=1;
     // Time spent on the shells in the last frame, in nanoseconds.
     static long cost;
-    /**
-     * Dims something thinner than a pixel. Up to about 400 blocks every point stays visible. A flower farther away covers so few pixels
-     * that its light would add up to a white blot, so it fades with the distance.
-     */
-    private static double thin(double size,double limit,double floor) {
-        double far=Math.min(1,.7/limit);
-        return Math.max(floor*far*far,size/limit)*far;
-    }
-    static void spark(Vec3 p,double radius,int color,double alpha) {
-        if(alpha<.01) return;
-        // Below about a pixel, keep the size and dim the point, as a lens would.
-        double limit=p.distanceTo(eye)*.0019;
-        if(radius<limit) {
-            alpha*=thin(radius,limit,.25);
-            radius=limit;
-        }
-        var r=right.scale(radius);
-        quad(p.subtract(r),p.add(r),up.scale(radius),color,alpha,0,1);
-    }
-    /** The same as a spark, without creating objects: tails are made of thousands of these. */
-    static void mote(double x,double y,double z,double radius,int color,double alpha) {
-        double dx=x-eye.x,dy=y-eye.y,dz=z-eye.z,limit=Math.sqrt(dx*dx+dy*dy+dz*dz)*.0019;
-        if(radius<limit) {
-            alpha*=thin(radius,limit,.25);
-            radius=limit;
-        }
-        if(alpha<.01) return;
-        int c=lit(color,alpha);
-        double rx=right.x*radius,ry=right.y*radius,rz=right.z*radius,ux=up.x*radius,uy=up.y*radius,uz=up.z*radius;
-        buffer.addVertex((float)(dx-rx-ux),(float)(dy-ry-uy),(float)(dz-rz-uz)).setUv(0,0).setColor(c);
-        buffer.addVertex((float)(dx+rx-ux),(float)(dy+ry-uy),(float)(dz+rz-uz)).setUv(1,0).setColor(c);
-        buffer.addVertex((float)(dx+rx+ux),(float)(dy+ry+uy),(float)(dz+rz+uz)).setUv(1,1).setColor(c);
-        buffer.addVertex((float)(dx-rx+ux),(float)(dy-ry+uy),(float)(dz-rz+uz)).setUv(0,1).setColor(c);
-    }
-    /** A spark smeared along its own motion. */
-    static void stroke(Vec3 from,Vec3 to,double radius,int color,double alpha) {
-        if(alpha<.01) return;
-        Vec3 move=to.subtract(from),sight=to.subtract(eye).normalize();
-        Vec3 along=move.subtract(sight.scale(move.dot(sight)));
-        double length=along.length();
-        if(length<radius*.35) { spark(to,radius,color,alpha);return; }
-        radius=Math.max(radius,to.distanceTo(eye)*.0019);
-        Vec3 end=along.scale(radius/length);
-        quad(from.subtract(end),to.add(end),end.cross(sight),color,alpha,0,1);
-    }
-    /** Part of a continuous trail, with its own colour at each end. */
-    static void ribbon(Vec3 p,Vec3 q,double width,int c0,double a0,int c1,double a1) {
-        if(a0<.01 && a1<.01) return;
-        Vec3 sight=p.subtract(eye),w=q.subtract(p).cross(sight);
-        double length=w.length();
-        if(length<1e-7) return;
-        double limit=sight.length()*.0016;
-        if(width<limit) {
-            double dim=thin(width,limit,.3);
-            a0*=dim;a1*=dim;width=limit;
-        }
-        w=w.scale(width/length);
-        int start=lit(c0,a0),stop=lit(c1,a1);
-        vertex(p,w,-1,start,.5f,0);vertex(q,w,-1,stop,.5f,0);
-        vertex(q,w,1,stop,.5f,1);vertex(p,w,1,start,.5f,1);
-    }
-    private static int lit(int rgb,double a) {
-        a=Math.clamp(a,0,1);
-        return 0xff000000 | (int)((rgb>>16&255)*a)<<16 | (int)((rgb>>8&255)*a)<<8 | (int)((rgb&255)*a);
-    }
-    static void quad(Vec3 p,Vec3 q,Vec3 w,int rgb,double alpha,float a,float b) {
-        if(alpha>=.01) texturedQuad(p,q,w,lit(rgb,alpha),a,b);
-    }
-    static void texturedQuad(Vec3 p,Vec3 q,Vec3 w,int c,float a,float b) {
-        vertex(p,w,-1,c,a,0);vertex(q,w,-1,c,b,0);
-        vertex(q,w,1,c,b,1);vertex(p,w,1,c,a,1);
-    }
-    static void vertex(Vec3 p,Vec3 w,int sign,int c,float u,float v) {
-        buffer.addVertex((float)(p.x-eye.x+sign*w.x),(float)(p.y-eye.y+sign*w.y),(float)(p.z-eye.z+sign*w.z)).setUv(u,v).setColor(c);
-    }
+    /** The brush of the render thread. Everything but the shells is painted with it. */
+    static final Brush brush=new Brush();
+    static void spark(Vec3 p,double radius,int color,double alpha) { brush.spark(p,radius,color,alpha); }
+    static void stroke(Vec3 from,Vec3 to,double radius,int color,double alpha) { brush.stroke(from,to,radius,color,alpha); }
+    static void ribbon(Vec3 p,Vec3 q,double width,int c0,double a0,int c1,double a1) { brush.ribbon(p,q,width,c0,a0,c1,a1); }
     @SubscribeEvent
     public static void draw(RenderLevelStageEvent e) {
         // A shader pack replaces the programs used inside the level and blends in its own colour space,
@@ -436,7 +376,7 @@ public final class Sky {
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
         // The far plane follows the render distance. Fire beyond it is drawn at the depth of the empty sky instead of being cut off.
         GL11.glEnable(GL32.GL_DEPTH_CLAMP);
-        try { paint(e); }
+        try { paint(e.getCamera(),e.getPartialTick().getGameTimeDeltaPartialTick(false)); }
         finally {
             GL11.glDisable(GL32.GL_DEPTH_CLAMP);
             if(masked) main.bindWrite(false);
@@ -445,28 +385,29 @@ public final class Sky {
         }
     }
 
-    private static void paint(RenderLevelStageEvent e) {
-        eye=e.getCamera().getPosition();
-        right=new Vec3(new Vector3f(1,0,0).rotate(e.getCamera().rotation()));
-        up=new Vec3(new Vector3f(0,1,0).rotate(e.getCamera().rotation()));
-        float partial=e.getPartialTick().getGameTimeDeltaPartialTick(false);
+    static void paint(net.minecraft.client.Camera camera,float partial) {
+        eye=camera.getPosition();
+        right=new Vec3(new Vector3f(1,0,0).rotate(camera.rotation()));
+        up=new Vec3(new Vector3f(0,1,0).rotate(camera.rotation()));
+        Brush.view(eye,right,up);
+        lens(RenderSystem.getProjectionMatrix());
         RenderSystem.enableBlend();
         RenderSystem.depthMask(false);
         RenderSystem.disableCull();
         try {
+            // The depth of the level under a shader pack may be of a kind that cannot be copied.
+            Smoke.draw(ticks+partial,partial,ShaderPacks.active()?null:masked?solid:MC.getMainRenderTarget());
             RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-            Smoke.draw(ticks+partial,partial);
             RenderSystem.blendFunc(1,769); // screen blend to roll off overlapping highlights
             RenderSystem.setShaderTexture(0,GLOW);
-            begin();
             int burning=0;
             for(var shell:shells) if(ticks-shell.start>=shell.caliber.riseTicks) burning+=shell.stars.size();
             detail=Math.clamp(1500./Math.max(1,burning),.26,1);
             long began=System.nanoTime();
-            for (var shell:shells) shell.render((ticks-shell.start+partial)/20.);
+            Crew.paint(shells,partial,burning);
             cost=System.nanoTime()-began;
             SparkShow.draw(partial);
-            flush();
+            brush.flush();
         } finally {
             RenderSystem.enableCull();
             RenderSystem.depthMask(true);
@@ -475,9 +416,26 @@ public final class Sky {
         }
     }
 
+    // Which way the camera looks, and how the sides of the picture lean away from that.
+    private static double fx,fy,fz,sideX,sideY,edgeX,edgeY;
+    private static void lens(Matrix4f projection) {
+        Vec3 ahead=up.cross(right);
+        fx=ahead.x;fy=ahead.y;fz=ahead.z;
+        // Bobbing and shaking tilt the picture a little against the camera.
+        sideX=1.12/projection.m00();sideY=1.12/projection.m11();
+        edgeX=Math.sqrt(1+sideX*sideX);edgeY=Math.sqrt(1+sideY*sideY);
+    }
+    /** Whether any of a ball can be in the picture. The distance does not matter: fire is seen beyond the land. */
+    static boolean seen(double x,double y,double z,double radius) {
+        x-=Brush.eyeX;y-=Brush.eyeY;z-=Brush.eyeZ;
+        double ahead=x*fx+y*fy+z*fz;
+        return ahead>-radius && Math.abs(x*Brush.rx+y*Brush.ry+z*Brush.rz)-ahead*sideX<radius*edgeX && Math.abs(x*Brush.ux+y*Brush.uy+z*Brush.uz)-ahead*sideY<radius*edgeY;
+    }
+
     /** Draws bursts and fountains outside the world, for the miniature stage of a Ponder scene. */
     static void miniature(Vec3 from,Vec3 across,Vec3 above,Runnable fire) {
         eye=from;right=across;up=above;
+        Brush.view(eye,right,up);
         detail=SparkShow.share=Volley.keep=Volley.loose=Volley.flare=1;
         RenderSystem.enableBlend();
         RenderSystem.enableDepthTest();
@@ -487,21 +445,12 @@ public final class Sky {
             RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
             RenderSystem.blendFunc(1,769);
             RenderSystem.setShaderTexture(0,GLOW);
-            begin();
             fire.run();
-            flush();
+            brush.flush();
         } finally {
             RenderSystem.enableCull();
             RenderSystem.depthMask(true);
             RenderSystem.defaultBlendFunc();
         }
-    }
-
-    static void begin() {
-        buffer=Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_TEX_COLOR);
-    }
-    static void flush() {
-        var mesh=buffer.build();
-        if(mesh!=null) BufferUploader.drawWithShader(mesh);
     }
 }

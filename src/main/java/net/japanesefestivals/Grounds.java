@@ -85,12 +85,12 @@ final class Grounds {
             }
             default -> {
                 put(f,1,0,0,counter);put(f,-1,0,0,counter);
-                put(f.at(0,0,0),Cuisine.busy(kind.cooker()).setValue(FACING,f.front));
-                String extra=switch(kind) { case SHAVED_ICE -> "cotton_candy_rack";case TAKOYAKI -> "candy_apple_stand";default -> null; };
-                if(extra!=null) put(f,1,1,0,extra);
-                else put(f,1,1,0,"ramune");
-                // A sample of what the stall cooks.
-                put(f,-1,1,0,kind==Stall.SHAVED_ICE?List.of("shaved_ice_strawberry","shaved_ice_melon","shaved_ice_lemon","shaved_ice_blue").get(r.nextInt(4)):kind.word);
+                boolean wide=appliance(f,kind);
+                String extra=switch(kind) { case SHAVED_ICE -> "cotton_candy_rack";case TAKOYAKI -> "candy_apple_stand";default -> "ramune"; };
+                // A sample of what the stall cooks. Beside a wide griddle one counter is left for it, and the rest goes on a table at the side.
+                put(f,wide?1:-1,1,0,kind==Stall.SHAVED_ICE?List.of("shaved_ice_strawberry","shaved_ice_melon","shaved_ice_lemon","shaved_ice_blue").get(r.nextInt(4)):kind.word);
+                if(wide) put(f,1,0,1,counter);
+                put(f,1,1,wide?1:0,extra);
                 if(kind!=Stall.SHAVED_ICE) put(f,2,0,1,"gas_cylinder",Direction.EAST);
                 else put(f,-3,1,0,"ice_flag",Direction.NORTH);
                 put(f,-2,0,1,r.nextBoolean()?"cooler_box":"ramune_tub",Direction.WEST);
@@ -98,6 +98,16 @@ final class Grounds {
             }
         }
         put(f,-1,0,kind.depth(),"red_white_curtain");put(f,0,0,kind.depth(),"red_white_curtain");put(f,1,0,kind.depth(),"red_white_curtain");
+    }
+    /** Sets the appliance of the stall behind the counter with all its blocks. True if it is two blocks wide. */
+    private boolean appliance(Frame f,Stall kind) {
+        var s=Cuisine.busy(kind.cooker()).setValue(FACING,f.front);
+        put(f.at(0,0,0),s);
+        if(!(s.getBlock().getStateDefinition().getProperty("part") instanceof IntegerProperty part)) return false;
+        // The first block is at the lower left as seen from the front. The ice machine goes on upwards, the griddles to the right.
+        boolean high=kind==Stall.SHAVED_ICE;
+        put(high?f.at(0,1,0):f.at(-1,0,0),s.setValue(part,1));
+        return !high;
     }
     void nobori(Frame f,int x,int z,String name) {
         for(var half:DoubleBlockHalf.values()) put(f.at(x,half==DoubleBlockHalf.UPPER?1:0,z),state(name+"_nobori",f.front).setValue(Decor.Nobori.HALF,half));
@@ -134,100 +144,192 @@ final class Grounds {
         }
     }
 
-    // ---- launch ground ----
+    // ---- a large festival ----
 
-    static final int LEFT=-35,RIGHT=35,FRONT=-31,BACK=19;
-    static final int STALLS=14;
+    /** The visitors' ground, seen from its entrance at the front. */
+    static final int LEFT=-80,RIGHT=80,FRONT=-70,BACK=60;
+    static final int STALLS=48;
     /** The launch site lies this far behind the middle of the visitors' ground. Whatever is between them stays as it is. */
-    static final int AWAY=100;
+    static final int AWAY=300;
     /** Half the size of the launch site. */
-    static final int WIDE=25,DEEP=8;
+    static final int WIDE=44,DEEP=16;
     /** Half the width of the row of mortars. */
-    static final int ROW=16;
+    static final int ROW=32;
+    /** Middle of the dance ground. */
+    private static final int DANCE_X=-56,DANCE_Z=22;
+    /** Streets of stalls, from one side to the other. */
+    private static final int[] STREETS={-58,-35};
 
     /** What the ground is made of. */
     static BlockState floor(int x,int z,RandomSource r) {
-        boolean path=z>=-24 && z<=-14 || Math.abs(x)<=2 && z<-1 || z>=-2 && z<=-1 && Math.abs(x)<34;
+        boolean path=Math.abs(x)<=4 && z<-4 || z>=-9 && z<=-3 && Math.abs(x)<=78 || Math.abs(x)<=1 && z>=-3 && z<=57;
+        for(int street:STREETS) path|=z>=street && z<=street+10 && Math.abs(x)<=74;
+        double ring=Math.hypot(x-DANCE_X,z-DANCE_Z);
+        path|=ring>=8.5 && ring<13.5;
         if(path) return (r.nextInt(6)==0?Blocks.COARSE_DIRT:Blocks.DIRT_PATH).defaultBlockState();
-        return Blocks.GRASS_BLOCK.defaultBlockState();
+        return (ring<8.5 && r.nextInt(3)==0?Blocks.COARSE_DIRT:Blocks.GRASS_BLOCK).defaultBlockState();
     }
     static BlockState bare(RandomSource r) { return (r.nextInt(3)==0?Blocks.COARSE_DIRT:r.nextInt(3)==0?Blocks.PACKED_MUD:Blocks.GRAVEL).defaultBlockState(); }
+
+    private void pole(Frame f,int x,int z,int high,String post,String top) {
+        for(int y=0;y<high;y++) put(f,x,y,z,post);
+        put(f,x,high,z,top,Direction.NORTH);
+    }
+    /** Lanterns on a wire between two poles, along x. */
+    private void wire(Frame f,int from,int to,int z) {
+        for(int x=from+1;x<to;x++) put(f,x,4,z,"lantern_string");
+        for(int x=from;x<=to;x+=to-from) pole(f,x,z,4,"yagura_post","lantern_pole");
+    }
+    private void cross(Frame f,int x,int from,int to) {
+        for(int z=from+1;z<to;z++) put(f,x,4,z,"lantern_string",Direction.EAST);
+        for(int z=from;z<=to;z+=to-from) pole(f,x,z,4,"yagura_post","lantern_pole");
+    }
+
     void venue(Frame f,RandomSource r) {
-        // Two rows of stalls along a street, open in the middle.
+        // Two streets with stalls on both sides. The lots without a stall are places to rest.
         var lots=new ArrayList<int[]>();
-        for(int row=0;row<2;row++) for(int i=0;i<10;i++) lots.add(new int[]{(i<5?-30+6*i:6+6*(i-5)),row});
+        for(int street:STREETS) for(int side=0;side<2;side++) for(int i=0;i<9;i++) for(int half=-1;half<=1;half+=2) lots.add(new int[]{half*(9+7*i),side==0?street+11:street-1,side});
         Collections.shuffle(lots,new Random(r.nextLong()));
         var kinds=new ArrayList<>(List.of(Stall.values()));
         for(int i=0;i<lots.size();i++) {
-            int x=lots.get(i)[0];
-            boolean near=lots.get(i)[1]==0;
+            int x=lots.get(i)[0],z=lots.get(i)[1];
+            var face=lots.get(i)[2]==0?Direction.NORTH:Direction.SOUTH;
             if(i%8==0) Collections.shuffle(kinds,new Random(r.nextLong()));
-            if(i<STALLS) stall(near?f.turned(x,0,-13,Direction.NORTH):f.turned(x,0,-25,Direction.SOUTH),kinds.get(i%8),r);
-            else {
-                int z=near?-13:-25;
-                var face=near?Direction.NORTH:Direction.SOUTH;
+            if(i<STALLS) stall(f.turned(x,0,z,face),kinds.get(i%8),r);
+            else if(i%3!=0) {
                 put(f,x-1,0,z,"festival_bench",face);put(f,x,0,z,"festival_bench",face);put(f,x+2,0,z,"trash_bins",face);
                 nobori(f,x-2,z,"festival");
+            } else {
+                tent(f.turned(x,0,z,face),"white","plain",3);
+                int back=face==Direction.NORTH?1:-1;
+                for(int k=-1;k<=1;k++) put(f,x+k,0,z+back,"festival_bench",face);
             }
         }
-        // Lanterns over the street.
-        for(int x:new int[]{-33,-21,-9,-3,3,9,21,33}) for(int z=-24;z<=-14;z++) {
-            if(z==-24 || z==-14) { for(int y=0;y<4;y++) put(f,x,y,z,"yagura_post");put(f,x,4,z,"lantern_pole"); }
-            else put(f,x,4,z,"lantern_string",Direction.EAST);
+        for(int street:STREETS) for(int x=-72;x<=72;x+=12) if(x!=0) cross(f,x,street,street+10);
+
+        // Entrance: a gate over the way in, with flags on both sides of it
+        for(int side=-1;side<=1;side+=2) {
+            for(int x=6;x<=7;x++) for(int y=0;y<7;y++) put(f,side*x,y,-68,"yagura_post");
+            for(int y=0;y<5;y++) put(f,side*7,y,-67,"red_white_curtain");
+            put(f,side*5,5,-68,"red_festival_lantern");put(f,side*3,5,-68,"white_festival_lantern");put(f,side,5,-68,"red_festival_lantern");
+            for(int x=11;x<=35;x+=3) nobori(f,side*x,-69,x%2==0?"festival":"fireworks");
+            for(int z=-66;z<=-60;z+=3) nobori(f,side*6,z,"fireworks");
         }
-        // Entrance
-        for(int x=-3;x<=3;x++) {
-            if(Math.abs(x)==3) { for(int y=0;y<4;y++) put(f,x,y,-30,"yagura_post");put(f,x,4,-30,"lantern_pole"); }
-            else { put(f,x,4,-30,"lantern_string");put(f,x,3,-30,"red_white_curtain"); }
+        for(int x=-7;x<=7;x++) { put(f.at(x,6,-68),Blocks.DARK_OAK_PLANKS.defaultBlockState());put(f.at(x,7,-68),Blocks.DARK_OAK_SLAB.defaultBlockState()); }
+        put(f,9,0,-67,"festival_board");put(f,10,0,-67,"festival_board");
+        // The way to the seats, under lanterns
+        for(int z:new int[]{-45,-41,-22,-16,-11}) wire(f,-6,6,z);
+        // Promenade in front of the seats
+        for(int x=-72;x<72;x+=12) if(x<-12 || x>=12) wire(f,x,x+12,-10);
+
+        dance(f);
+        seats(f);
+
+        // Headquarters, first aid and tents to rest in, along the promenade
+        for(int x:new int[]{-68,-56,-44,-32,20,32,44}) {
+            tent(f.turned(x,0,-13,Direction.SOUTH),"white","plain",3);
+            for(int k=-1;k<=1;k++) put(f,x+k,0,-15,"festival_bench",Direction.SOUTH);
+            put(f,x+3,0,-14,x%8==0?"cooler_box":"trash_bins",Direction.SOUTH);
         }
-        for(int x:new int[]{-9,-7,-5,5,7,9}) nobori(f,x,-30,Math.abs(x)==7?"festival":"fireworks");
-        put(f,4,0,-29,"festival_board");
-        // Dance ground
-        yagura(f.turned(-25,0,5,Direction.NORTH),6);
-        for(int x=-31;x<=-19;x+=6) put(f,x,0,-4,"festival_bench");
-        // Seats look towards the launch line. Mats in front, benches behind them, so that nobody blocks the view.
-        for(int x=-11;x<=33;x++) for(int z=6;z<=13;z++) {
-            int block=Math.floorDiv(x+11,5),row=(z-6)/4;
-            if(Math.floorMod(x+11,5)==4 || (z-6)%4==3) continue;
-            put(f,x,0,z,(block+row)%3==0?"straw_mat":"blue_sheet");
-        }
-        for(int z=1;z<=4;z+=2) for(int x=-11;x<=33;x++) if(Math.floorMod(x+11,9)<7) put(f,x,0,z,"spectator_bench",Direction.SOUTH);
-        // Barrier in front of the launch area
-        for(int x=LEFT+1;x<RIGHT;x++) if(Math.floorMod(x,3)!=2) put(f,x,0,17,"barricade",Direction.NORTH);
-            else put(f,x,0,17,"traffic_cone");
-        // Headquarters
-        tent(f.turned(28,0,-7,Direction.NORTH),"white","headquarters",3);
-        for(int x=27;x<=29;x++) put(f,x,0,-7,"wooden_stall_counter");
-        put(f,31,0,-6,"generator",Direction.EAST);put(f,24,0,-7,"fire_buckets");put(f,25,0,-9,"trash_bins");
-        for(int[] p:new int[][]{{-34,-9},{34,-9},{-13,15},{14,15},{34,15}}) {
-            for(int y=0;y<4;y++) put(f,p[0],y,p[1],"stall_post");
-            put(f,p[0],4,p[1],p[0]==14 || p[0]==-13?"loudspeaker":"floodlight",Direction.NORTH);
-        }
+        for(int x=58;x<=70;x+=6) tent(f.turned(x,0,-13,Direction.SOUTH),"white","headquarters",3);
+        for(int x=57;x<=71;x++) if((x-57)%6<3) put(f,x,0,-13,"wooden_stall_counter",Direction.SOUTH);
+        put(f,74,0,-15,"generator",Direction.EAST);put(f,74,0,-13,"fire_buckets");put(f,54,0,-14,"cooler_box",Direction.SOUTH);
         // A pyrotechnician at the headquarters sells to the visitors.
-        people.add(new Post("pyrotechnician",f.foot(28,0,-6),f.front,f.at(28,0,-7)));
+        people.add(new Post("pyrotechnician",f.foot(64,0,-14),f.side(Direction.SOUTH),f.at(64,0,-13)));
+
+        for(int[] at:new int[][]{{-77,-64},{77,-64},{-77,-41},{77,-41},{-77,-18},{77,-18},{-77,30},{-32,-1},{77,-1},{-32,56},{78,56}}) pole(f,at[0],at[1],6,"stall_post","floodlight");
+        for(int[] at:new int[][]{{-34,-41},{34,-41},{-18,-1},{38,-1},{-32,24},{78,24},{36,57}}) pole(f,at[0],at[1],5,"stall_post","loudspeaker");
     }
+    /** The drum tower with wires of lanterns to all sides, and room to dance around it. */
+    private void dance(Frame f) {
+        var middle=f.turned(DANCE_X,0,DANCE_Z,Direction.NORTH);
+        yagura(middle,13);
+        for(int side=-1;side<=1;side+=2) {
+            for(int i=3;i<15;i++) put(middle,0,4,side*i,"lantern_string",Direction.EAST);
+            pole(middle,0,side*15,4,"yagura_post","lantern_pole");
+            for(int x=-8;x<=8;x+=16) {
+                pole(middle,x,side*14,4,"yagura_post","lantern_pole");
+                nobori(middle,x+(x<0?-1:1),side*14,"festival");
+            }
+            for(int x=-6;x<=6;x++) if(Math.abs(x)>1 && Math.abs(x)!=4) put(middle,x,0,side*17,"festival_bench",side<0?Direction.SOUTH:Direction.NORTH);
+        }
+    }
+    /** Everything looks towards the launch site: mats in front, benches behind them, and a stand with steps at the back, so that nobody blocks the view. */
+    private void seats(Frame f) {
+        for(int x=-28;x<=76;x++) {
+            boolean aisle=Math.floorMod(x,13)==0 || Math.abs(x)<=1;
+            if(aisle) continue;
+            for(int z=38;z<=54;z++) {
+                // Families spread sheets of four by three.
+                int column=Math.floorMod(x,13),row=(z-38)/4;
+                if((z-38)%4==3 || column%5==0) continue;
+                put(f,x,0,z,(Math.floorDiv(x,13)*3+column/5+row)%3==0?"straw_mat":"blue_sheet");
+            }
+            for(int z=22;z<=34;z+=2) put(f,x,0,z,"spectator_bench",Direction.SOUTH);
+        }
+        // The stand rises towards the back. Two halves with the way to the seats between them.
+        for(int half=0;half<2;half++) {
+            int left=half==0?-28:4,right=half==0?-4:76;
+            for(int x=left;x<=right;x++) {
+                boolean steps=Math.floorMod(x,13)==0 && x>left+1 && x<right-1;
+                for(int tier=0;tier<7;tier++) {
+                    int z=16-2*tier;
+                    for(int deep=0;deep<2;deep++) for(int y=0;y<=tier;y++) put(f.at(x,y,z-deep),Blocks.SPRUCE_PLANKS.defaultBlockState());
+                    if(steps) {
+                        if(tier<6) put(f.at(x,tier+1,z-1),Blocks.SPRUCE_SLAB.defaultBlockState());
+                    } else put(f,x,tier+1,z,"spectator_bench",Direction.SOUTH);
+                }
+                if(steps) put(f.at(x,0,17),Blocks.SPRUCE_SLAB.defaultBlockState());
+                // Red and white cloth hides the back of it.
+                for(int y=0;y<7;y++) put(f,x,y,2,"red_white_curtain",Direction.NORTH);
+                put(f,x,7,3,"yagura_railing",Direction.NORTH);
+            }
+            for(int tier=0;tier<7;tier++) for(int deep=0;deep<2;deep++) {
+                put(f,left,tier+1,16-2*tier-deep,"yagura_railing",Direction.WEST);
+                put(f,right,tier+1,16-2*tier-deep,"yagura_railing",Direction.EAST);
+            }
+            for(int x=left;x<=right;x+=half==0?12:18) pole(f,x,1,8,"yagura_post","lantern_pole");
+        }
+        for(int x=-30;x<=78;x++) put(f,x,0,58,Math.floorMod(x,3)==2?"traffic_cone":"barricade",Direction.NORTH);
+        for(int x=-20;x<=72;x+=23) { put(f,x,0,56,"fire_buckets");put(f,x+2,0,56,"trash_bins"); }
+    }
+
     /** Mortars and batteries, with the crew and their stores at the side. The front looks towards the visitors. */
     void launchSite(Frame f) {
-        for(int x=-ROW;x<=ROW;x+=4) put(f.at(x,0,0),Festivals.MORTAR.get().defaultBlockState());
-        for(int x=-ROW+2;x<=ROW;x+=4) put(f,x,0,3,"tube_rack");
-        for(int x=-10;x<=10;x+=20) put(f.at(x,0,-3),Festivals.SALVO.get().defaultBlockState());
-        for(int x=-3;x<=3;x++) put(f.at(x,0,-4),Festivals.GROUND.get().defaultBlockState().setValue(GroundRack.FACING,f.front));
-        for(int x=-14;x<=14;x+=28) put(f.at(x,0,-3),Festivals.STAND.get().defaultBlockState());
-        tent(f.turned(-21,0,0,Direction.EAST),"white","plain",3);
-        put(f.at(-22,0,-1),Festivals.BENCH.get().defaultBlockState());
-        put(f.at(-22,0,1),Festivals.RACK.get().defaultBlockState());
-        put(f.at(-22,0,0),Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING,Direction.UP));
-        put(f,-17,0,5,"fire_buckets");put(f,-17,0,-5,"fire_buckets");put(f,20,0,2,"fire_buckets",Direction.WEST);put(f,20,0,4,"generator",Direction.WEST);
-        put(f,-19,0,-6,"floodlight",Direction.SOUTH);put(f,19,0,-6,"floodlight",Direction.SOUTH);
+        for(int x=-ROW;x<=ROW;x+=4) {
+            put(f.at(x,0,0),Festivals.MORTAR.get().defaultBlockState());
+            if(x<ROW) { put(f,x+2,0,4,"tube_rack");put(f,x+2,0,7,"tube_rack"); }
+        }
+        for(int side:SIDES) for(int x=-side;x<=side;x+=2*side) put(f.at(x,0,-4),Festivals.SALVO.get().defaultBlockState());
+        for(int x=-4;x<=4;x++) put(f.at(x,0,-8),Festivals.GROUND.get().defaultBlockState().setValue(GroundRack.FACING,f.front));
+        for(int x=FAN;x<=-FAN;x+=8) if(x!=0) put(f.at(x,0,-10),Festivals.STAND.get().defaultBlockState());
+        // Two tents of stores, with a bench for the last touches between them
+        for(int z=-5;z<=5;z+=10) {
+            tent(f.turned(-38,0,z,Direction.EAST),"white","plain",3);
+            put(f.at(-39,0,z-1),Festivals.RACK.get().defaultBlockState());
+            put(f.at(-39,0,z+1),Festivals.RACK.get().defaultBlockState());
+            put(f.at(-39,0,z),Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING,Direction.UP));
+        }
+        put(f.at(-39,0,0),Festivals.BENCH.get().defaultBlockState());
+        for(int x=-16;x<=16;x+=16) put(f,x,0,11,"fire_buckets");
+        put(f,-35,0,10,"fire_buckets");put(f,-35,0,-10,"fire_buckets");
+        // The control desk stands well to the side.
+        tent(f.turned(39,0,0,Direction.WEST),"white","headquarters",3);
+        for(int z=-1;z<=1;z++) put(f,39,0,z,"wooden_stall_counter",Direction.WEST);
+        put(f,40,0,5,"generator",Direction.WEST);put(f,40,0,-5,"fire_buckets",Direction.WEST);
+        for(int[] at:new int[][]{{-42,-14},{42,-14},{-42,14},{42,14}}) pole(f,at[0],at[1],5,"stall_post","floodlight");
         for(int x=-WIDE+1;x<WIDE;x++) for(int z=-DEEP;z<=DEEP;z+=2*DEEP) put(f,x,0,z,Math.floorMod(x,4)==2?"traffic_cone":"barricade",z<0?Direction.NORTH:Direction.SOUTH);
         for(int z=-DEEP+1;z<DEEP;z++) for(int x=-WIDE;x<=WIDE;x+=2*WIDE) {
             // Way in for the crew
-            if(x<0 && Math.abs(z)<2) continue;
+            if(x<0 && Math.abs(z)<3) continue;
             put(f,x,0,z,Math.floorMod(z,4)==2?"traffic_cone":"barricade",x<0?Direction.WEST:Direction.EAST);
         }
-        people.add(new Post("pyrotechnician",f.foot(-18,0,-1),f.side(Direction.EAST),f.at(-22,0,-1)));
-        people.add(new Post("pyrotechnician",f.foot(-17,0,1),f.side(Direction.EAST),f.at(-22,0,-1)));
+        // They walk between all of this. See Keepers.
+        for(int[] at:new int[][]{{-36,0},{-34,3},{-18,2},{2,-2},{20,2},{36,-3}}) people.add(new Post("pyrotechnician",f.foot(at[0],0,at[1]),f.side(Direction.EAST),f.at(-39,0,0)));
     }
+    /** Distance of the batteries from the middle, and where the row of fan stands begins. */
+    static final int[] SIDES={10,26};
+    static final int FAN=-24;
 
     // ---- into the world ----
 
@@ -239,7 +341,7 @@ final class Grounds {
             if(s.getBlock() instanceof Goldfish.Tank) for(var side:Direction.Plane.HORIZONTAL)
                 s=s.setValue(Goldfish.Tank.OPEN.get(side),blocks.getOrDefault(p.relative(side),Blocks.AIR.defaultBlockState()).is(s.getBlock()));
             l.setBlock(p,s,Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE);
-            if(l.getBlockEntity(p) instanceof Gallery.Prizes prizes) { prizes.stock=true;prizes.setChanged();l.scheduleTick(p,s.getBlock(),1); }
+            if(s.getBlock() instanceof Gallery.Shelf && l.getBlockEntity(p) instanceof Gallery.Prizes prizes) { prizes.stock=true;prizes.setChanged();l.scheduleTick(p,s.getBlock(),1); }
             if(s.is(Blocks.BARREL) && l.getBlockEntity(p) instanceof RandomizableContainerBlockEntity barrel) barrel.setLootTable(Venue.STORES,r.nextLong());
         });
         for(var who:people) if(box==null || box.isInside(BlockPos.containing(who.at))) Keepers.hire(l,who.job,who.at,who.face,who.anchor);
