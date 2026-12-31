@@ -2,7 +2,7 @@
 
 日本の夜空に打ち上げる花火を作る、Japanese Hot Springs シリーズの独立したMODです。Minecraft Java 1.21.1、NeoForge 21.1.268 以降、Java 21 向け。クライアントとサーバーの両方に導入してください。Japanese Hot Springs や Create は不要です。
 
-[0.8.2 JAR](dist/japanese-festivals-0.8.2.jar) ・ [SHA-256](dist/SHA256SUMS) ・ [開発ロードマップ](docs/roadmap.md)
+[0.8.3 JAR](dist/japanese-festivals-0.8.3.jar) ・ [SHA-256](dist/SHA256SUMS) ・ [開発ロードマップ](docs/roadmap.md)
 
 [全25種・7号数とスターマイン、仕掛け・手持ち・地上花火の作り方](docs/hanabi.md)
 
@@ -14,7 +14,7 @@
 
 | MOD | 入れる場所 | 確認した版 |
 | --- | --- | --- |
-| [Japanese Cuisine](https://github.com/jinsh1228/Japanese-Cuisine) | クライアントとサーバー | 0.3.0（0.2.0以降が必要） |
+| [Japanese Cuisine](https://github.com/jinsh1228/Japanese-Cuisine) | クライアントとサーバー | 0.3.1（0.2.0以降が必要） |
 | [Farmer's Delight](https://modrinth.com/mod/farmers-delight) | クライアントとサーバー（Japanese Cuisine の前提） | 1.3.4 |
 | [First Person Model](https://modrinth.com/mod/first-person-model/version/UnFqHSAN) | クライアントのみ | 2.8.0 |
 | [Not Enough Animations](https://modrinth.com/mod/not-enough-animations/version/wu7rqD9A) | クライアントのみ（First Person Model の前提） | 1.12.8 |
@@ -218,7 +218,7 @@ Iris 1.8.14-beta.1 と Sodium 0.8.15 で、次のシェーダーを初期設定�
 - Japanese Cuisine は `libs/` の JAR を使います。開発用クライアントでは、First Person Model と Not Enough Animations を `run/mods/` に置きます。
 - `./gradlew runClient -Pshot` で撮影専用ワールドを作り、全25種類を打ち上げて撮影します。途中から再確認するには、型物からなら `-Pfollowup`、仕掛け・地上花火だけなら `-Pdisplays`、手持ち花火だけなら `-Phands`、噴出花火台とフィナーレだけなら `-Pfinale` を追加します。扇打ち台の自動確認と撮影は `-Pstand` です。扇を打つ地上花火は `-Pbank=tiger_tail:from_left,crackle_flowers:wall` のように種類とパターンを指定して撮影できます。`./gradlew runClient -Pguides` は専用タブ、Ponder の全場面、レシピ画面を順に開いて確認します。撮影コードは配布版に含みません。
 - `./gradlew runClient -Psky=0-25` で全25種の開花を2種ずつ、割れる直前から消えるまで連続撮影します。範囲は番号で絞れます。
-- `./gradlew runClient -Pshot -Pworkshop` で手作業の撮影と全25柄の制作テストを実行します。
+- `./gradlew runClient -Pshot -Pworkshop` で手作業の撮影と全25柄の制作テストを実行します。`-Pmark=outside` を付けると、作業の姿勢を横から撮影します。
 - `./gradlew runClient -Pacoustics` で音響テスト用ワールドを作り、音の到着時刻、昇り笛、反響、屋内、連発を確認します。
 - `python3 tools/check_acoustics.py` は音声ファイルをデコードし、音量のピーク、立ち上がり、電子音のような単一周波数の線がないことを検査します。
 - `python3 tools/assets.py` で画像・音声・レシピを再生成できます。Pillow、NumPy、SciPy、FFmpeg が必要です。

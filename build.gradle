@@ -51,7 +51,7 @@ repositories {
 }
 dependencies {
     // Japanese Cuisine 0.2.0 or later is required and brings the food. Its jar is kept in libs/, it needs Farmer's Delight 1.3.4
-    implementation files("libs/japanese-cuisine-0.3.0.jar")
+    implementation files("libs/japanese-cuisine-0.3.1.jar")
     implementation "maven.modrinth:farmers-delight:XTVZDOol"
     compileOnly sourceSets.mediaSystemsApi.output
     // Optional companions: Ponder (part of Create) and the recipe viewers JEI 19.76, REI 16.0 and EMI 1.1

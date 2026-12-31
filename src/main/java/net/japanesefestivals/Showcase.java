@@ -269,6 +269,7 @@ public class Showcase {
         System.out.println("Bench OK "+k);
         return result;
     }
+    private static net.minecraft.world.entity.decoration.ArmorStand eye;
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post e) {
         if (!Boolean.getBoolean("festival.shot")) return;
@@ -363,6 +364,14 @@ public class Showcase {
             if(until==4) mc.player.getInventory().selected=i==20?7:SLOTS[i];
             if(until==1) mc.options.keyUse.setDown(true);
             if(until==-1) mc.options.keyUse.setDown(false);
+        }
+        // The same work as somebody beside sees it. A click has to come from the own eyes.
+        if(System.getProperty("festival.mark","").equals("outside") && t>45 && t<652) {
+            if(eye==null) mc.level.addEntity(eye=new net.minecraft.world.entity.decoration.ArmorStand(net.minecraft.world.entity.EntityType.ARMOR_STAND,mc.level));
+            eye.moveTo(mc.player.getX()+1.7,-60.1,mc.player.getZ()-1.1,57,10);
+            eye.setOldPosAndRot();eye.setYHeadRot(57);eye.yHeadRotO=57;
+            int now=t;
+            mc.setCameraEntity(now<56 || java.util.Arrays.stream(times).anyMatch(k->Math.abs(k-now)<4)?mc.player:eye);
         }
         String shot=switch(t) {
             case 154 -> "design";

@@ -177,13 +177,16 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
         if(w==null && !stick && tool==null) return;
         var camera=Minecraft.getInstance().gameRenderer.getMainCamera();
         if(player==camera.getEntity() && !camera.isDetached() && !FirstPersonAPI.isRenderingPlayer()) return;
+        boolean own=player==camera.getEntity() && !camera.isDetached();
+        // Other animations may have moved the shoulders.
+        model.leftArm.x=5;model.rightArm.x=-5;model.leftArm.z=model.rightArm.z=0;
         if(stick) {
             boolean main=player.getUsedItemHand()==net.minecraft.world.InteractionHand.MAIN_HAND;
             boolean right=holdingSpark(player,net.minecraft.world.entity.HumanoidArm.RIGHT);
             var target=Sparkler.grip(player,main,partial).subtract(camera.getPosition());
             var matrix=new Matrix4f(pose.last().pose()).invert().translate((float)target.x,(float)target.y,(float)target.z);
-            if(right) aim(model.rightArm,model.rightSleeve,matrix,Vec3.ZERO,1,-1);
-            else aim(model.leftArm,model.leftSleeve,matrix,Vec3.ZERO,1,1);
+            if(right) aim(model.rightArm,model.rightSleeve,matrix,Vec3.ZERO,1,own);
+            else aim(model.leftArm,model.leftSleeve,matrix,Vec3.ZERO,1,own);
             return;
         }
         if(tool!=null) {
@@ -195,11 +198,11 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
             // Place the grip just outside the rim so the near wrist leaves the work visible.
             left=left.add(-3.1,-.9,.1);
             if(mirror) {
-                aim(model.rightArm,model.rightSleeve,local,left,1,-1);
-                aim(model.leftArm,model.leftSleeve,local,motion.right,(float)motion.reach,1);
+                aim(model.rightArm,model.rightSleeve,local,left,1,own);
+                aim(model.leftArm,model.leftSleeve,local,motion.right,(float)motion.reach,own);
             } else {
-                aim(model.leftArm,model.leftSleeve,local,left,1,1);
-                aim(model.rightArm,model.rightSleeve,local,motion.right,(float)motion.reach,-1);
+                aim(model.leftArm,model.leftSleeve,local,left,1,own);
+                aim(model.rightArm,model.rightSleeve,local,motion.right,(float)motion.reach,own);
             }
             return;
         }
@@ -209,24 +212,43 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
         Vec3 origin=Vec3.atBottomCenterOf(w.getBlockPos()).subtract(camera.getPosition());
         local.translate((float)origin.x,(float)origin.y,(float)origin.z)
              .rotateY((float)atan2(-w.right.getStepZ(),w.right.getStepX())).scale(.0625f);
-        aim(model.leftArm,model.leftSleeve,local,m.left,(float)m.reach,1);
-        aim(model.rightArm,model.rightSleeve,local,m.right,(float)m.reach,-1);
+        if(!own) bow(model,local,m);
+        aim(model.leftArm,model.leftSleeve,local,m.left,(float)m.reach,own);
+        aim(model.rightArm,model.rightSleeve,local,m.right,(float)m.reach,own);
     }
 
+    /** From the shoulder to the grip, and from the hip to the shoulder, in pixels of the model. */
+    private static final float ARM=10,BACK=12;
+    private static boolean bowed;
+    /** Others see the body bow over the bench as far as the arms are too short. */
+    private static void bow(PlayerModel<?> model,Matrix4f local,BenchMotion m) {
+        if(model.body.xRot>=.3f) return;
+        var left=point(local,m.left);var right=point(local,m.right);
+        float bow=0;
+        while(bow<.42f && max(left.distance(5,2+BACK*(1-(float)cos(bow)),-BACK*(float)sin(bow)),right.distance(-5,2+BACK*(1-(float)cos(bow)),-BACK*(float)sin(bow)))>ARM+.4f) bow+=.04f;
+        bow*=(float)m.reach;
+        if(bow<=0) return;
+        bowed=true;
+        float y=BACK*(1-(float)cos(bow)),z=-BACK*(float)sin(bow);
+        for(var part:java.util.List.of(model.head,model.body,model.rightArm,model.leftArm)) { part.y+=y;part.z+=z; }
+        model.body.xRot=bow;
+        model.hat.copyFrom(model.head);model.jacket.copyFrom(model.body);
+    }
+    private static org.joml.Vector3f point(Matrix4f local,Vec3 at) {
+        return local.transformPosition((float)at.x,(float)at.y,(float)at.z,new org.joml.Vector3f()).mul(16);
+    }
+    /** An arm always keeps its length. What is missing the shoulder goes forward: out of sight for the own eyes, a little for those of others. */
     private static void aim(ModelPart arm,ModelPart sleeve,
-                            Matrix4f local,Vec3 point,float reach,int side) {
+                            Matrix4f local,Vec3 at,float reach,boolean own) {
         if(reach<=0) return;
-        var target=local.transformPosition((float)point.x,(float)point.y,(float)point.z,new org.joml.Vector3f()).mul(16);
-        float x=side*5, y=2;
-        target.sub(x,y,0);
-        float lead=clamp(target.length()-9,0,1.35f)*reach;
-        var offset=new org.joml.Vector3f(target).mul(lead/max(.001f,target.length()));
+        var target=point(local,at).sub(arm.x,arm.y,arm.z);
+        float far=target.length(),lead=clamp(far-ARM,0,own?20:6)*reach;
+        var offset=new org.joml.Vector3f(target).mul(lead/max(.001f,far));
         target.sub(offset);
-        arm.x=x+offset.x;
-        arm.y=y+offset.y;
-        arm.z=offset.z;
+        arm.x+=offset.x;
+        arm.y+=offset.y;
+        arm.z+=offset.z;
         arm.visible=true;
-        arm.yScale=1+(clamp(target.length()/10,1,1.42f)-1)*reach;
         arm.xRot+=(-atan2(hypot(target.x,target.z),target.y)-arm.xRot)*reach;
         arm.yRot+=(atan2(-target.x,-target.z)-arm.yRot)*reach;
         arm.zRot*=1-reach;
@@ -235,9 +257,11 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
 
     @SubscribeEvent
     public static void after(RenderPlayerEvent.Post e) {
-        if(held(e.getEntity())==null && active(e.getEntity())==null && !(e.getEntity().getUseItem().getItem() instanceof Novelty)) return;
+        if(!bowed) return;
+        bowed=false;
+        // The game sets everything else again before it draws the next player.
         var model=e.getRenderer().getModel();
-        model.leftArm.yScale=model.rightArm.yScale=model.leftSleeve.yScale=model.rightSleeve.yScale=1;
+        for(var part:java.util.List.of(model.head,model.hat,model.body,model.jacket)) part.z=0;
     }
 
     private Matrix4f matrix;
