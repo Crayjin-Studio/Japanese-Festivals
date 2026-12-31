@@ -46,9 +46,9 @@ public final class Sky {
                 if(shot.kind()<0) SparkShow.start(shot);
                 else if(Caliber.valid(shot.kind())) {
                     // A slow battery keeps shells waiting for their turn. They cost nothing yet, so drop burning ones first.
-                    if (shells.size()>=48) {
+                    if (shells.size()>=BURNING) {
                         var lit=shells.stream().filter(b -> b.start<=ticks).toList();
-                        if (lit.size()>=48 || shells.size()>=240) shells.remove(lit.isEmpty()?shells.getFirst():lit.getFirst());
+                        if (lit.size()>=BURNING || shells.size()>=240) shells.remove(lit.isEmpty()?shells.getFirst():lit.getFirst());
                     }
                     shells.add(new Bloom(shot));
                 }
@@ -93,6 +93,7 @@ public final class Sky {
         }
     }
 
+    private static final int BURNING=72;
     static class Bloom {
         final long start;
         final Caliber caliber;

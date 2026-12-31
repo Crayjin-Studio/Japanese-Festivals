@@ -52,25 +52,33 @@ final class Festivities {
     static final class Diary extends SavedData {
         final Set<BlockPos> waiting=new LinkedHashSet<>();
         final Set<Long> silent=new HashSet<>(),untidy=new LinkedHashSet<>();
+        /** Cells whose festival dates from version 0.8.1. */
+        final Set<Long> narrow=new HashSet<>();
         static Diary of(ServerLevel l) { return l.getDataStorage().computeIfAbsent(new Factory<>(Diary::new,Diary::load,DataFixTypes.LEVEL),ID+"_festivals"); }
         private static Diary load(CompoundTag t,HolderLookup.Provider r) {
             var d=new Diary();
             for(long p:t.getLongArray("Waiting")) d.waiting.add(BlockPos.of(p));
             for(long p:t.getLongArray("Silent")) d.silent.add(p);
             for(long p:t.getLongArray("Untidy")) d.untidy.add(p);
+            for(long p:t.getLongArray("Narrow")) d.narrow.add(p);
             return d;
         }
         @Override public CompoundTag save(CompoundTag t,HolderLookup.Provider r) {
             t.putLongArray("Waiting",waiting.stream().map(BlockPos::asLong).toList());
             t.putLongArray("Silent",new ArrayList<>(silent));
             t.putLongArray("Untidy",new ArrayList<>(untidy));
+            t.putLongArray("Narrow",new ArrayList<>(narrow));
             return t;
         }
     }
 
     @SubscribeEvent
     static void born(ChunkEvent.Load event) {
-        if(!event.isNewChunk() || !(event.getLevel() instanceof ServerLevel l)) return;
+        if(!(event.getLevel() instanceof ServerLevel l)) return;
+        if(!event.isNewChunk()) {
+            event.getChunk().getAllStarts().forEach((structure,start)->{ if(structure instanceof Venue && start.isValid()) remember(l,start); });
+            return;
+        }
         for(var structure:event.getChunk().getAllReferences().keySet()) if(structure instanceof Venue) {
             var diary=Diary.of(l);
             if(diary.untidy.add(event.getChunk().getPos().toLong())) diary.setDirty();
@@ -92,6 +100,24 @@ final class Festivities {
             diary.waiting.add(middle(structure,start));
             diary.setDirty();
         });
+    }
+    private static void remember(ServerLevel l,StructureStart start) {
+        var p=placement(l);
+        if(p==null || !(start.getPieces().getFirst() instanceof Venue.Site site) || site.old || site.wide!=Grounds.NARROW) return;
+        long cell=ChunkPos.asLong(Math.floorDiv(start.getChunkPos().x,p.spacing()),Math.floorDiv(start.getChunkPos().z,p.spacing()));
+        var diary=Diary.of(l);
+        if(!diary.narrow.add(cell)) return;
+        diary.setDirty();
+        Spots.NARROW.add(cell);
+        sites.remove(cell);
+    }
+    /** Before the first chunk is asked for. */
+    @SubscribeEvent
+    static void open(net.neoforged.neoforge.event.level.LevelEvent.Load event) {
+        if(!(event.getLevel() instanceof ServerLevel l) || l.dimension()!=Level.OVERWORLD) return;
+        Spots.NARROW.clear();
+        Spots.NARROW.addAll(Diary.of(l).narrow);
+        for(var set:l.registryAccess().registryOrThrow(Registries.STRUCTURE_SET)) if(set.placement() instanceof Spots spots) spots.know(l.getChunkSource().getGeneratorState());
     }
     static BlockPos middle(Structure structure,StructureStart start) {
         return structure instanceof JigsawStructure && !start.getPieces().isEmpty()?start.getPieces().getFirst().getBoundingBox().getCenter()
@@ -328,12 +354,26 @@ final class Festivities {
     // ---- launch grounds ----
 
     /** A launch ground of the seed. It is worked out from the terrain, so it is known before anyone has been there. */
-    record Site(BlockPos middle,BlockPos launch,Direction front) {
+    record Site(BlockPos middle,BlockPos launch,Direction front,int wide) {
         /** Of the launch site. */
         Grounds.Frame frame() { return new Grounds.Frame(launch,front); }
     }
     private static final Map<Long,CompletableFuture<Optional<Site>>> sites=new HashMap<>();
-    private static final Map<Site,Long> next=new HashMap<>();
+    private static final Map<Site,Show> shows=new HashMap<>();
+    /** A programme that is running. "Start" is its first tick in the time of the game, which goes on when the sun is stopped. */
+    private static final class Show {
+        final Programme programme;
+        final long start,night;
+        final int until;
+        /** By a command. It needs neither a night nor a crew. */
+        final boolean asked;
+        int done;
+        long day,seen;
+        Show(Programme programme,long start,int from,int until,long night,boolean asked) {
+            this.programme=programme;this.start=start-from;this.until=until;this.night=night;this.asked=asked;
+            while(done<programme.fires.size() && programme.fires.get(done).at()<from) done++;
+        }
+    }
     private static ServerLevel known;
     private static final int MAPPED=3;
 
@@ -349,7 +389,7 @@ final class Festivities {
             if(lay==null) return Optional.empty();
             var ground=start(l,Venue.KEY,lay.chunk(false));
             var launch=start(l,Venue.LAUNCH,lay.chunk(true));
-            return ground==null || launch==null?Optional.<Site>empty():Optional.of(new Site(ground.middle,launch.middle,ground.front));
+            return ground==null || launch==null?Optional.<Site>empty():Optional.of(new Site(ground.middle,launch.middle,ground.front,lay.wide()));
         },Util.backgroundExecutor()).exceptionally(e->{
             com.mojang.logging.LogUtils.getLogger().error("Japanese Festivals: cannot look for a venue",e);
             return Optional.<Site>empty();
@@ -369,7 +409,7 @@ final class Festivities {
         if(known==l) return;
         known=l;
         sites.clear();
-        next.clear();
+        shows.clear();
     }
     /** Nearest launch ground within a few cells, for maps. */
     static BlockPos nearest(ServerLevel l,BlockPos from) {
@@ -405,7 +445,14 @@ final class Festivities {
                 break;
             }
         }
-        if(l.dimension()!=Level.OVERWORLD || now%20!=3 || !SHOWS.get()) return;
+        if(l.dimension()!=Level.OVERWORLD || now%PACE!=3) return;
+        if(known==l) for(var it=shows.entrySet().iterator();it.hasNext();) {
+            var show=it.next();
+            if(!show.getValue().asked) continue;
+            play(l,show.getKey(),show.getValue());
+            if(now-show.getValue().start>show.getValue().until) it.remove();
+        }
+        if(!SHOWS.get()) return;
         long day=l.getDayTime()%24000;
         // Large festivals are held in the nights of the full moon only.
         boolean night=day>=DUSK && day<=END && l.getMoonPhase()==0;
@@ -422,24 +469,59 @@ final class Festivities {
                 if(!sites.containsKey(ChunkPos.asLong(cx+x,cz+z))) { if(searched) continue;searched=true; }
                 var site=find(l,p,cx+x,cz+z).getNow(Optional.empty());
                 if(night && site.isPresent() && player.distanceToSqr(site.get().middle.getCenter())<(double)AUDIENCE*AUDIENCE) show(l,site.get(),day);
+                else if(!night) site.map(shows::get).filter(s->!s.asked).ifPresent(s->shows.remove(site.get()));
             }
         }
     }
     /** A crew starts its show for anyone this near. Farther away it would only be a speck above the horizon. */
     static final int AUDIENCE=2250;
-    static final int DUSK=13000,FINALE=21400,END=22200;
+    static final int DUSK=13000,END=22200;
+    private static final int PACE=20;
 
+    /** The show begins at nightfall. Whoever comes later finds it where it would be by then. */
     private static void show(ServerLevel l,Site site,long day) {
-        long now=l.getGameTime();
-        var due=next.get(site);
-        // Many players may watch the same site.
-        if(due!=null && now<due && due-now<2400) return;
-        var r=l.random;
-        if(due==null) { next.put(site,now+20+r.nextInt(100));return; }
-        if(!staffed(l,site)) { next.put(site,now+1200);return; }
-        boolean finale=day>=FINALE;
-        next.put(site,now+(finale?160+r.nextInt(100):150+r.nextInt(190)));
-        programme(l,site,finale);
+        long now=l.getGameTime(),sun=l.getDayTime(),night=sun/24000;
+        var s=shows.get(site);
+        if(s!=null && s.asked) return;
+        // Somebody may have slept or changed the time.
+        boolean jumped=s!=null && (sun<s.day || sun-s.day>now-s.seen+200);
+        // Where the sun stands still, one show follows the other.
+        boolean again=s!=null && sun==s.day && now-s.start>s.until+600;
+        if(s==null || s.night!=night || jumped || again) {
+            var programme=new Programme(l.getSeed()^site.middle.asLong()^(night+now/24000*(again?1:0))*0x9e3779b97f4a7c15L,site.wide,site.front);
+            s=new Show(programme,now,again?0:(int)(day-DUSK),programme.length,night,false);
+            shows.put(site,s);
+        }
+        s.day=sun;s.seen=now;
+        play(l,site,s);
+    }
+    /** Sends whatever leaves the ground until the next look. */
+    private static void play(ServerLevel l,Site site,Show show) {
+        long t=l.getGameTime()-show.start;
+        var fires=show.programme.fires;
+        if(show.done>=fires.size() || fires.get(show.done).at()>=Math.min(t+PACE,show.until)) return;
+        boolean crew=show.asked || staffed(l,site),lit=false;
+        var f=site.frame();
+        var across=f.front().getClockWise();
+        for(;show.done<fires.size();show.done++) {
+            var fire=fires.get(show.done);
+            if(fire.at()>=Math.min(t+PACE,show.until)) break;
+            // Nobody was near for a while.
+            if(!crew || fire.at()<t-PACE) continue;
+            var from=f.at(fire.x(),0,fire.z());
+            int delay=(int)Math.max(0,fire.at()-t);
+            send(l,from,fire.shell()?new Shot(from,fire.kind(),fire.seed(),delay,fire.offset()*across.getStepX(),fire.offset()*across.getStepZ(),0)
+                :new Shot(from,fire.kind(),fire.seed(),delay,0,0,0,fire.dials()));
+            lit=true;
+        }
+        if(lit) l.playSound(null,f.at(0,0,0),Festivals.sound(Cue.IGNITE),SoundSource.BLOCKS,1,.9f);
+    }
+    /** The whole show, or only one part of it, at once. */
+    static void ask(ServerLevel l,Site site,Programme.Part part) {
+        var programme=new Programme(l.random.nextLong(),site.wide,site.front);
+        var stretch=part==null?null:programme.parts.stream().filter(p->p.part()==part).findFirst().orElseThrow();
+        reset(l);
+        shows.put(site,new Show(programme,l.getGameTime()+10,stretch==null?0:stretch.from(),stretch==null?programme.length:stretch.to(),0,true));
     }
     /** Without a pyrotechnician nothing goes up. Far from every player the last known state counts. */
     private static boolean staffed(ServerLevel l,Site site) {
@@ -447,55 +529,17 @@ final class Festivities {
         long key=new ChunkPos(site.launch).toLong();
         // The crew may be anywhere on the site, so it only counts while all of it is there.
         boolean there=true;
-        for(int x=-Grounds.WIDE;x<=Grounds.WIDE && there;x+=11) for(int z=-Grounds.DEEP;z<=Grounds.DEEP && there;z+=16) {
+        for(int x=-site.wide;x<=site.wide && there;x+=11) for(int z=-Grounds.DEEP;z<=Grounds.DEEP && there;z+=16) {
             var at=site.frame().at(x,0,z);
             there=l.isLoaded(at) && l.areEntitiesLoaded(ChunkPos.asLong(at));
         }
         if(there) {
             var structure=l.registryAccess().registryOrThrow(Registries.STRUCTURE).get(Venue.LAUNCH);
             var start=structure==null?null:l.getChunk(site.launch).getStartForStructure(structure);
-            var staff=l.getEntitiesOfClass(Villager.class,new AABB(site.launch).inflate(Grounds.WIDE+6,16,Grounds.WIDE+6),v->Keepers.works(v,"pyrotechnician"));
+            var staff=l.getEntitiesOfClass(Villager.class,new AABB(site.launch).inflate(site.wide+6,16,site.wide+6),v->Keepers.works(v,"pyrotechnician"));
             if(start!=null && start.isValid() && !staff.isEmpty()?diary.silent.remove(key):diary.silent.add(key)) diary.setDirty();
         }
         return !diary.silent.contains(key);
-    }
-    /** The seats are far away, so even the smallest shells are larger than in a garden. */
-    private static final Caliber[] SINGLE={Caliber.TEN,Caliber.TEN,Caliber.TWENTY,Caliber.TWENTY,Caliber.TWENTY,Caliber.THIRTY,Caliber.THIRTY,Caliber.FORTY};
-    private static void programme(ServerLevel l,Site site,boolean finale) {
-        var r=l.random;
-        var f=site.frame();
-        var across=f.front().getClockWise();
-        int kind=finale?7:r.nextInt(10);
-        if(kind<5) {
-            // One to three single shells, one after the other.
-            int count=1+r.nextInt(3);
-            for(int i=0;i<count;i++) launch(l,f,-Grounds.ROW+4*r.nextInt(Grounds.ROW/2+1),0,r.nextInt(SHELLS.size())+32*SINGLE[r.nextInt(SINGLE.length)].ordinal(),i*(30+r.nextInt(20)),0,across);
-        } else if(kind<8) {
-            // A starmine of one or two designs from two of the batteries.
-            int a=r.nextInt(SHELLS.size()),b=r.nextInt(SHELLS.size()),place=Grounds.SIDES[finale?1:r.nextInt(Grounds.SIDES.length)];
-            if(finale) a=Shell.GOLDEN_WEEP.ordinal();
-            var modes=Salvo.Mode.values();
-            var mode=finale?Salvo.Mode.FINALE:modes[r.nextInt(modes.length)];
-            for(int side=-place;side<=place;side+=2*place) {
-                var loads=new ArrayList<Integer>();
-                for(int i=0;i<Salvo.LIMIT;i++) loads.add((i%3==2?b:a)+32*(i%4==3?Caliber.TWENTY:Caliber.TEN).ordinal());
-                var beats=Salvo.beats(mode,mode.start,loads);
-                // The batteries take turns, so that every flower can be seen. Both fire everything at the end.
-                for(int i=finale || side<0?0:1;i<beats.size();i+=finale?1:2) launch(l,f,side+beats.get(i).station(),-4,loads.get(i),beats.get(i).delay(),beats.get(i).offset()*3/2,across);
-            }
-        } else {
-            // A wide row of fans, with one large shell above.
-            var type=new Novelty.Type[]{Novelty.Type.TIGER_TAIL,Novelty.Type.STAR_BOUQUET,Novelty.Type.CRACKLE_FLOWERS}[r.nextInt(3)];
-            for(int x=Grounds.FAN;x<=-Grounds.FAN;x+=8) send(l,f.at(x,0,0),new Shot(f.at(x,-1,-10),-1-type.ordinal(),r.nextLong(),x-Grounds.FAN,0,FANS,f.front().getOpposite().get2DDataValue()));
-            launch(l,f,0,0,r.nextInt(SHELLS.size())+32*Caliber.TWENTY.ordinal(),50,0,across);
-        }
-        l.playSound(null,f.at(0,0,0),Festivals.sound(Cue.IGNITE),SoundSource.BLOCKS,1,.9f);
-    }
-    /** Height of the fans in blocks. Lower ones would not clear the trees between the two grounds. */
-    private static final int FANS=44;
-    private static void launch(ServerLevel l,Grounds.Frame f,int x,int z,int code,int delay,int offset,Direction across) {
-        var from=f.at(x,0,z);
-        send(l,from,new Shot(from,code,l.random.nextLong(),delay,offset*across.getStepX(),offset*across.getStepZ(),0));
     }
     /** Two venues are always more than twice the audience's distance apart, so nobody ever sees or hears the shows of both. */
     private static void send(ServerLevel l,BlockPos from,Shot shot) {
@@ -512,15 +556,28 @@ final class Festivities {
                 c.getSource().sendSuccess(()->Component.translatable("commands.japanese_festivals.hold",n),true);
                 return n;
             }))
-            .then(Commands.literal("show").executes(c->{
+            .then(parts(Commands.literal("show").executes(c->ask(c.getSource(),null))))
+            .then(Commands.literal("stop").executes(c->{
                 var l=c.getSource().getLevel();
-                var at=nearest(l,BlockPos.containing(c.getSource().getPosition()));
-                var site=site(at);
-                if(site==null) { c.getSource().sendFailure(Component.translatable("commands.japanese_festivals.none"));return 0; }
-                programme(l,site,false);
-                c.getSource().sendSuccess(()->Component.translatable("commands.japanese_festivals.show",at.getX(),at.getZ()),true);
-                return 1;
+                int n=known==l?(int)shows.values().stream().filter(s->s.asked).count():0;
+                if(n==0) { c.getSource().sendFailure(Component.translatable("commands.japanese_festivals.idle"));return 0; }
+                shows.values().removeIf(s->s.asked);
+                c.getSource().sendSuccess(()->Component.translatable("commands.japanese_festivals.stop"),true);
+                return n;
             })));
     }
-    @SubscribeEvent static void close(net.neoforged.neoforge.event.level.LevelEvent.Unload event) { if(event.getLevel()==known) { known=null;sites.clear();next.clear(); } }
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> parts(com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> show) {
+        for(var part:Programme.Part.values()) show.then(Commands.literal(part.name().toLowerCase(Locale.ROOT)).executes(c->ask(c.getSource(),part)));
+        return show;
+    }
+    private static int ask(CommandSourceStack source,Programme.Part part) {
+        var l=source.getLevel();
+        var at=nearest(l,BlockPos.containing(source.getPosition()));
+        var site=site(at);
+        if(site==null) { source.sendFailure(Component.translatable("commands.japanese_festivals.none"));return 0; }
+        ask(l,site,part);
+        source.sendSuccess(()->Component.translatable("commands.japanese_festivals.show",at.getX(),at.getZ()),true);
+        return 1;
+    }
+    @SubscribeEvent static void close(net.neoforged.neoforge.event.level.LevelEvent.Unload event) { if(event.getLevel()==known) { known=null;sites.clear();shows.clear(); } }
 }

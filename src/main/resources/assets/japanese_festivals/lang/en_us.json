@@ -338,6 +338,8 @@
   "filled_map.japanese_festivals.fireworks_venue": "Fireworks Festival Map",
   "commands.japanese_festivals.hold": "Set up a festival with %s stalls",
   "commands.japanese_festivals.show": "Fired a show at the ground at %s, %s",
+  "commands.japanese_festivals.stop": "Stopped the show that was asked for",
+  "commands.japanese_festivals.idle": "No show that was asked for is running",
   "commands.japanese_festivals.none": "There is no launch ground nearby",
   "fish.japanese_festivals.how": "Hold a paper scoop and keep right-click pressed over the water. Let go under a fish",
   "fish.japanese_festivals.torn": "The paper tore!",

@@ -28,7 +28,7 @@ final class Gardener {
     /** Distance from the level ground. 0 is on it. */
     private int off(int x,int z) {
         int u=across(x,z),v=deep(x,z);
-        return site.launch?Math.max(Math.max(Math.abs(u)-Grounds.WIDE,Math.abs(v)-Grounds.DEEP),0):Math.max(Math.max(Math.abs(u)-Grounds.RIGHT,Math.max(Grounds.FRONT-v,v-Grounds.BACK)),0);
+        return site.launch?Math.max(Math.max(Math.abs(u)-site.wide,Math.abs(v)-Grounds.DEEP),0):Math.max(Math.max(Math.abs(u)-Grounds.RIGHT,Math.max(Grounds.FRONT-v,v-Grounds.BACK)),0);
     }
     /** No trees grow on the grounds, right beside them, or in the field that the visitors look over. */
     private boolean bare(int x,int z) {

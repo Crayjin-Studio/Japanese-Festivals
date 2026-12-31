@@ -38,13 +38,13 @@ final class Venue extends Structure {
         var heights=new int[25];
         int n=0,sea=c.chunkGenerator().getSeaLevel();
         for(int i=-2;i<=2;i++) for(int j=-2;j<=2;j++) {
-            var p=launch?f.at(i*Grounds.WIDE/2,0,j*Grounds.DEEP/2):f.at(i*Grounds.RIGHT/2,0,j<0?j*-Grounds.FRONT/2:j*Grounds.BACK/2);
+            var p=launch?f.at(i*lay.wide()/2,0,j*Grounds.DEEP/2):f.at(i*Grounds.RIGHT/2,0,j<0?j*-Grounds.FRONT/2:j*Grounds.BACK/2);
             heights[n++]=c.chunkGenerator().getBaseHeight(p.getX(),p.getZ(),Heightmap.Types.OCEAN_FLOOR_WG,c.heightAccessor(),c.randomState());
         }
         Arrays.sort(heights);
         var middle=f.origin().atY(Math.max(sea+1,heights[12]));
         long seed=c.random().nextLong();
-        return Optional.of(new GenerationStub(middle,pieces->pieces.addPiece(new Site(middle,lay.front(),seed,launch))));
+        return Optional.of(new GenerationStub(middle,pieces->pieces.addPiece(new Site(middle,lay.front(),seed,launch,lay.wide()))));
     }
 
     static final class Site extends StructurePiece implements PieceBeardifierModifier {
@@ -57,10 +57,12 @@ final class Venue extends Structure {
         final boolean launch;
         /** Version 0.8.0 had smaller grounds. Those that are only half there stay as they are. */
         final boolean old;
+        /** Half the width of the launch site that belongs to this festival. Those of version 0.8.1 are finished and used as they were planned. */
+        final int wide;
         private Grounds plan;
-        Site(BlockPos middle,Direction front,long seed,boolean launch) {
-            super(Fair.VENUE_PIECE.get(),0,area(new Grounds.Frame(middle,front),launch));
-            this.middle=middle;this.front=front;this.seed=seed;this.launch=launch;old=false;
+        Site(BlockPos middle,Direction front,long seed,boolean launch,int wide) {
+            super(Fair.VENUE_PIECE.get(),0,area(new Grounds.Frame(middle,front),launch,wide));
+            this.wide=wide;this.middle=middle;this.front=front;this.seed=seed;this.launch=launch;old=false;
         }
         Site(CompoundTag t) {
             super(Fair.VENUE_PIECE.get(),t);
@@ -69,9 +71,10 @@ final class Venue extends Structure {
             seed=t.getLong("Seed");
             launch=t.getBoolean("Launch");
             old=t.getInt("Plan")<2;
+            wide=t.getInt("Plan")<3?Grounds.NARROW:Grounds.WIDE;
         }
-        private static BoundingBox area(Grounds.Frame f,boolean launch) {
-            if(launch) return BoundingBox.fromCorners(f.at(-Grounds.WIDE-MARGIN,-16,-Grounds.DEEP-MARGIN),f.at(Grounds.WIDE+MARGIN,24,Grounds.DEEP+MARGIN));
+        private static BoundingBox area(Grounds.Frame f,boolean launch,int wide) {
+            if(launch) return BoundingBox.fromCorners(f.at(-wide-MARGIN,-16,-Grounds.DEEP-MARGIN),f.at(wide+MARGIN,24,Grounds.DEEP+MARGIN));
             return BoundingBox.fromCorners(f.at(Grounds.LEFT-MARGIN,-16,Grounds.FRONT-MARGIN),f.at(Grounds.RIGHT+MARGIN,24,FIELD));
         }
         @Override protected void addAdditionalSaveData(StructurePieceSerializationContext c,CompoundTag t) {
@@ -79,17 +82,17 @@ final class Venue extends Structure {
             t.putInt("Front",front.get2DDataValue());
             t.putLong("Seed",seed);
             t.putBoolean("Launch",launch);
-            t.putInt("Plan",old?1:2);
+            t.putInt("Plan",old?1:wide==Grounds.NARROW?2:3);
         }
         Grounds.Frame frame() { return new Grounds.Frame(middle,front); }
         synchronized Grounds plan() {
-            if(plan==null) { plan=new Grounds();if(launch) plan.launchSite(frame());else plan.venue(frame(),RandomSource.create(seed)); }
+            if(plan==null) { plan=new Grounds();if(launch) plan.launchSite(frame(),wide);else plan.venue(frame(),RandomSource.create(seed)); }
             return plan;
         }
         // The terrain is shaped for the level part only.
         @Override public BoundingBox getBeardifierBox() {
             var f=frame();
-            return launch?BoundingBox.fromCorners(f.at(-Grounds.WIDE,0,-Grounds.DEEP),f.at(Grounds.WIDE,14,Grounds.DEEP)):BoundingBox.fromCorners(f.at(Grounds.LEFT,0,Grounds.FRONT),f.at(Grounds.RIGHT,14,Grounds.BACK));
+            return launch?BoundingBox.fromCorners(f.at(-wide,0,-Grounds.DEEP),f.at(wide,14,Grounds.DEEP)):BoundingBox.fromCorners(f.at(Grounds.LEFT,0,Grounds.FRONT),f.at(Grounds.RIGHT,14,Grounds.BACK));
         }
         @Override public TerrainAdjustment getTerrainAdjustment() { return old?TerrainAdjustment.NONE:TerrainAdjustment.BEARD_THIN; }
         @Override public int getGroundLevelDelta() { return 0; }

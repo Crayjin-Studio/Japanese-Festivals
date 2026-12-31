@@ -79,7 +79,7 @@ final class Hands {
     private static final Map<Villager,Chore> CHORES=new WeakHashMap<>();
     private static final Map<BlockPos,Site> SITES=new HashMap<>();
     /** Farthest place of a site from the bench at its side. */
-    private static final int WIDE=86;
+    private static final int WIDE=2*Grounds.WIDE;
 
     private static Sort sort(BlockState s) {
         if(s.is(RACK.get()) || s.is(Blocks.BARREL) || s.is(Fair.block("tube_rack"))) return Sort.STORE;

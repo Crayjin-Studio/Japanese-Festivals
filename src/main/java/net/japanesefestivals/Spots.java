@@ -24,7 +24,7 @@ import net.minecraft.world.level.levelgen.structure.placement.*;
  */
 final class Spots extends RandomSpreadStructurePlacement {
     /** Middle of the visitors' ground and of the launch site. The front is the entrance, the launch site lies behind the back. */
-    record Lay(int x,int z,Direction front,int launchX,int launchZ) {
+    record Lay(int x,int z,Direction front,int launchX,int launchZ,int wide) {
         ChunkPos chunk(boolean launch) { return new ChunkPos((launch?launchX:x)>>4,(launch?launchZ:z)>>4); }
     }
     static final MapCodec<Spots> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
@@ -43,8 +43,11 @@ final class Spots extends RandomSpreadStructurePlacement {
     /** Where the terrain of the seed comes from. Known as soon as the first chunk is asked for. */
     private record Land(RandomState noise,BiomeSource source,long seed) {}
     private volatile Land land;
-    private static final Map<RandomState,Map<Long,Optional<Lay>>> KNOWN=Collections.synchronizedMap(new WeakHashMap<>());
+    private record Cell(int x,int z,int wide) {}
+    private static final Map<RandomState,Map<Cell,Optional<Lay>>> KNOWN=Collections.synchronizedMap(new WeakHashMap<>());
 
+    /** Cells of the running world whose festival was made by version 0.8.1, with a narrower launch site. The search has to give the same answer there as it did then. */
+    static final Set<Long> NARROW=ConcurrentHashMap.newKeySet();
     private static final Set<List<Number>> ASKED=ConcurrentHashMap.newKeySet();
 
     private Spots(int salt,int spacing,int separation,HolderSet<Biome> biomes,Holder<StructureSet> avoid,boolean launch) {
@@ -55,12 +58,17 @@ final class Spots extends RandomSpreadStructurePlacement {
 
     /** The festival of a cell, if there is room for one. */
     Lay lay(RandomState noise,BiomeSource source,long seed,int cellX,int cellZ) {
-        return KNOWN.computeIfAbsent(noise,k->new ConcurrentHashMap<>()).computeIfAbsent(ChunkPos.asLong(cellX,cellZ),k->Optional.ofNullable(search(new Land(noise,source,seed),cellX,cellZ))).orElse(null);
+        return KNOWN.computeIfAbsent(noise,k->new ConcurrentHashMap<>()).computeIfAbsent(new Cell(cellX,cellZ,NARROW.contains(ChunkPos.asLong(cellX,cellZ))?Grounds.NARROW:Grounds.WIDE),
+            k->Optional.ofNullable(search(new Land(noise,source,seed),cellX,cellZ,k.wide))).orElse(null);
     }
     Lay lay(ChunkGeneratorStructureState state,int cellX,int cellZ) { return lay(state.randomState(),((StructureStateAccessor)state).japanese_festivals$biomes(),state.getLevelSeed(),cellX,cellZ); }
 
-    @Override protected boolean isPlacementChunk(ChunkGeneratorStructureState state,int x,int z) {
+    /** Told when a world opens, too: one that is explored already may be asked for its festivals before any new chunk is made. */
+    void know(ChunkGeneratorStructureState state) {
         if(land==null || land.noise!=state.randomState()) land=new Land(state.randomState(),((StructureStateAccessor)state).japanese_festivals$biomes(),state.getLevelSeed());
+    }
+    @Override protected boolean isPlacementChunk(ChunkGeneratorStructureState state,int x,int z) {
+        know(state);
         var lay=lay(state,Math.floorDiv(x,spacing()),Math.floorDiv(z,spacing()));
         return lay!=null && lay.chunk(launch).equals(new ChunkPos(x,z));
     }
@@ -87,7 +95,7 @@ final class Spots extends RandomSpreadStructurePlacement {
     /** The rough noise puts the ground about nine blocks lower than it will be in the end. This is just above the sea. */
     private static final int DRY=57,SEA=63;
 
-    private Lay search(Land land,int cellX,int cellZ) {
+    private Lay search(Land land,int cellX,int cellZ,int wide) {
         // The launch site has to stay inside the cell as well.
         int edge=(Grounds.AWAY+30>>4)+4,room=spacing()-separation();
         var r=new WorldgenRandom(new LegacyRandomSource(0));
@@ -120,10 +128,11 @@ final class Spots extends RandomSpreadStructurePlacement {
                     int away=height(land,far.getX(),far.getZ());
                     if(away<DRY || Math.abs(away-y)>18 || settled(land.seed,far.getX(),far.getZ())) continue;
                     var launch=new Grounds.Frame(far,front);
-                    if(!level(land,launch,-Grounds.WIDE-10,Grounds.WIDE+10,-Grounds.DEEP-10,Grounds.DEEP+10,away)) continue;
+                    if(!level(land,launch,-wide-10,wide+10,-Grounds.DEEP-10,Grounds.DEEP+10,away)) continue;
                     // Nothing may stand between the seats and the sky above the mortars.
                     boolean open=true;
-                    for(int d=Grounds.BACK+20;d<Grounds.AWAY-40 && open;d+=30) for(int side=-40;side<=40 && open;side+=40) {
+                    int view=wide==Grounds.NARROW?40:80;
+                    for(int d=Grounds.BACK+20;d<Grounds.AWAY-40 && open;d+=30) for(int side=-view;side<=view && open;side+=40) {
                         var p=frame.at(side,0,d);
                         open=!solid(land.noise.router().initialDensityWithoutJaggedness(),p.getX(),y+14,p.getZ(),.390625);
                     }
@@ -131,10 +140,10 @@ final class Spots extends RandomSpreadStructurePlacement {
                     if(here<0) { measured++;here=uneven(land,frame,Grounds.LEFT-14,Grounds.RIGHT+14,Grounds.FRONT-14,Grounds.BACK+14,y); }
                     double limit=Math.min(UNEVEN,least-wild);
                     if(here>=limit) break;
-                    double there=uneven(land,launch,-Grounds.WIDE-12,Grounds.WIDE+12,-Grounds.DEEP-12,Grounds.DEEP+12,away);
+                    double there=uneven(land,launch,-wide-12,wide+12,-Grounds.DEEP-12,Grounds.DEEP+12,away);
                     if(there>=limit) continue;
                     least=Math.max(here,there)+wild;
-                    best=new Lay(x,z,front,far.getX(),far.getZ());
+                    best=new Lay(x,z,front,far.getX(),far.getZ(),wide);
                 }
             }
         }

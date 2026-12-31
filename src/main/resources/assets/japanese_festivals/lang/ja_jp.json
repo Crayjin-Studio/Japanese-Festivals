@@ -338,6 +338,8 @@
   "filled_map.japanese_festivals.fireworks_venue": "花火大会の地図",
   "commands.japanese_festivals.hold": "祭りの屋台を%s軒出しました",
   "commands.japanese_festivals.show": "%s, %s の会場で花火を打ち上げました",
+  "commands.japanese_festivals.stop": "コマンドで始めた花火を止めました",
+  "commands.japanese_festivals.idle": "コマンドで始めた花火は上がっていません",
   "commands.japanese_festivals.none": "近くに花火大会の会場がありません",
   "fish.japanese_festivals.how": "ポイを手に持ち、水面を狙って右クリックを押し続けます。金魚の下で離すとすくえます",
   "fish.japanese_festivals.torn": "ポイの紙が破れた！",

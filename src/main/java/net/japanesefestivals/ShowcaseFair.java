@@ -52,7 +52,7 @@ final class ShowcaseFair {
             g.venue(f,r);
             var pad=new Grounds.Frame(f.at(0,0,Grounds.AWAY),f.front());
             for(int x=-Grounds.WIDE;x<=Grounds.WIDE;x++) for(int z=-Grounds.DEEP;z<=Grounds.DEEP;z++) server.overworld().setBlock(pad.at(x,-1,z),Grounds.bare(r),18);
-            g.launchSite(pad);
+            g.launchSite(pad,Grounds.WIDE);
             g.build(server.overworld(),null,r);
         });
         int n=(k-140)/40,at=(k-140)%40;

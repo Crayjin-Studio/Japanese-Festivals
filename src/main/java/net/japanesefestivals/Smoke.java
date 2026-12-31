@@ -22,6 +22,9 @@ final class Smoke {
     private final long born;
     private final List<Puff> puffs = new ArrayList<>();
     private boolean low;
+    private double reach;
+    /** Share of its light that gets out from among the other clouds in the same part of the sky. */
+    private double open=1;
 
     private record Puff(Vec3 offset, double size, double angle, double spin, double buoyancy) {}
 
@@ -33,12 +36,13 @@ final class Smoke {
     private Smoke(Bloom shell) {
         center = shell.center;
         born = shell.start + shell.caliber.riseTicks;
+        reach = 23*shell.caliber.scale;
         Random rng = new Random(shell.seed ^ 0x73cc107aL);
         // The residue from the casing stays near the break. Smaller streaks follow the stars.
-        for (int i=0; i<42*Math.sqrt(shell.caliber.scale); i++) {
+        for (int i=0; i<34*Math.sqrt(shell.caliber.scale); i++) {
             Vec3 direction = Bloom.direction(rng.nextInt(64),64,rng.nextDouble()*Math.TAU);
-            double radius = i<7 ? 2+rng.nextDouble()*6 : 9+rng.nextDouble()*12;
-            double size = i<7 ? 6.3 : 4.6;
+            double radius = i<4 ? 5+rng.nextDouble()*7 : 11+rng.nextDouble()*19;
+            double size = i<4 ? 6.6 : 5.4;
             for(int j=0;j<4;j++) {
                 double spread = radius*shell.caliber.scale*(1-j*.084);
                 Vec3 offset = direction.scale(spread).add(rng.nextGaussian(),rng.nextGaussian(),rng.nextGaussian());
@@ -137,6 +141,7 @@ final class Smoke {
         double dim=ShaderPacks.active()?.3+.7*daylight:1;
         cover=0;
         lens=RenderSystem.getProjectionMatrix().m11();
+        crowd(now);
         for (var cloud:clouds) cloud.collect((now-cloud.born)/20, time, weather, daylight, dim);
         cost=System.nanoTime()-began;
         // A few wisps are painted straight into the picture. Only when they cover it several times over is the way round worth it.
@@ -160,13 +165,42 @@ final class Smoke {
         glows.flush();
     }
 
+    private static double thickness(double t) {
+        return t<=0 || t>=LIFETIME?0:.165*Math.min(1,t*2.3)*Math.pow(1-t/LIFETIME,1.25)/(1+.095*t);
+    }
+    /**
+     * Smoke is not sorted, so the light of every puff is simply added. Within one cloud that looks right, but in a volley the clouds behind
+     * each other would add up to a white ball. Real smoke hides what is behind it: the light grows no further once a pile is thick.
+     */
+    private static void crowd(double now) {
+        var high=clouds.stream().filter(c->!c.low).toList();
+        int n=high.size();
+        var way=new Vec3[n];
+        var wide=new double[n];
+        var thick=new double[n];
+        for(int i=0;i<n;i++) {
+            var c=high.get(i);
+            var to=c.center.subtract(eye);
+            double far=Math.max(1,to.length());
+            way[i]=to.scale(1/far);
+            wide[i]=c.reach/Math.max(far,c.reach);
+            thick[i]=9*thickness((now-c.born)/20);
+        }
+        for(int i=0;i<n;i++) {
+            double own=Math.max(.05,thick[i]),all=own;
+            for(int j=0;j<n;j++) if(i!=j && thick[j]>0) all+=thick[j]*Math.exp(-way[i].distanceToSqr(way[j])/(wide[i]*wide[i]+wide[j]*wide[j])*1.4);
+            high.get(i).open=-Math.expm1(-all)/all/(-Math.expm1(-own)/own);
+        }
+    }
+
     private void collect(double t,double time,double weather,double day,double dim) {
         if (t<=0 || t>=LIFETIME) return;
         // Integrate the same slow gusts for every cloud, even when fired several seconds apart.
         double dx = (2.8*t+6*(Math.sin(time*.17)-Math.sin((time-t)*.17)))*weather;
         double dz = 9*(Math.cos((time-t)*.105)-Math.cos(time*.105))*weather;
-        double spread = 1-Math.exp(-1.65*t);
-        double opacity = .165 * Math.min(1,t*2.3) * Math.pow(1-t/LIFETIME,1.25) / (1+.095*t);
+        // Thrown out by the break, then carried apart for as long as it is seen
+        double spread = 1-Math.exp(-1.65*t)+(low?0:.055*t);
+        double opacity = thickness(t);
         // Transfer density from the small eddies to their neighbours as they grow into each other, first to every second and then to every fourth.
         double disperse = Math.clamp((t-1.6)/1.4,0,1),settle = Math.clamp((t-6)/2,0,1);
         int stride = t>8 ? 4 : t>3 ? 2 : 1;
@@ -179,7 +213,7 @@ final class Smoke {
             double shear = t*(.07*oy + .05*ox + .7*Math.sin(puff.angle));
             double x=center.x+ox+dx+shear+t*.23*Math.sin(puff.angle+t*.4),y=center.y+oy+puff.buoyancy*t+.9*spread,
                 z=center.z+oz+dz+t*.12*Math.cos(puff.angle+t*.6);
-            double radius=puff.size*(.31+.66*spread+.09*t);
+            double radius=puff.size*(.31+.66*Math.min(1,spread)+(low?.09:.13)*t);
             if(!seen(x,y,z,radius*1.42)) continue;
             double red=ambient*.94,green=ambient*.96,blue=ambient;
             for (var light:glare) {
@@ -191,7 +225,7 @@ final class Smoke {
                 blue+=power*(light.rgb&255)/255;
             }
             // Compress intense light equally across channels so the flash keeps its tint.
-            double scale=25.5/(1+.88*Math.max(red,Math.max(green,blue)));
+            double scale=25.5*open/(1+.88*Math.max(red,Math.max(green,blue)));
             double angle=puff.angle+puff.spin*t,cos=radius*Math.cos(angle),sin=radius*Math.sin(angle);
             x-=Brush.eyeX;y-=Brush.eyeY;z-=Brush.eyeZ;
             cover+=Math.min(1,.56*lens*lens*radius*radius/(x*x+y*y+z*z+1));

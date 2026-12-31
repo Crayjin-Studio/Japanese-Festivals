@@ -14,23 +14,23 @@ final class ShowcaseCrew {
     static void tick(Minecraft mc,int k) {
         var server=mc.getSingleplayerServer();
         if(k==1) {
-            for(String c:new String[]{"time set 9000","gamerule doDaylightCycle false","gamerule doMobSpawning false","weather clear","gamemode spectator @p","tp @p -30 -54 -14 -35 22"}) mc.player.connection.sendCommand(c);
+            for(String c:new String[]{"time set 9000","gamerule doDaylightCycle false","gamerule doMobSpawning false","weather clear","gamemode spectator @p","tp @p -74 -54 -14 -35 22"}) mc.player.connection.sendCommand(c);
             mc.options.hideGui=true;
         }
         if(k==40) server.execute(()->{
             var g=new Grounds();
-            g.launchSite(PAD);
+            g.launchSite(PAD,Grounds.WIDE);
             for(int x=-Grounds.WIDE;x<=Grounds.WIDE;x++) for(int z=-Grounds.DEEP;z<=Grounds.DEEP;z++) server.overworld().setBlock(PAD.at(x,-1,z),Grounds.bare(server.overworld().random),18);
             g.build(server.overworld(),null,server.overworld().random);
         });
-        if(k>60 && k%10==0) server.execute(()->server.overworld().getEntitiesOfClass(Villager.class,new AABB(PAD.origin()).inflate(70)).forEach(v->{
+        if(k>60 && k%10==0) server.execute(()->server.overworld().getEntitiesOfClass(Villager.class,new AABB(PAD.origin()).inflate(100)).forEach(v->{
             var p=v.blockPosition();
             var before=last.put(v,p);
             if(before!=null) walked.merge(v,before.distManhattan(p),Integer::sum);
             if(!v.getMainHandItem().isEmpty()) carried.merge(v,1,Integer::sum);
         }));
         if(k>100 && k%150==0) {
-            var v=mc.level.getEntitiesOfClass(Villager.class,new AABB(PAD.origin()).inflate(70)).stream().filter(w->!w.getMainHandItem().isEmpty()).findFirst().orElse(null);
+            var v=mc.level.getEntitiesOfClass(Villager.class,new AABB(PAD.origin()).inflate(100)).stream().filter(w->!w.getMainHandItem().isEmpty()).findFirst().orElse(null);
             Screenshot.grab(mc.gameDirectory,"crew-%04d.png".formatted(k),mc.getMainRenderTarget(),t->{});
             if(v!=null) mc.player.connection.sendCommand(String.format(Locale.ROOT,"tp @p %.1f %.1f %.1f facing %.1f %.1f %.1f",v.getX()+2.5,v.getY()+1,v.getZ()+3,v.getX(),v.getY()+1,v.getZ()));
         }

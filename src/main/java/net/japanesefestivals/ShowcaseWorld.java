@@ -39,6 +39,25 @@ final class ShowcaseWorld {
                 } else {
                     goal=Festivities.nearest(l,BlockPos.ZERO);
                     if(kind.equals("survey")) {
+                        // The rules of the programme, for many nights and both sizes of the site
+                        int bad=0,least=99999,most=0;
+                        for(int wide:new int[]{Grounds.NARROW,Grounds.WIDE}) for(long seed=0;seed<500;seed++) {
+                            var plan=new Programme(seed,wide,Direction.SOUTH);
+                            least=Math.min(least,plan.length);most=Math.max(most,plan.length);
+                            if(plan.parts.size()!=8 || plan.fires.getFirst().at()<0) bad++;
+                            for(var part:plan.parts) {
+                                var in=plan.fires.stream().filter(x->x.at()>=part.from() && x.at()<=part.to()).toList();
+                                for(var x:in) {
+                                    if(!x.shell()) { if(part.part()==Programme.Part.INTERLUDE) bad++;continue; }
+                                    boolean odd=Programme.ODD.contains(Festivals.Shell.values()[x.kind()%32]);
+                                    if(odd && part.part()!=Programme.Part.INTERLUDE) bad++;
+                                    if(part.part()==Programme.Part.INTERLUDE) for(var y:in) if(y!=x && y.shell() && Math.abs(y.opens()-x.opens())<90) bad++;
+                                }
+                            }
+                            for(int i=1;i<plan.parts.size();i++) if(plan.parts.get(i).from()<plan.parts.get(i-1).to()) bad++;
+                        }
+                        System.out.println("World test programme "+(bad==0?"OK":"failed:"+bad)+" length "+least+" to "+most);
+                        for(var part:new Programme(7,Grounds.WIDE,Direction.SOUTH).parts) System.out.println("World test part "+part);
                         var all=new ArrayList<Festivities.Site>();
                         int cells=0;
                         for(int x=-3;x<3;x++) for(int z=-3;z<3;z++) Festivities.ask(l,x,z);
@@ -90,6 +109,29 @@ final class ShowcaseWorld {
                     goal=new BlockPos(x/staff.size(),y/staff.size(),z/staff.size());
                 }
             });
+        } else if(kind.equals("night") && !System.getProperty("festival.mark","").isEmpty()) {
+            // One part of the show from the seats. "all" runs through everything.
+            String part=System.getProperty("festival.mark");
+            var site=Festivities.site(goal);
+            if(n==1) {
+                Festivals.receive=((java.util.function.Consumer<Festivals.Shot>)s->System.out.println("World test shot "+s.kind()+" opens "+(n(mc)+s.delay()+(s.kind()<0?0:Caliber.of(s.kind()).riseTicks)))).andThen(Festivals.receive);
+                server.execute(()->{ var l=server.overworld();hold(l,site.frame(),-site.wide()-20,site.wide()+20,-Grounds.DEEP-20,Grounds.DEEP+20); });
+                mc.player.connection.sendCommand("time set 42000");
+            }
+            var f=new Grounds.Frame(goal,site.front());
+            if(n==300) { var e=f.at(9,5,-52);look(mc,e.getX()+.5,e.getY(),e.getZ()+.5,site.launch().above(85)); }
+            if(n==400) {
+                mc.player.connection.sendCommand("festival show"+(part.equals("all")?"":" "+part));
+                var probe=new Programme(7,site.wide(),site.front());
+                probe.parts.forEach(p->System.out.println("World test part "+p));
+            }
+            int end=switch(part) { case "all" -> 9200;case "climax" -> 1750;case "opening" -> 950;case "swell" -> 1350;default -> 1150; };
+            if(n>400 && n<end && n%(part.equals("all")?100:10)==0) {
+                shoot(mc,part+"%04d".formatted(n));
+                System.out.println("World test burning "+n+" shells "+Sky.shells.size()+" lit "+Sky.shells.stream().filter(b->Sky.ticks-b.start>b.caliber.riseTicks).count()+" fps "+mc.getFps());
+            }
+            if(n==end) mc.stop();
+            return;
         } else if(kind.equals("night")) {
             // Nobody asks for this show: the crew fires it by itself.
             if(n==1) Festivals.receive=((java.util.function.Consumer<Festivals.Shot>)s->System.out.println("World test shell "+s.pos()+" at "+n(mc))).andThen(Festivals.receive);
@@ -106,8 +148,8 @@ final class ShowcaseWorld {
             if(n==900) { mc.player.connection.sendCommand("time set 38000");var e=f.at(20,10,0);look(mc,e.getX()+.5,e.getY(),e.getZ()+.5,site.launch().above(60)); }
             if(n==1300) { System.out.println("World test full moon from "+n);mc.player.connection.sendCommand("time set 206000"); }
             if(n==1700) { var e=f.at(9,5,-52);look(mc,e.getX()+.5,e.getY(),e.getZ()+.5,site.launch().above(70)); }
-            if(n==1900) mc.player.connection.sendCommand("time set 213600");
-            if(n>=1700 && n<2100 && n%160==0) mc.player.connection.sendCommand("festival show");
+            if(n==1900) mc.player.connection.sendCommand("time set 211300");
+            if(n==2000) mc.player.connection.sendCommand("festival stop");
             if(n>1300 && n<2100 && n%25==0) shoot(mc,"%04d".formatted(n));
             if(n==2110) mc.stop();
             return;

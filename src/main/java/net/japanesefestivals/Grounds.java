@@ -151,10 +151,15 @@ final class Grounds {
     static final int STALLS=48;
     /** The launch site lies this far behind the middle of the visitors' ground. Whatever is between them stays as it is. */
     static final int AWAY=300;
-    /** Half the size of the launch site. */
-    static final int WIDE=44,DEEP=16;
+    /** Half the size of the launch site. It is wider than the visitors' ground. Those of version 0.8.1 were half as wide. */
+    static final int WIDE=88,NARROW=44,DEEP=16;
     /** Half the width of the row of mortars. */
-    static final int ROW=32;
+    static int row(int wide) { return wide-12; }
+    /** Distance of the batteries from the middle. */
+    static int[] sides(int wide) { return wide==NARROW?new int[]{10,26}:new int[]{12,36,60}; }
+    /** Places of the fan stands, from left to right. */
+    static int[] fans(int wide) { return java.util.stream.IntStream.rangeClosed(-6,6).filter(i->wide!=NARROW || i!=0 && Math.abs(i)<4).map(i->i*(wide==NARROW?8:12)).toArray(); }
+    static final int FAN_Z=-10;
     /** Middle of the dance ground. */
     private static final int DANCE_X=-56,DANCE_Z=22;
     /** Streets of stalls, from one side to the other. */
@@ -295,41 +300,40 @@ final class Grounds {
     }
 
     /** Mortars and batteries, with the crew and their stores at the side. The front looks towards the visitors. */
-    void launchSite(Frame f) {
-        for(int x=-ROW;x<=ROW;x+=4) {
+    void launchSite(Frame f,int wide) {
+        int row=row(wide),side=wide-5;
+        for(int x=-row;x<=row;x+=4) {
             put(f.at(x,0,0),Festivals.MORTAR.get().defaultBlockState());
-            if(x<ROW) { put(f,x+2,0,4,"tube_rack");put(f,x+2,0,7,"tube_rack"); }
+            if(x<row) { put(f,x+2,0,4,"tube_rack");put(f,x+2,0,7,"tube_rack"); }
         }
-        for(int side:SIDES) for(int x=-side;x<=side;x+=2*side) put(f.at(x,0,-4),Festivals.SALVO.get().defaultBlockState());
-        for(int x=-4;x<=4;x++) put(f.at(x,0,-8),Festivals.GROUND.get().defaultBlockState().setValue(GroundRack.FACING,f.front));
-        for(int x=FAN;x<=-FAN;x+=8) if(x!=0) put(f.at(x,0,-10),Festivals.STAND.get().defaultBlockState());
+        for(int away:sides(wide)) for(int x=-away;x<=away;x+=2*away) put(f.at(x,0,-4),Festivals.SALVO.get().defaultBlockState());
+        for(int middle:wide==NARROW?new int[]{0}:new int[]{-48,0,48}) for(int x=middle-4;x<=middle+4;x++) put(f.at(x,0,-8),Festivals.GROUND.get().defaultBlockState().setValue(GroundRack.FACING,f.front));
+        for(int x:fans(wide)) put(f.at(x,0,FAN_Z),Festivals.STAND.get().defaultBlockState());
         // Two tents of stores, with a bench for the last touches between them
         for(int z=-5;z<=5;z+=10) {
-            tent(f.turned(-38,0,z,Direction.EAST),"white","plain",3);
-            put(f.at(-39,0,z-1),Festivals.RACK.get().defaultBlockState());
-            put(f.at(-39,0,z+1),Festivals.RACK.get().defaultBlockState());
-            put(f.at(-39,0,z),Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING,Direction.UP));
+            tent(f.turned(1-side,0,z,Direction.EAST),"white","plain",3);
+            put(f.at(-side,0,z-1),Festivals.RACK.get().defaultBlockState());
+            put(f.at(-side,0,z+1),Festivals.RACK.get().defaultBlockState());
+            put(f.at(-side,0,z),Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING,Direction.UP));
         }
-        put(f.at(-39,0,0),Festivals.BENCH.get().defaultBlockState());
-        for(int x=-16;x<=16;x+=16) put(f,x,0,11,"fire_buckets");
-        put(f,-35,0,10,"fire_buckets");put(f,-35,0,-10,"fire_buckets");
+        put(f.at(-side,0,0),Festivals.BENCH.get().defaultBlockState());
+        for(int x=wide==NARROW?-16:-64;x<=(wide==NARROW?16:64);x+=16) put(f,x,0,11,"fire_buckets");
+        put(f,4-side,0,10,"fire_buckets");put(f,4-side,0,-10,"fire_buckets");
         // The control desk stands well to the side.
-        tent(f.turned(39,0,0,Direction.WEST),"white","headquarters",3);
-        for(int z=-1;z<=1;z++) put(f,39,0,z,"wooden_stall_counter",Direction.WEST);
-        put(f,40,0,5,"generator",Direction.WEST);put(f,40,0,-5,"fire_buckets",Direction.WEST);
-        for(int[] at:new int[][]{{-42,-14},{42,-14},{-42,14},{42,14}}) pole(f,at[0],at[1],5,"stall_post","floodlight");
-        for(int x=-WIDE+1;x<WIDE;x++) for(int z=-DEEP;z<=DEEP;z+=2*DEEP) put(f,x,0,z,Math.floorMod(x,4)==2?"traffic_cone":"barricade",z<0?Direction.NORTH:Direction.SOUTH);
-        for(int z=-DEEP+1;z<DEEP;z++) for(int x=-WIDE;x<=WIDE;x+=2*WIDE) {
+        tent(f.turned(side,0,0,Direction.WEST),"white","headquarters",3);
+        for(int z=-1;z<=1;z++) put(f,side,0,z,"wooden_stall_counter",Direction.WEST);
+        put(f,side+1,0,5,"generator",Direction.WEST);put(f,side+1,0,-5,"fire_buckets",Direction.WEST);
+        for(int x=2-wide;x<=wide-2;x+=wide==NARROW?2*wide-4:wide-2) for(int z=-14;z<=14;z+=28) pole(f,x,z,5,"stall_post","floodlight");
+        for(int x=-wide+1;x<wide;x++) for(int z=-DEEP;z<=DEEP;z+=2*DEEP) put(f,x,0,z,Math.floorMod(x,4)==2?"traffic_cone":"barricade",z<0?Direction.NORTH:Direction.SOUTH);
+        for(int z=-DEEP+1;z<DEEP;z++) for(int x=-wide;x<=wide;x+=2*wide) {
             // Way in for the crew
             if(x<0 && Math.abs(z)<3) continue;
             put(f,x,0,z,Math.floorMod(z,4)==2?"traffic_cone":"barricade",x<0?Direction.WEST:Direction.EAST);
         }
         // They walk between all of this. See Keepers.
-        for(int[] at:new int[][]{{-36,0},{-34,3},{-18,2},{2,-2},{20,2},{36,-3}}) people.add(new Post("pyrotechnician",f.foot(at[0],0,at[1]),f.side(Direction.EAST),f.at(-39,0,0)));
+        int[][] places=wide==NARROW?new int[][]{{-36,0},{-34,3},{-18,2},{2,-2},{20,2},{36,-3}}:new int[][]{{-80,0},{-78,3},{-62,2},{-42,-2},{-22,2},{-2,-2},{18,2},{38,-2},{58,2},{80,-3}};
+        for(int[] at:places) people.add(new Post("pyrotechnician",f.foot(at[0],0,at[1]),f.side(Direction.EAST),f.at(-side,0,0)));
     }
-    /** Distance of the batteries from the middle, and where the row of fan stands begins. */
-    static final int[] SIDES={10,26};
-    static final int FAN=-24;
 
     // ---- into the world ----
 
