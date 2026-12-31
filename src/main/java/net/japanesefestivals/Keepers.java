@@ -4,9 +4,10 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -15,10 +16,12 @@ import net.minecraft.world.entity.npc.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.trading.*;
 import net.minecraft.world.level.*;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.saveddata.maps.*;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.village.VillagerTradesEvent;
 import static net.japanesefestivals.Festivals.*;
@@ -116,6 +119,20 @@ final class Keepers {
 
     // ---- villagers who stay at their place ----
 
+    /**
+     * Looks of the villagers of every biome. Venues are built by many threads at once, and other mods hang things into
+     * {@link VillagerType#byBiome} that only one thread may use at a time. So it is asked for all biomes before the first chunk is made,
+     * which also fills what those mods remember, for the villages of the game.
+     */
+    private static volatile Map<ResourceKey<Biome>,VillagerType> looks=Map.of();
+    @SubscribeEvent
+    static void starting(ServerAboutToStartEvent event) {
+        var all=new HashMap<ResourceKey<Biome>,VillagerType>();
+        event.getServer().registryAccess().registryOrThrow(Registries.BIOME).holders().forEach(b->all.put(b.key(),VillagerType.byBiome(b)));
+        looks=Map.copyOf(all);
+    }
+    static VillagerType type(Holder<Biome> biome) { return biome.unwrapKey().map(looks::get).orElse(VillagerType.PLAINS); }
+
     private static final String TAG="FestivalKeeper";
     /** Someone behind a counter, at a launch site or at the drum. They leave when the block they work at is gone. */
     static Villager hire(ServerLevelAccessor l,String job,Vec3 at,Direction face,BlockPos anchor) {
@@ -125,7 +142,7 @@ final class Keepers {
         who.setYHeadRot(face.toYRot());
         who.setYBodyRot(face.toYRot());
         var profession=job.equals("drummer")?VillagerProfession.NONE:Fair.JOB.get(job).get();
-        who.setVillagerData(new VillagerData(VillagerType.byBiome(l.getBiome(BlockPos.containing(at))),profession,job.equals("drummer")?1:2));
+        who.setVillagerData(new VillagerData(type(l.getBiome(BlockPos.containing(at))),profession,job.equals("drummer")?1:2));
         who.setPersistenceRequired();
         var tag=new CompoundTag();
         tag.putString("Job",job);

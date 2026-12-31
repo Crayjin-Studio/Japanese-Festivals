@@ -322,10 +322,7 @@ public final class Sky {
         // so with one active the fire goes over the finished picture, against the depth the level left.
         // Fabulous graphics sort whole layers, which would cut holes in the shape of clouds into the fire.
         boolean packs=ShaderPacks.active(),late=packs || MC.levelRenderer.getWeatherTarget()!=null;
-        if(e.getStage()==RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
-            masked=!packs && !idle();
-            if(masked) mask();
-        } else if(e.getStage()==RenderLevelStageEvent.Stage.AFTER_WEATHER) {
+        if(e.getStage()==RenderLevelStageEvent.Stage.AFTER_WEATHER) {
             if(!late) shade(e);
             else {
                 view=new Matrix4f(RenderSystem.getModelViewMatrix());
@@ -347,6 +344,11 @@ public final class Sky {
                 RenderSystem.restoreProjectionMatrix();
             }
         }
+    }
+    /** Called when everything solid is in the picture, down to the items that are held, and nothing else yet. */
+    public static void solids() {
+        masked=!ShaderPacks.active() && !idle();
+        if(masked) mask();
     }
     private static Matrix4f view,lens;
     private static boolean idle() { return shells.isEmpty() && Smoke.empty() && SparkShow.empty(); }

@@ -341,6 +341,8 @@ final class Grounds {
             if(s.getBlock() instanceof Goldfish.Tank) for(var side:Direction.Plane.HORIZONTAL)
                 s=s.setValue(Goldfish.Tank.OPEN.get(side),blocks.getOrDefault(p.relative(side),Blocks.AIR.defaultBlockState()).is(s.getBlock()));
             l.setBlock(p,s,Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE);
+            // The second half of a wide appliance has nothing to remember. A chunk in the making expects it of every block of its kind.
+            if(s.getBlock() instanceof EntityBlock kind && kind.newBlockEntity(p,s)==null) l.getChunk(p).removeBlockEntity(p);
             if(s.getBlock() instanceof Gallery.Shelf && l.getBlockEntity(p) instanceof Gallery.Prizes prizes) { prizes.stock=true;prizes.setChanged();l.scheduleTick(p,s.getBlock(),1); }
             if(s.is(Blocks.BARREL) && l.getBlockEntity(p) instanceof RandomizableContainerBlockEntity barrel) barrel.setLootTable(Venue.STORES,r.nextLong());
         });

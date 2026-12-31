@@ -9,7 +9,7 @@ import net.minecraft.world.item.*;
 final class ShowcaseShaders {
     private static final int LENGTH=200;
 
-    private static void use(String pack) {
+    static void use(String pack) {
         try {
             var iris=Class.forName("net.irisshaders.iris.Iris");
             var config=iris.getMethod("getIrisConfig").invoke(null);

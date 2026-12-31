@@ -3,6 +3,6 @@
   "package": "net.japanesefestivals.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": ["StructureStateAccessor"],
-  "client": ["BlockChangeMixin", "BenchArmsMixin", "ToolInHandMixin"],
+  "client": ["BlockChangeMixin", "SolidDepthMixin", "BenchArmsMixin", "ToolInHandMixin"],
   "injectors": {"defaultRequire": 1}
 }

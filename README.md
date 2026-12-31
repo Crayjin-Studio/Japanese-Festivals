@@ -2,7 +2,7 @@
 
 日本の夜空に打ち上げる花火を作る、Japanese Hot Springs シリーズの独立したMODです。Minecraft Java 1.21.1、NeoForge 21.1.268 以降、Java 21 向け。クライアントとサーバーの両方に導入してください。Japanese Hot Springs や Create は不要です。
 
-[0.8.1 JAR](dist/japanese-festivals-0.8.1.jar) ・ [SHA-256](dist/SHA256SUMS) ・ [開発ロードマップ](docs/roadmap.md)
+[0.8.2 JAR](dist/japanese-festivals-0.8.2.jar) ・ [SHA-256](dist/SHA256SUMS) ・ [開発ロードマップ](docs/roadmap.md)
 
 [全25種・7号数とスターマイン、仕掛け・手持ち・地上花火の作り方](docs/hanabi.md)
 
@@ -14,7 +14,7 @@
 
 | MOD | 入れる場所 | 確認した版 |
 | --- | --- | --- |
-| [Japanese Cuisine](https://github.com/jinsh1228/Japanese-Cuisine) | クライアントとサーバー | 0.2.1（0.2.0以降が必要） |
+| [Japanese Cuisine](https://github.com/jinsh1228/Japanese-Cuisine) | クライアントとサーバー | 0.3.0（0.2.0以降が必要） |
 | [Farmer's Delight](https://modrinth.com/mod/farmers-delight) | クライアントとサーバー（Japanese Cuisine の前提） | 1.3.4 |
 | [First Person Model](https://modrinth.com/mod/first-person-model/version/UnFqHSAN) | クライアントのみ | 2.8.0 |
 | [Not Enough Animations](https://modrinth.com/mod/not-enough-animations/version/wu7rqD9A) | クライアントのみ（First Person Model の前提） | 1.12.8 |
