@@ -2,7 +2,7 @@
 
 日本の夜空に打ち上げる花火を作る、Japanese Hot Springs シリーズの独立したMODです。Minecraft Java 1.21.1、NeoForge 21.1.268 以降、Java 21 向け。クライアントとサーバーの両方に導入してください。Japanese Hot Springs や Create は不要です。
 
-[0.8.3 JAR](dist/japanese-festivals-0.8.3.jar) ・ [SHA-256](dist/SHA256SUMS) ・ [開発ロードマップ](docs/roadmap.md) ・ [今後の追加機能の仕様](docs/keikaku.md)
+[0.8.4 JAR](dist/japanese-festivals-0.8.4.jar) ・ [SHA-256](dist/SHA256SUMS) ・ [開発ロードマップ](docs/roadmap.md) ・ [今後の追加機能の仕様](docs/keikaku.md)
 
 [全25種・7号数とスターマイン、仕掛け・手持ち・地上花火の作り方](docs/hanabi.md)
 
@@ -16,8 +16,6 @@
 | --- | --- | --- |
 | [Japanese Cuisine](https://github.com/jinsh1228/Japanese-Cuisine) | クライアントとサーバー | 0.3.0（0.2.0以降が必要） |
 | [Farmer's Delight](https://modrinth.com/mod/farmers-delight) | クライアントとサーバー（Japanese Cuisine の前提） | 1.3.4 |
-| [First Person Model](https://modrinth.com/mod/first-person-model/version/UnFqHSAN) | クライアントのみ | 2.8.0 |
-| [Not Enough Animations](https://modrinth.com/mod/not-enough-animations/version/wu7rqD9A) | クライアントのみ（First Person Model の前提） | 1.12.8 |
 
 どれも JAR には同梱していません。Minecraft 1.21.1 用の NeoForge 版を選んでください。
 
@@ -29,6 +27,7 @@
 
 入れなくても遊べます。入っていれば自動で連携します。
 
+- **[First Person Model](https://modrinth.com/mod/first-person-model/version/UnFqHSAN) 2.8.0（推奨）**　入れると、一人称で自分の体ごと見えます。前提の [Not Enough Animations](https://modrinth.com/mod/not-enough-animations/version/wu7rqD9A) 1.12.8 も必要です。どちらもクライアントだけに入れます。入れなくても、手作業の間は両腕が見えます。
 - **Create / Ponder**　打ち上げ筒、スターマイン台、噴出花火台、扇打ち台、製作道具、花火玉にカーソルを合わせて W キーを長押しすると、使い方と作り方を立体の場面で見られます。Create 6.0.10 と、同梱の Ponder 1.0.82 で確認しました。Create の設備による量産は今後の予定です。
 - **Japanese Hot Springs**　温泉街でときどき夏祭りが行われます。0.6.262 で確認しました。
 - **JEI・REI・EMI**　作業台のレシピに加えて、星掛け、玉皮づくり、玉込め、玉貼りの手作業も材料・道具・手順つきで表示します。屋台の料理は Japanese Cuisine のページに出ます。JEI 19.76.1、REI 16.0.799、EMI 1.1.24 で確認しました。
@@ -215,7 +214,7 @@ Iris 1.8.14-beta.1 と Sodium 0.8.15 で、次のシェーダーを初期設定�
 ## 開発
 
 - `./gradlew build` でビルドします。
-- Japanese Cuisine は `libs/` の JAR を使います。開発用クライアントでは、First Person Model と Not Enough Animations を `run/mods/` に置きます。
+- Japanese Cuisine は `libs/` の JAR を使います。`-Pfirstperson` を付けると、First Person Model と Not Enough Animations と一緒に起動します。
 - `./gradlew runClient -Pshot` で撮影専用ワールドを作り、全25種類を打ち上げて撮影します。途中から再確認するには、型物からなら `-Pfollowup`、仕掛け・地上花火だけなら `-Pdisplays`、手持ち花火だけなら `-Phands`、噴出花火台とフィナーレだけなら `-Pfinale` を追加します。扇打ち台の自動確認と撮影は `-Pstand` です。扇を打つ地上花火は `-Pbank=tiger_tail:from_left,crackle_flowers:wall` のように種類とパターンを指定して撮影できます。`./gradlew runClient -Pguides` は専用タブ、Ponder の全場面、レシピ画面を順に開いて確認します。撮影コードは配布版に含みません。
 - `./gradlew runClient -Psky=0-25` で全25種の開花を2種ずつ、割れる直前から消えるまで連続撮影します。範囲は番号で絞れます。
 - `./gradlew runClient -Pshot -Pworkshop` で手作業の撮影と全25柄の制作テストを実行します。

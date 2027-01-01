@@ -44,7 +44,7 @@ neoForge {
 processResources { inputs.property "version", project.version; filesMatching("META-INF/neoforge.mods.toml") { expand(version: project.version) } }
 jar { exclude "**/Showcase*" }
 
-// FirstPersonAPI is used only by the physical client. Do not bundle third-party mods.
+// Do not bundle third-party mods.
 repositories {
     maven { url = "https://api.modrinth.com/maven"; content { includeGroup "maven.modrinth" } }
     maven { url = "https://maven.createmod.net"; content { includeGroup "net.createmod.ponder" } }
@@ -61,6 +61,7 @@ dependencies {
     compileOnly "maven.modrinth:architectury-api:xGfBrBzj"
     compileOnly "maven.modrinth:cloth-config:hKRoaPL6"
     compileOnly "maven.modrinth:emi:5sIPA1To"
-    def localFpm = file("run/mods/firstperson-neoforge-2.8.0-mc1.21.1.jar")
-    compileOnly(localFpm.exists() ? files(localFpm) : "maven.modrinth:first-person-model:UnFqHSAN")
+    // First-person Model 2.8.0 is optional and recommended. -Pfirstperson adds it to a run, with Not Enough Animations 1.12.8 that it needs
+    compileOnly "maven.modrinth:first-person-model:UnFqHSAN"
+    if (project.hasProperty("firstperson")) ["first-person-model:UnFqHSAN", "not-enough-animations:wu7rqD9A"].each { runtimeOnly "maven.modrinth:${it}" }
 }

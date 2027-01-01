@@ -17,7 +17,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.japanesefestivals.FireworkBench.Tool;
-import dev.tr7zw.firstperson.api.FirstPersonAPI;
 import java.util.UUID;
 import static net.japanesefestivals.BenchMotion.ease;
 import net.minecraft.client.renderer.GameRenderer;
@@ -148,7 +147,43 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
             scene.illuminate(p.level(),p.blockPosition().above());
             scene.drawTool(item.tool,progress.design(),motion(p,progress,partial),true);
         }
+        var self=mc.player;
+        if(mc.getCameraEntity()==self && !e.getCamera().isDetached() && !FirstPerson.enabled() && !mc.options.hideGui && !self.isInvisible())
+            ownArms(self,e.getCamera(),partial);
     }
+
+    /** Without the body of First-person Model the arms at work are drawn on their own. */
+    private static void ownArms(net.minecraft.client.player.LocalPlayer p,net.minecraft.client.Camera camera,float partial) {
+        var w=active(p);
+        var tool=held(p);
+        if(w==null && tool==null) return;
+        var source=Minecraft.getInstance().renderBuffers().bufferSource();
+        int light=net.minecraft.client.renderer.LevelRenderer.getLightColor(p.level(),net.minecraft.core.BlockPos.containing(p.getEyePosition(partial)));
+        if(w!=null) {
+            var m=new BenchMotion(w,partial);
+            var local=bench(w,camera.getPosition(),new Matrix4f());
+            OwnArms.draw(p,at(local,m.left),-1,m.reach,camera,source,light);
+            OwnArms.draw(p,at(local,m.right),1,m.reach,camera,source,light);
+        } else {
+            var m=motion(p,tool.read(p.getOffhandItem()),partial);
+            var local=frame(p,tool.tool,partial);
+            int side=p.getMainArm()==HumanoidArm.LEFT?-1:1;
+            OwnArms.draw(p,at(local,grip(m)),-side,1,camera,source,light);
+            OwnArms.draw(p,at(local,m.right),side,m.reach,camera,source,light);
+        }
+        source.endBatch();
+    }
+    private static Vec3 at(Matrix4f local,Vec3 point) {
+        return new Vec3(local.transformPosition((float)point.x,(float)point.y,(float)point.z,new org.joml.Vector3f()));
+    }
+    /** From the space of the bench to that of the camera. */
+    private static Matrix4f bench(BenchWork w,Vec3 camera,Matrix4f local) {
+        Vec3 origin=Vec3.atBottomCenterOf(w.getBlockPos()).subtract(camera);
+        return local.translate((float)origin.x,(float)origin.y,(float)origin.z)
+            .rotateY((float)atan2(-w.right.getStepZ(),w.right.getStepX())).scale(.0625f);
+    }
+    /** The hand that holds the tool, just outside the rim so the near wrist leaves the work visible. */
+    private static Vec3 grip(BenchMotion m) { return m.hold.lerp(m.left,m.reach).add(-3.1,-.9,.1); }
 
     private static BenchWork active(Player player) {
         BenchWork w=workers.get(player.getUUID());
@@ -164,7 +199,7 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
     @SubscribeEvent
     public static void hand(RenderHandEvent e) {
         var p=Minecraft.getInstance().player;
-        if(p!=null && (hideItem(p,e.getHand()==InteractionHand.MAIN_HAND) || (FirstPersonAPI.isEnabled() && active(p)!=null)
+        if(p!=null && (hideItem(p,e.getHand()==InteractionHand.MAIN_HAND) || active(p)!=null
             || (p.isUsingItem() && p.getUseItem().getItem() instanceof Novelty && e.getHand()==p.getUsedItemHand())))
             e.setCanceled(true);
     }
@@ -176,7 +211,7 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
         HandTool tool=held(player);
         if(w==null && !stick && tool==null) return;
         var camera=Minecraft.getInstance().gameRenderer.getMainCamera();
-        if(player==camera.getEntity() && !camera.isDetached() && !FirstPersonAPI.isRenderingPlayer()) return;
+        if(player==camera.getEntity() && !camera.isDetached() && !FirstPerson.body()) return;
         if(stick) {
             boolean main=player.getUsedItemHand()==net.minecraft.world.InteractionHand.MAIN_HAND;
             boolean right=holdingSpark(player,net.minecraft.world.entity.HumanoidArm.RIGHT);
@@ -191,9 +226,7 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
             var motion=motion(player,progress,partial);
             var local=new Matrix4f(pose.last().pose()).invert().mul(frame(player,tool.tool,partial));
             boolean mirror=player.getMainArm()==HumanoidArm.LEFT;
-            Vec3 left=motion.hold.lerp(motion.left,motion.reach);
-            // Place the grip just outside the rim so the near wrist leaves the work visible.
-            left=left.add(-3.1,-.9,.1);
+            Vec3 left=grip(motion);
             if(mirror) {
                 aim(model.rightArm,model.rightSleeve,local,left,1,-1);
                 aim(model.leftArm,model.leftSleeve,local,motion.right,(float)motion.reach,1);
@@ -205,10 +238,7 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
         }
         BenchMotion m=new BenchMotion(w,partial);
         // Invert the live render transform so FPM's body offset, crouching and yaw are included.
-        Matrix4f local=new Matrix4f(pose.last().pose()).invert();
-        Vec3 origin=Vec3.atBottomCenterOf(w.getBlockPos()).subtract(camera.getPosition());
-        local.translate((float)origin.x,(float)origin.y,(float)origin.z)
-             .rotateY((float)atan2(-w.right.getStepZ(),w.right.getStepX())).scale(.0625f);
+        Matrix4f local=bench(w,camera.getPosition(),new Matrix4f(pose.last().pose()).invert());
         aim(model.leftArm,model.leftSleeve,local,m.left,(float)m.reach,1);
         aim(model.rightArm,model.rightSleeve,local,m.right,(float)m.reach,-1);
     }
@@ -342,7 +372,7 @@ public final class BenchScene implements BlockEntityRenderer<BenchWork> {
             scene.end();
         } finally { RenderSystem.enableCull(); }
         var self=mc.player;
-        if(mc.getCameraEntity()==self && !e.getCamera().isDetached() && !FirstPersonAPI.isEnabled() && !mc.options.hideGui
+        if(mc.getCameraEntity()==self && !e.getCamera().isDetached() && !FirstPerson.enabled() && !mc.options.hideGui
                 && Sparkler.lit(self)!=null) arm(self,camera,partial);
     }
 

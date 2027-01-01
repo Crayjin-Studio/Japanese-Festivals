@@ -302,7 +302,8 @@ public class Showcase {
         if(System.getProperty("festival.bank")!=null && t>40) { bank(mc,t-40);return; }
         if(Boolean.getBoolean("festival.finale") && t>40) { finale(mc,t-40);return; }
         if(t==20) {
-            mc.options.hideGui=true;
+            // Without First-person Model the own arms belong to the picture, and they hide with the rest.
+            mc.options.hideGui=FirstPerson.enabled();
             for(String command:new String[]{"time set noon","weather clear","gamemode survival @p","tp @p 2.3 -60 74.5 157 15",
                     "fill -3 -61 68 3 -61 76 minecraft:spruce_planks","fill -1 -60 71 2 -60 71 minecraft:stripped_oak_log","setblock 0 -60 71 japanese_festivals:firework_bench",
                     "fill -5 -61 66 5 -61 72 minecraft:spruce_planks",
@@ -372,10 +373,12 @@ public class Showcase {
             case 624 -> "finished";
             default -> null;
         };
+        if(t<660) { mc.gui.getChat().clearMessages(true);mc.getToasts().clear(); }
         if(shot!=null) Screenshot.grab(mc.gameDirectory,"bench-"+shot+".png",mc.getMainRenderTarget(),System.out::println);
         if(Boolean.getBoolean("festival.workshop") && t>=52 && t<646 && t%5==0)
             Screenshot.grab(mc.gameDirectory,"work-%03d.png".formatted(t),mc.getMainRenderTarget(),System.out::println);
         if(t<660) return;
+        if(t==660) mc.options.hideGui=true;
         int showTick=t-548;
         if(showTick==112) {
             mc.getSingleplayerServer().execute(()->{
