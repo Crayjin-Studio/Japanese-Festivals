@@ -160,7 +160,8 @@ final class ShowcaseWorld {
                 server.execute(()->{
                 var l=server.overworld();var site=Festivities.site(goal);
                 System.out.println("World test site "+site);
-                hold(l,new Grounds.Frame(site.middle(),site.front()),Grounds.LEFT-20,Grounds.RIGHT+20,Grounds.FRONT-20,130);
+                hold(l,new Grounds.Frame(site.middle(),site.front()),-120,120,-260,130);
+                village(l,site);
                 hold(l,site.frame(),-Grounds.WIDE-20,Grounds.WIDE+20,-Grounds.DEEP-20,Grounds.DEEP+20);
             }); }
             if(!made) {
@@ -175,19 +176,20 @@ final class ShowcaseWorld {
         if(!kind.equals("far")) {
             int pace=kind.equals("venue")?90:50,i=(n-470)/pace,at=(n-470)%pace;
             if(n<470) return;
-            double[][] eyes=kind.equals("village")?new double[][]{{-34,26,-34},{34,26,34},{-34,22,34},{18,8,-16},{-16,7,12}}:new double[][]{{-120,75,-120},{120,75,120},{0,210,.5},{0,5,0},{0,5,0},{0,5,0},{0,5,0},{0,5,0},{0,5,0},{0,5,0},{0,5,0},{0,5,0},{0,5,0}};
+            double[][] eyes=kind.equals("village")?new double[][]{{-34,26,-34},{34,26,34},{-34,22,34},{18,8,-16},{-16,7,12}}:new double[][]{{-120,75,-120},{120,75,120},{0,210,.5},{0,5,0},{0,5,0},{0,5,0},{0,5,0},{0,5,0},{0,5,0},{0,5,0},{0,5,0},{0,5,0},{0,5,0},{0,5,0},{0,5,0},{0,5,0}};
             if(i>=eyes.length) { mc.stop();return; }
             var site=kind.equals("venue")?Festivities.site(goal):null;
             if(at==0 && site!=null && i>2) {
                 // Walk through both grounds: eye and target in the frame of the ground.
-                int[][] tour={{0,6,-92,0,2,-55},{-40,3,-53,20,2,-53},{0,9,-40,8,0,-20},{-30,14,-2,-56,4,22},{30,4,22,30,14,90},{20,12,3,20,8,300},{60,30,80,20,0,10},
+                int[][] tour={{0,5,-96,0,2,-55},{1,3,-60,0,2,-20},{-60,40,-230,0,0,-100},{70,34,-110,0,0,-170},{20,9,-5,-10,4,90},{20,12,3,20,8,300},{60,40,80,0,0,0},{0,7,-130,0,0,-80},{999,8,0,0,0,0},{-30,60,-60,0,0,-140},
                     {-60,24,-34,0,0,0},{50,14,-28,0,0,0},{-30,4,-9,-10,1,3}};
-                int[] v=tour[i-3];
-                var f=i<10?new Grounds.Frame(goal,site.front()):site.frame();
+                int[] v=tour[i-3].clone();
+                if(v[0]==999 && town!=null) { look(mc,town.getX()+14,mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING,town.getX()+14,town.getZ()+14)+7,town.getZ()+14,town);return; }
+                var f=i<13?new Grounds.Frame(goal,site.front()):site.frame();
                 var eye=f.at(v[0],v[1],v[2]);
                 look(mc,eye.getX()+.5,eye.getY(),eye.getZ()+.5,f.at(v[3],v[4],v[5]));
             } else if(at==0) look(mc,goal.getX()+eyes[i][0],goal.getY()+eyes[i][1],goal.getZ()+eyes[i][2],goal);
-            if(at==pace-4) shoot(mc,""+i);
+            if(at==pace-4) { shoot(mc,"%02d".formatted(i));System.out.println("World test picture "+i+" fps "+mc.getFps()); }
             return;
         }
         if(n==1) {
@@ -208,6 +210,9 @@ final class ShowcaseWorld {
         for(boolean launch:new boolean[]{false,true}) {
             var f=launch?site.frame():new Grounds.Frame(site.middle(),site.front());
             int left=launch?-Grounds.WIDE:Grounds.LEFT,front=launch?-Grounds.DEEP:Grounds.FRONT,back=launch?Grounds.DEEP:Grounds.BACK,m=Venue.Site.MARGIN-1;
+            // What belongs there does not count.
+            var plan=new HashSet<BlockPos>();
+            for(var start:l.structureManager().startsForStructure(new net.minecraft.world.level.ChunkPos(f.origin()),x->x instanceof Venue)) for(var piece:start.getPieces()) if(piece instanceof Venue.Site x && x.launch==launch) plan.addAll(x.plan().blocks.keySet());
             int wood=0,leaves=0,fluid=0,boulders=0,steep=0,worst=0,holes=0;
             for(int u=left-m;u<=-left+m;u++) {
                 int last=-999;
@@ -215,6 +220,7 @@ final class ShowcaseWorld {
                     var p=f.at(u,0,v);
                     int top=999;
                     for(int y=30;y>=-12;y--) {
+                        if(plan.contains(p.above(y))) { if(y==-1) top=-1;continue; }
                         var s=l.getBlockState(p.above(y));
                         boolean flat=u>=left && u<=-left && v>=front && v<=back;
                         if(!flat && s.is(net.minecraft.tags.BlockTags.LOGS)) { if(wood++==0) System.out.println("World test log at "+p.above(y)+" "+u+" "+v); }
@@ -230,6 +236,24 @@ final class ShowcaseWorld {
             }
             System.out.println("World test scan "+(launch?"launch":"venue")+" wood "+wood+" leaves "+leaves+" fluid "+fluid+" boulders "+boulders+" holes "+holes+" steep "+steep+" worst "+worst);
         }
+    }
+    private static BlockPos town;
+    /** The village beside the ground: how large it became, and whether the road leads there. */
+    private static void village(net.minecraft.server.level.ServerLevel l,Festivities.Site site) {
+        var set=l.registryAccess().registryOrThrow(Registries.STRUCTURE_SET).get(Venue.SET);
+        var spots=(Spots)set.placement();
+        var state=l.getChunkSource().getGeneratorState();
+        int cx=Math.floorDiv(goal.getX()>>4,spots.spacing()),cz=Math.floorDiv(goal.getZ()>>4,spots.spacing());
+        var lay=spots.lay(state,cx,cz);
+        var at=spots.village(l.getChunkSource().randomState(),l.getChunkSource().getGenerator().getBiomeSource(),l.getSeed(),lay);
+        long a=System.nanoTime();
+        for(var e:l.getChunk(at.getX()>>4,at.getZ()>>4,net.minecraft.world.level.chunk.status.ChunkStatus.STRUCTURE_STARTS).getAllStarts().entrySet()) if(e.getKey() instanceof Hamlet && e.getValue().isValid()) {
+            var start=e.getValue();
+            long houses=start.getPieces().stream().filter(p->{ var b=p.getBoundingBox();return p instanceof net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece q && q.getElement().getProjection()==net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool.Projection.RIGID && Math.min(b.getXSpan(),b.getZSpan())>4 && b.getYSpan()>3; }).count();
+            System.out.println("World test town pieces "+start.getPieces().size()+" houses "+houses+" box "+start.getBoundingBox()+" first "+start.getPieces().getFirst());
+            town=start.getPieces().getFirst().getBoundingBox().getCenter();
+        }
+        System.out.println("World test town at "+at+" from "+site.middle()+" ms "+(System.nanoTime()-a)/1000000);
     }
     private static volatile boolean made;
     private static final Set<Long> chunks=java.util.concurrent.ConcurrentHashMap.newKeySet();

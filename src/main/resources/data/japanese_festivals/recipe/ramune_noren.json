@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "japanese_festivals:plain_noren"
+    },
+    {
+      "item": "japanese_festivals:plain_noren"
+    },
+    {
+      "item": "japanese_festivals:plain_noren"
+    },
+    {
+      "item": "japanese_festivals:plain_noren"
+    },
+    {
+      "item": "japanese_festivals:plain_noren"
+    },
+    {
+      "item": "minecraft:cyan_dye"
+    },
+    {
+      "item": "minecraft:paper"
+    }
+  ],
+  "result": {
+    "id": "japanese_festivals:ramune_noren",
+    "count": 5
+  }
+}

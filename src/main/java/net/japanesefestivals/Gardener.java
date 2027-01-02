@@ -68,7 +68,7 @@ final class Gardener {
         if(off==0) {
             // Trees and hills go, from the top down so that nothing is left hanging.
             for(int y=Math.max(l.getHeight(Heightmap.Types.WORLD_SURFACE,x,z),ground+6);y>=ground;y--) if(!l.isEmptyBlock(p.set(x,y,z))) set(x,y,z,Blocks.AIR.defaultBlockState());
-            set(x,ground-1,z,site.launch?Grounds.bare(dice(x,z)):Grounds.floor(across(x,z),deep(x,z),dice(x,z)));
+            set(x,ground-1,z,site.launch?Grounds.bare(dice(x,z)):site.plan().floor(across(x,z),deep(x,z),dice(x,z)));
             fill(x,ground-2,z);
         } else {
             // What stands there goes with the first look at it. The crowns of trees farther out are left to the second pass.
@@ -86,19 +86,36 @@ final class Gardener {
             set(x,y,z,Blocks.DIRT.defaultBlockState());
         }
     }
+    private final Map<Integer,Integer> land=new HashMap<>();
+    /** Height of the way to the gate, from the land as it was before anything grew there. */
+    private double way(int deep) {
+        double sum=0;
+        for(int v=deep-4;v<=deep+4;v+=2) sum+=land.computeIfAbsent(v&~1,k->{
+            var q=new Grounds.Frame(site.middle,site.front).at(0,0,k);
+            var level=((ServerLevelAccessor)l).getLevel();
+            return level.getChunkSource().getGenerator().getFirstFreeHeight(q.getX(),q.getZ(),Heightmap.Types.WORLD_SURFACE_WG,level,level.getChunkSource().randomState());
+        });
+        double f=Mth.clamp((Grounds.FRONT-deep)/(Venue.Site.MARGIN+1.),0,1);
+        return Mth.lerp(f*f*(3-2*f),ground,sum/5);
+    }
     private void slope(int x,int z,int off) {
         int natural=surface(x,z);
         // Wavy contours, so that nobody sees the rectangle behind them
         double wave=2.4*Math.sin(x*.19+1.7*Math.sin(z*.083))+2.4*Math.sin(z*.17+1.9*Math.sin(x*.071))+1.2*Math.sin((x+z)*.41);
         double f=Mth.clamp((off+wave*Math.min(1,Math.min(off/6.,(Venue.Site.MARGIN+1-off)/6.)))/(Venue.Site.MARGIN+1),0,1);
         int want=(int)Math.round(Mth.lerp(f*f*(3-2*f),ground,Mth.clamp(natural,ground-24,ground+24)));
+        // The way that comes from the village is level across and has soft shoulders.
+        double side=site.fresh && deep(x,z)<Grounds.FRONT?Math.abs(across(x,z))-2.7-.3*wave/3:9;
+        boolean road=side<=0;
+        if(side<4) want=(int)Math.round(Mth.lerp(Math.max(side,0)/4,way(deep(x,z)),want));
         var skin=skin(x,natural,z);
         for(int y=Math.max(l.getHeight(Heightmap.Types.WORLD_SURFACE,x,z),want);y>=want;y--) {
             var s=l.getBlockState(p.set(x,y,z));
             // Grass and flowers may stay where nothing else changes.
-            if(!s.isAir() && !wood(s) && !leaf(s) && (natural!=want || !s.getFluidState().isEmpty() || s.blocksMotion())) set(x,y,z,Blocks.AIR.defaultBlockState());
+            if(!s.isAir() && !wood(s) && !leaf(s) && (road || natural!=want || !s.getFluidState().isEmpty() || s.blocksMotion())) set(x,y,z,Blocks.AIR.defaultBlockState());
         }
-        if(natural==want) { heal(x,want-1,z,skin);return; }
+        if(natural==want && !road) { heal(x,want-1,z,skin);return; }
+        if(road) skin=(dice(x,z).nextInt(6)==0?Blocks.COARSE_DIRT:Blocks.DIRT_PATH).defaultBlockState();
         set(x,want-1,z,skin);
         fill(x,want-2,z);
     }
@@ -131,17 +148,23 @@ final class Gardener {
             int off=off(x,z);
             if(off==0) {
                 for(int y=Math.max(l.getHeight(Heightmap.Types.WORLD_SURFACE,x,z),ground);y>=ground;y--) if(!l.isEmptyBlock(p.set(x,y,z)) && !plan.containsKey(p)) set(x,y,z,Blocks.AIR.defaultBlockState());
+                // A pond of the grounds goes down to its own bed.
+                int firm=ground-1;
+                while(plan.containsKey(p.set(x,firm,z)) && !plan.get(p).isCollisionShapeFullBlock(l,p)) firm--;
+                if(firm<ground-1) { fill(x,firm-1,z);continue; }
                 var floor=l.getBlockState(p.set(x,ground-1,z));
                 if(!floor.isCollisionShapeFullBlock(l,p) && !floor.is(Blocks.DIRT_PATH) || floor.is(BlockTags.BASE_STONE_OVERWORLD) || !floor.getFluidState().isEmpty())
                     set(x,ground-1,z,site.launch?Grounds.bare(dice(x,z)):Blocks.GRASS_BLOCK.defaultBlockState());
                 fill(x,ground-2,z);
             }
         }
+        if(l instanceof ServerLevel world) for(var start:world.structureManager().startsForStructure(chunk,s->s instanceof Hamlet))
+            for(var piece:start.getPieces()) if(!(piece instanceof Hamlet.Road) && piece.getBoundingBox().intersects(x0,z0,x0+SIDE,z0+SIDE)) homes.add(piece.getBoundingBox());
         ponds(chunk);
         trees(chunk);
         for(int x=chunk.getMinBlockX();x<=chunk.getMaxBlockX();x++) for(int z=chunk.getMinBlockZ();z<=chunk.getMaxBlockZ();z++) {
             int off=off(x,z);
-            if(off==0 || off>Venue.Site.MARGIN+8 && !bare(x,z)) continue;
+            if(off==0 || off>Venue.Site.MARGIN+8 && !bare(x,z) || housed(x,z)) continue;
             // Boulders, and grass or snow that lost the ground below it
             int y=l.getHeight(Heightmap.Types.WORLD_SURFACE,x,z)+1,floor=surface(x,z);
             for(;y>=floor;y--) if(boulder(l.getBlockState(p.set(x,y,z)))) set(x,y,z,Blocks.AIR.defaultBlockState());
@@ -154,11 +177,11 @@ final class Gardener {
     private void ponds(ChunkPos chunk) {
         var seen=new BitSet(SIDE*SIDE*(high-low+1));
         for(int x=chunk.getMinBlockX();x<=chunk.getMaxBlockX();x++) for(int z=chunk.getMinBlockZ();z<=chunk.getMaxBlockZ();z++) {
-            if(off(x,z)>Venue.Site.MARGIN+8 && !bare(x,z)) continue;
+            if(off(x,z)>Venue.Site.MARGIN+8 && !bare(x,z) || housed(x,z)) continue;
             int top=l.getHeight(Heightmap.Types.WORLD_SURFACE,x,z);
             for(int y=Math.min(top,high);y>Math.max(low,top-8);y--) {
                 var fluid=l.getFluidState(p.set(x,y,z));
-                if(fluid.isEmpty() || seen.get(index(x,y,z))) continue;
+                if(fluid.isEmpty() || seen.get(index(x,y,z)) || mine(p)) continue;
                 var pool=new ArrayList<BlockPos>(List.of(p.immutable()));
                 seen.set(index(x,y,z));
                 boolean lava=fluid.is(FluidTags.LAVA),wide=false;
@@ -233,5 +256,11 @@ final class Gardener {
                 if(l.getBlockState(around.move(Direction.UP)).is(Blocks.SNOW)) l.setBlock(around,Blocks.AIR.defaultBlockState(),Block.UPDATE_CLIENTS);
             }
     }
-    private boolean mine(BlockPos at) { return off(at.getX(),at.getZ())==0 && site.plan().blocks.containsKey(at); }
+    private boolean mine(BlockPos at) { return off(at.getX(),at.getZ())==0 && site.plan().blocks.containsKey(at) || housed(at.getX(),at.getZ()); }
+    /** Houses and streets of the village next door are none of our business. */
+    private final List<net.minecraft.world.level.levelgen.structure.BoundingBox> homes=new ArrayList<>();
+    private boolean housed(int x,int z) {
+        for(var box:homes) if(x>=box.minX() && x<=box.maxX() && z>=box.minZ() && z<=box.maxZ()) return true;
+        return false;
+    }
 }

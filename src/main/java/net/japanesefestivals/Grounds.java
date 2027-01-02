@@ -15,10 +15,15 @@ import net.minecraft.world.phys.Vec3;
 import static net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING;
 
 /** Plans of stalls, the drum tower and the launch ground. A plan knows nothing of the world, so villages and world generation share it. */
-final class Grounds {
+class Grounds {
     record Post(String job,Vec3 at,Direction face,BlockPos anchor) {}
     final Map<BlockPos,BlockState> blocks=new LinkedHashMap<>();
     final List<Post> people=new ArrayList<>();
+    final List<Guest.Visit> guests=new ArrayList<>();
+    /** Goldfish in the water of the grounds. */
+    final List<BlockPos> fish=new ArrayList<>();
+    /** What the level ground is covered with, if the plan says anything about it. */
+    BlockState floor(int x,int z,RandomSource r) { return Blocks.GRASS_BLOCK.defaultBlockState(); }
 
     /**
      * Coordinates of something with a front: z runs from the front to the back and x to the left of someone who looks at it.
@@ -30,13 +35,20 @@ final class Grounds {
             return switch(local) { case SOUTH -> front.getOpposite();case EAST -> front.getClockWise();case WEST -> front.getCounterClockWise();default -> front; };
         }
         Frame turned(int x,int y,int z,Direction local) { return new Frame(at(x,y,z),side(local)); }
+        /** Anywhere between the cells, counted from the middle of the floor of the first one. */
+        Vec3 spot(double x,double y,double z) {
+            var left=front.getClockWise();
+            return Vec3.atBottomCenterOf(origin).add(x*left.getStepX()-z*front.getStepX(),y,x*left.getStepZ()-z*front.getStepZ());
+        }
         Vec3 foot(int x,int y,int z) { return Vec3.atBottomCenterOf(at(x,y,z)); }
     }
-    /** Stalls that can turn up. The first five cook. */
+    /** Stalls that can turn up. The first five cook. What follows a colon in the trade is all that they sell. */
     enum Stall {
         SHAVED_ICE("shaved_ice_seller","shaved_ice","blue"), TAKOYAKI("takoyaki_cook","takoyaki","red"), YAKISOBA("yakisoba_cook","yakisoba","yellow"),
         IKAYAKI("squid_griller","ikayaki","blue"), KARAAGE("karaage_cook","karaage","yellow"),
-        GOLDFISH("goldfish_keeper","goldfish","red"), SHOOTING("shooting_keeper","shooting","green"), MASKS("shooting_keeper","masks","red");
+        GOLDFISH("goldfish_keeper","goldfish","red"), SHOOTING("shooting_keeper","shooting","green"), MASKS("shooting_keeper","masks","red"),
+        CANDY_APPLE("shaved_ice_seller:candy_apple","candy_apple","red"), COTTON_CANDY("shaved_ice_seller:cotton_candy","cotton_candy","white"),
+        FRANKFURTER("squid_griller:frankfurter","frankfurter","yellow"), DANGO("takoyaki_cook:dango","dango","green"), RAMUNE("shaved_ice_seller:ramune","ramune","blue");
         final String job,word,cloth;
         Stall(String job,String word,String cloth) { this.job=job;this.word=word;this.cloth=cloth; }
         boolean kitchen() { return ordinal()<5; }
@@ -45,62 +57,87 @@ final class Grounds {
         int depth() { return this==SHOOTING?4:3; }
     }
 
-    private static BlockState state(String name,Direction facing) {
+    static BlockState state(String name,Direction facing) {
         var s=Fair.block(name).defaultBlockState();
         return s.hasProperty(FACING)?s.setValue(FACING,facing):s;
     }
     void put(BlockPos p,BlockState s) { blocks.put(p.immutable(),s); }
-    private void put(Frame f,int x,int y,int z,String name) { put(f.at(x,y,z),state(name,f.front)); }
-    private void put(Frame f,int x,int y,int z,String name,Direction local) { put(f.at(x,y,z),state(name,f.side(local))); }
+    void put(Frame f,int x,int y,int z,String name) { put(f.at(x,y,z),state(name,f.front)); }
+    void put(Frame f,int x,int y,int z,String name,Direction local) { put(f.at(x,y,z),state(name,f.side(local))); }
 
-    /** Striped roof on four posts with the word on the front. Covers x -2..2 and z -1..depth-1. */
-    private void tent(Frame f,String cloth,String word,int depth) {
+    /** Striped roof on four posts with the word on the front. Covers x -2..2 and z -1..depth-1. Bulbs light the counter below its edge. */
+    void tent(Frame f,String cloth,String word,int depth) {
         for(int x=-2;x<=2;x++) for(int z=0;z<depth;z++) {
             boolean post=Math.abs(x)==2 && (z==0 || z==depth-1);
-            put(f.at(x,2,z),state(cloth+"_canopy",f.front).setValue(Decor.Canopy.TIER,Math.min(2,depth-1-z)).setValue(Decor.Canopy.POST,post));
+            put(f.at(x,2,z),state(cloth+"_canopy",f.front).setValue(Decor.Canopy.TIER,Math.min(2,depth-1-z)).setValue(Decor.Canopy.POST,post)
+                .setValue(Decor.Canopy.LEFT,x==2).setValue(Decor.Canopy.RIGHT,x==-2).setValue(Decor.Canopy.BULB,z==0));
             if(post) for(int y=0;y<2;y++) put(f,x,y,z,"stall_post");
         }
         for(int x=-2;x<=2;x++) put(f.at(x,2,-1),state(word+"_noren",f.front).setValue(Decor.Noren.PART,2-x));
-        for(int x=-2;x<=2;x+=4) put(f,x,1,-1,x<0?"red_festival_lantern":"white_festival_lantern");
     }
 
+    private static final String[] DYES={"red","blue","yellow","green","wooden"};
     void stall(Frame f,Stall kind,RandomSource r) {
-        tent(f,kind.cloth,kind.word,kind.depth());
-        String counter=kind.ordinal()%2==0?"red_stall_counter":"blue_stall_counter";
+        int depth=kind.depth();
+        tent(f,r.nextInt(4)==0?Fair.STRIPES.get(r.nextInt(Fair.STRIPES.size())):kind.cloth,kind.word,depth);
+        if(r.nextInt(3)>0) for(int x=-2;x<=2;x+=4) put(f,x,1,-1,(x<0?"red":r.nextBoolean()?"white":"yellow")+"_festival_lantern");
+        String counter=DYES[r.nextInt(DYES.length)]+"_stall_counter";
         switch(kind) {
             case GOLDFISH -> {
                 for(int x=-1;x<=1;x++) for(int z=0;z<2;z++) put(f.at(x,0,z),Fair.block("goldfish_tank").defaultBlockState());
+                put(f,2,0,1,"folding_table",Direction.EAST);
+                put(f.at(2,1,1),Fair.block("goldfish_bowl").defaultBlockState());
                 people.add(new Post(kind.job,f.foot(0,0,2),f.front,f.at(0,0,0)));
-                put(f,2,0,1,"cooler_box",Direction.EAST);
+                guests(f,-1.6,.55f,0,r);
+                return;
             }
             case SHOOTING -> {
-                for(int x=-1;x<=1;x++) { put(f,x,0,0,counter);put(f,x,0,3,"prize_shelf");put(f,x,0,4,"red_white_curtain");put(f,x,1,4,"red_white_curtain"); }
+                for(int x=-1;x<=1;x++) { put(f,x,0,0,counter);put(f,x,0,3,"prize_shelf");for(int y=0;y<2;y++) put(f,x,y,4,"red_white_curtain"); }
                 people.add(new Post(kind.job,f.foot(-2,0,1),f.side(Direction.EAST),f.at(-1,0,3)));
+                guests(f,-1.4,.5f,.1f,r);
+                return;
             }
             case MASKS -> {
                 for(int x=-1;x<=1;x++) put(f,x,0,0,counter);
-                put(f,-1,0,2,"mask_rack");put(f,-1,1,2,"mask_rack");put(f,1,0,2,"mask_rack");put(f,1,1,2,"mask_rack");
+                for(int x=-1;x<=1;x+=2) for(int y=0;y<2;y++) put(f,x,y,2,"mask_rack");
                 put(f,-1,1,0,"pinwheel_rack");
-                people.add(new Post(kind.job,f.foot(0,0,1),f.front,f.at(-1,0,2)));
+            }
+            case CANDY_APPLE -> { for(int x=-1;x<=1;x++) { put(f,x,0,0,counter);put(f,x,1,0,x==0?"candy_apple":"candy_apple_stand"); } }
+            case COTTON_CANDY -> { for(int x=-1;x<=1;x++) put(f,x,0,0,counter);put(f,-1,1,0,"cotton_candy_rack");put(f,1,1,0,r.nextBoolean()?"cotton_candy":"cotton_candy_rack"); }
+            case RAMUNE -> { for(int x=-1;x<=1;x+=2) put(f,x,0,0,"ramune_tub");put(f,0,0,0,counter);put(f,0,1,0,"ramune");put(f,1,0,2,"drink_crates"); }
+            case FRANKFURTER,DANGO -> {
+                for(int x=-1;x<=1;x++) put(f,x,0,0,counter);
+                for(int x=-1;x<=1;x+=2) put(f,x,1,0,kind==Stall.DANGO?"mitarashi_dango":"frankfurter");
             }
             default -> {
                 put(f,1,0,0,counter);put(f,-1,0,0,counter);
                 boolean wide=appliance(f,kind);
-                String extra=switch(kind) { case SHAVED_ICE -> "cotton_candy_rack";case TAKOYAKI -> "candy_apple_stand";default -> "ramune"; };
                 // A sample of what the stall cooks. Beside a wide griddle one counter is left for it, and the rest goes on a table at the side.
                 put(f,wide?1:-1,1,0,kind==Stall.SHAVED_ICE?List.of("shaved_ice_strawberry","shaved_ice_melon","shaved_ice_lemon","shaved_ice_blue").get(r.nextInt(4)):kind.word);
                 if(wide) put(f,1,0,1,counter);
-                put(f,1,1,wide?1:0,extra);
-                if(kind!=Stall.SHAVED_ICE) put(f,2,0,1,"gas_cylinder",Direction.EAST);
-                else put(f,-3,1,0,"ice_flag",Direction.NORTH);
-                put(f,-2,0,1,r.nextBoolean()?"cooler_box":"ramune_tub",Direction.WEST);
-                people.add(new Post(kind.job,f.foot(0,0,1),f.front,f.at(0,0,0)));
+                put(f,1,1,wide?1:0,r.nextBoolean()?"ramune":kind==Stall.SHAVED_ICE?"cotton_candy":"frankfurter");
+                if(kind==Stall.SHAVED_ICE) put(f,-3,1,0,"ice_flag",Direction.NORTH);
             }
         }
-        put(f,-1,0,kind.depth(),"red_white_curtain");put(f,0,0,kind.depth(),"red_white_curtain");put(f,1,0,kind.depth(),"red_white_curtain");
+        people.add(new Post(kind.job,f.foot(0,0,1),f.front,f.at(kind==Stall.RAMUNE?1:-1,0,kind==Stall.MASKS?2:0)));
+        // Every keeper has other things standing about.
+        boolean fire=kind==Stall.FRANKFURTER || kind==Stall.DANGO || kind.kitchen() && kind!=Stall.SHAVED_ICE;
+        put(f,2,0,1,fire?"gas_cylinder":r.nextBoolean()?"drink_crates":"cooler_box",Direction.EAST);
+        put(f,-2,0,1,r.nextInt(3)==0?"drink_crates":r.nextBoolean()?"cooler_box":"ramune_tub",Direction.WEST);
+        if(r.nextInt(5)<2) put(f,3,0,0,"menu_board");
+        if(r.nextInt(5)==0) put(f,-3,0,1,"trash_bins");
+        boolean low=r.nextInt(3)>0;
+        for(int x=-1;x<=1;x++) for(int y=0;y<(low?1:2);y++) put(f,x,y,depth,r.nextInt(8)==0 && low?"bamboo_lattice":"red_white_curtain");
+        guests(f,-1.35,.4f,.13f,r);
+    }
+    /** Customers at the counter, and some who wait behind them. */
+    private void guests(Frame f,double z,float share,float queue,RandomSource r) {
+        float looks=f.front.getOpposite().toYRot();
+        for(int x=-1;x<=1;x++) for(int row=0;row<2;row++) if(r.nextFloat()<(row==0?share:queue))
+            guests.add(Guest.Visit.stand(f.spot(x+.3*(r.nextFloat()-.5),0,z-row*.95-.15*r.nextFloat()),looks+30*(r.nextFloat()-.5f),f.at(0,0,0)));
     }
     /** Sets the appliance of the stall behind the counter with all its blocks. True if it is two blocks wide. */
-    private boolean appliance(Frame f,Stall kind) {
+    boolean appliance(Frame f,Stall kind) {
         var s=Cuisine.busy(kind.cooker()).setValue(FACING,f.front);
         put(f.at(0,0,0),s);
         if(!(s.getBlock().getStateDefinition().getProperty("part") instanceof IntegerProperty part)) return false;
@@ -148,7 +185,6 @@ final class Grounds {
 
     /** The visitors' ground, seen from its entrance at the front. */
     static final int LEFT=-80,RIGHT=80,FRONT=-70,BACK=60;
-    static final int STALLS=48;
     /** The launch site lies this far behind the middle of the visitors' ground. Whatever is between them stays as it is. */
     static final int AWAY=300;
     /** Half the size of the launch site. It is wider than the visitors' ground. Those of version 0.8.1 were half as wide. */
@@ -160,143 +196,20 @@ final class Grounds {
     /** Places of the fan stands, from left to right. */
     static int[] fans(int wide) { return java.util.stream.IntStream.rangeClosed(-6,6).filter(i->wide!=NARROW || i!=0 && Math.abs(i)<4).map(i->i*(wide==NARROW?8:12)).toArray(); }
     static final int FAN_Z=-10;
-    /** Middle of the dance ground. */
-    private static final int DANCE_X=-56,DANCE_Z=22;
-    /** Streets of stalls, from one side to the other. */
-    private static final int[] STREETS={-58,-35};
-
-    /** What the ground is made of. */
-    static BlockState floor(int x,int z,RandomSource r) {
-        boolean path=Math.abs(x)<=4 && z<-4 || z>=-9 && z<=-3 && Math.abs(x)<=78 || Math.abs(x)<=1 && z>=-3 && z<=57;
-        for(int street:STREETS) path|=z>=street && z<=street+10 && Math.abs(x)<=74;
-        double ring=Math.hypot(x-DANCE_X,z-DANCE_Z);
-        path|=ring>=8.5 && ring<13.5;
-        if(path) return (r.nextInt(6)==0?Blocks.COARSE_DIRT:Blocks.DIRT_PATH).defaultBlockState();
-        return (ring<8.5 && r.nextInt(3)==0?Blocks.COARSE_DIRT:Blocks.GRASS_BLOCK).defaultBlockState();
-    }
     static BlockState bare(RandomSource r) { return (r.nextInt(3)==0?Blocks.COARSE_DIRT:r.nextInt(3)==0?Blocks.PACKED_MUD:Blocks.GRAVEL).defaultBlockState(); }
 
-    private void pole(Frame f,int x,int z,int high,String post,String top) {
+    void pole(Frame f,int x,int z,int high,String post,String top) {
         for(int y=0;y<high;y++) put(f,x,y,z,post);
         put(f,x,high,z,top,Direction.NORTH);
     }
     /** Lanterns on a wire between two poles, along x. */
-    private void wire(Frame f,int from,int to,int z) {
+    void wire(Frame f,int from,int to,int z) {
         for(int x=from+1;x<to;x++) put(f,x,4,z,"lantern_string");
         for(int x=from;x<=to;x+=to-from) pole(f,x,z,4,"yagura_post","lantern_pole");
     }
-    private void cross(Frame f,int x,int from,int to) {
+    void cross(Frame f,int x,int from,int to) {
         for(int z=from+1;z<to;z++) put(f,x,4,z,"lantern_string",Direction.EAST);
         for(int z=from;z<=to;z+=to-from) pole(f,x,z,4,"yagura_post","lantern_pole");
-    }
-
-    void venue(Frame f,RandomSource r) {
-        // Two streets with stalls on both sides. The lots without a stall are places to rest.
-        var lots=new ArrayList<int[]>();
-        for(int street:STREETS) for(int side=0;side<2;side++) for(int i=0;i<9;i++) for(int half=-1;half<=1;half+=2) lots.add(new int[]{half*(9+7*i),side==0?street+11:street-1,side});
-        Collections.shuffle(lots,new Random(r.nextLong()));
-        var kinds=new ArrayList<>(List.of(Stall.values()));
-        for(int i=0;i<lots.size();i++) {
-            int x=lots.get(i)[0],z=lots.get(i)[1];
-            var face=lots.get(i)[2]==0?Direction.NORTH:Direction.SOUTH;
-            if(i%8==0) Collections.shuffle(kinds,new Random(r.nextLong()));
-            if(i<STALLS) stall(f.turned(x,0,z,face),kinds.get(i%8),r);
-            else if(i%3!=0) {
-                put(f,x-1,0,z,"festival_bench",face);put(f,x,0,z,"festival_bench",face);put(f,x+2,0,z,"trash_bins",face);
-                nobori(f,x-2,z,"festival");
-            } else {
-                tent(f.turned(x,0,z,face),"white","plain",3);
-                int back=face==Direction.NORTH?1:-1;
-                for(int k=-1;k<=1;k++) put(f,x+k,0,z+back,"festival_bench",face);
-            }
-        }
-        for(int street:STREETS) for(int x=-72;x<=72;x+=12) if(x!=0) cross(f,x,street,street+10);
-
-        // Entrance: a gate over the way in, with flags on both sides of it
-        for(int side=-1;side<=1;side+=2) {
-            for(int x=6;x<=7;x++) for(int y=0;y<7;y++) put(f,side*x,y,-68,"yagura_post");
-            for(int y=0;y<5;y++) put(f,side*7,y,-67,"red_white_curtain");
-            put(f,side*5,5,-68,"red_festival_lantern");put(f,side*3,5,-68,"white_festival_lantern");put(f,side,5,-68,"red_festival_lantern");
-            for(int x=11;x<=35;x+=3) nobori(f,side*x,-69,x%2==0?"festival":"fireworks");
-            for(int z=-66;z<=-60;z+=3) nobori(f,side*6,z,"fireworks");
-        }
-        for(int x=-7;x<=7;x++) { put(f.at(x,6,-68),Blocks.DARK_OAK_PLANKS.defaultBlockState());put(f.at(x,7,-68),Blocks.DARK_OAK_SLAB.defaultBlockState()); }
-        put(f,9,0,-67,"festival_board");put(f,10,0,-67,"festival_board");
-        // The way to the seats, under lanterns
-        for(int z:new int[]{-45,-41,-22,-16,-11}) wire(f,-6,6,z);
-        // Promenade in front of the seats
-        for(int x=-72;x<72;x+=12) if(x<-12 || x>=12) wire(f,x,x+12,-10);
-
-        dance(f);
-        seats(f);
-
-        // Headquarters, first aid and tents to rest in, along the promenade
-        for(int x:new int[]{-68,-56,-44,-32,20,32,44}) {
-            tent(f.turned(x,0,-13,Direction.SOUTH),"white","plain",3);
-            for(int k=-1;k<=1;k++) put(f,x+k,0,-15,"festival_bench",Direction.SOUTH);
-            put(f,x+3,0,-14,x%8==0?"cooler_box":"trash_bins",Direction.SOUTH);
-        }
-        for(int x=58;x<=70;x+=6) tent(f.turned(x,0,-13,Direction.SOUTH),"white","headquarters",3);
-        for(int x=57;x<=71;x++) if((x-57)%6<3) put(f,x,0,-13,"wooden_stall_counter",Direction.SOUTH);
-        put(f,74,0,-15,"generator",Direction.EAST);put(f,74,0,-13,"fire_buckets");put(f,54,0,-14,"cooler_box",Direction.SOUTH);
-        // A pyrotechnician at the headquarters sells to the visitors.
-        people.add(new Post("pyrotechnician",f.foot(64,0,-14),f.side(Direction.SOUTH),f.at(64,0,-13)));
-
-        for(int[] at:new int[][]{{-77,-64},{77,-64},{-77,-41},{77,-41},{-77,-18},{77,-18},{-77,30},{-32,-1},{77,-1},{-32,56},{78,56}}) pole(f,at[0],at[1],6,"stall_post","floodlight");
-        for(int[] at:new int[][]{{-34,-41},{34,-41},{-18,-1},{38,-1},{-32,24},{78,24},{36,57}}) pole(f,at[0],at[1],5,"stall_post","loudspeaker");
-    }
-    /** The drum tower with wires of lanterns to all sides, and room to dance around it. */
-    private void dance(Frame f) {
-        var middle=f.turned(DANCE_X,0,DANCE_Z,Direction.NORTH);
-        yagura(middle,13);
-        for(int side=-1;side<=1;side+=2) {
-            for(int i=3;i<15;i++) put(middle,0,4,side*i,"lantern_string",Direction.EAST);
-            pole(middle,0,side*15,4,"yagura_post","lantern_pole");
-            for(int x=-8;x<=8;x+=16) {
-                pole(middle,x,side*14,4,"yagura_post","lantern_pole");
-                nobori(middle,x+(x<0?-1:1),side*14,"festival");
-            }
-            for(int x=-6;x<=6;x++) if(Math.abs(x)>1 && Math.abs(x)!=4) put(middle,x,0,side*17,"festival_bench",side<0?Direction.SOUTH:Direction.NORTH);
-        }
-    }
-    /** Everything looks towards the launch site: mats in front, benches behind them, and a stand with steps at the back, so that nobody blocks the view. */
-    private void seats(Frame f) {
-        for(int x=-28;x<=76;x++) {
-            boolean aisle=Math.floorMod(x,13)==0 || Math.abs(x)<=1;
-            if(aisle) continue;
-            for(int z=38;z<=54;z++) {
-                // Families spread sheets of four by three.
-                int column=Math.floorMod(x,13),row=(z-38)/4;
-                if((z-38)%4==3 || column%5==0) continue;
-                put(f,x,0,z,(Math.floorDiv(x,13)*3+column/5+row)%3==0?"straw_mat":"blue_sheet");
-            }
-            for(int z=22;z<=34;z+=2) put(f,x,0,z,"spectator_bench",Direction.SOUTH);
-        }
-        // The stand rises towards the back. Two halves with the way to the seats between them.
-        for(int half=0;half<2;half++) {
-            int left=half==0?-28:4,right=half==0?-4:76;
-            for(int x=left;x<=right;x++) {
-                boolean steps=Math.floorMod(x,13)==0 && x>left+1 && x<right-1;
-                for(int tier=0;tier<7;tier++) {
-                    int z=16-2*tier;
-                    for(int deep=0;deep<2;deep++) for(int y=0;y<=tier;y++) put(f.at(x,y,z-deep),Blocks.SPRUCE_PLANKS.defaultBlockState());
-                    if(steps) {
-                        if(tier<6) put(f.at(x,tier+1,z-1),Blocks.SPRUCE_SLAB.defaultBlockState());
-                    } else put(f,x,tier+1,z,"spectator_bench",Direction.SOUTH);
-                }
-                if(steps) put(f.at(x,0,17),Blocks.SPRUCE_SLAB.defaultBlockState());
-                // Red and white cloth hides the back of it.
-                for(int y=0;y<7;y++) put(f,x,y,2,"red_white_curtain",Direction.NORTH);
-                put(f,x,7,3,"yagura_railing",Direction.NORTH);
-            }
-            for(int tier=0;tier<7;tier++) for(int deep=0;deep<2;deep++) {
-                put(f,left,tier+1,16-2*tier-deep,"yagura_railing",Direction.WEST);
-                put(f,right,tier+1,16-2*tier-deep,"yagura_railing",Direction.EAST);
-            }
-            for(int x=left;x<=right;x+=half==0?12:18) pole(f,x,1,8,"yagura_post","lantern_pole");
-        }
-        for(int x=-30;x<=78;x++) put(f,x,0,58,Math.floorMod(x,3)==2?"traffic_cone":"barricade",Direction.NORTH);
-        for(int x=-20;x<=72;x+=23) { put(f,x,0,56,"fire_buckets");put(f,x+2,0,56,"trash_bins"); }
     }
 
     /** Mortars and batteries, with the crew and their stores at the side. The front looks towards the visitors. */
@@ -351,5 +264,7 @@ final class Grounds {
             if(s.is(Blocks.BARREL) && l.getBlockEntity(p) instanceof RandomizableContainerBlockEntity barrel) barrel.setLootTable(Venue.STORES,r.nextLong());
         });
         for(var who:people) if(box==null || box.isInside(BlockPos.containing(who.at))) Keepers.hire(l,who.job,who.at,who.face,who.anchor);
+        for(var visit:guests) if(box==null || box.isInside(BlockPos.containing(visit.at()))) Guest.arrive(l,visit,r.nextInt());
+        for(var p:fish) if(box==null || box.isInside(p)) Goldfish.Fish.release(l,Goldfish.Breed.values()[r.nextInt(3)],Vec3.atCenterOf(p));
     }
 }

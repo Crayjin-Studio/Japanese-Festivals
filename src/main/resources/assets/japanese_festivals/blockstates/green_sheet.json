@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "japanese_festivals:block/green_sheet"
+    },
+    "facing=east": {
+      "model": "japanese_festivals:block/green_sheet",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "japanese_festivals:block/green_sheet",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "japanese_festivals:block/green_sheet",
+      "y": 270
+    }
+  }
+}

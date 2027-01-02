@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "japanese_festivals:block/sake_cask"
+    },
+    "facing=east": {
+      "model": "japanese_festivals:block/sake_cask",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "japanese_festivals:block/sake_cask",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "japanese_festivals:block/sake_cask",
+      "y": 270
+    }
+  }
+}

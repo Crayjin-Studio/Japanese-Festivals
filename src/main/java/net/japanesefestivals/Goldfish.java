@@ -179,6 +179,85 @@ final class Goldfish {
         }
     }
 
+    /** A goldfish in its bag of water. It can live in a bowl or in any water of the world. */
+    static final class Bag extends Item {
+        final Breed breed;
+        Bag(Breed breed) { super(new Properties().stacksTo(16));this.breed=breed; }
+        @Override public InteractionResultHolder<ItemStack> use(Level l,Player p,InteractionHand hand) {
+            var stack=p.getItemInHand(hand);
+            var hit=getPlayerPOVHitResult(l,p,ClipContext.Fluid.ANY);
+            if(hit.getType()!=HitResult.Type.BLOCK || !l.getFluidState(hit.getBlockPos()).is(net.minecraft.tags.FluidTags.WATER) || !l.mayInteract(p,hit.getBlockPos())) return InteractionResultHolder.pass(stack);
+            if(l instanceof ServerLevel level) {
+                var at=hit.getLocation().subtract(0,.3,0);
+                var fish=Fish.release(level,breed,l.getFluidState(BlockPos.containing(at)).isEmpty()?Vec3.atCenterOf(hit.getBlockPos()).subtract(0,.2,0):at);
+                if(stack.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)) fish.setCustomName(stack.getHoverName());
+                stack.consume(1,p);
+                p.awardStat(Stats.ITEM_USED.get(this));
+                l.playSound(null,hit.getBlockPos(),SoundEvents.BUCKET_EMPTY_FISH,SoundSource.NEUTRAL,.7f,1.25f);
+                l.gameEvent(p,net.minecraft.world.level.gameevent.GameEvent.ENTITY_PLACE,hit.getBlockPos());
+            }
+            return InteractionResultHolder.sidedSuccess(stack,l.isClientSide);
+        }
+        @Override public void appendHoverText(ItemStack s,TooltipContext c,List<Component> lines,TooltipFlag flag) {
+            for(int i=1;i<4;i++) lines.add(Component.translatable("fish.japanese_festivals.use"+i).withStyle(net.minecraft.ChatFormatting.GRAY));
+        }
+    }
+
+    /** Out in a pond. They are used to people, come for crumbs, and can be scooped up again. */
+    static final class Fish extends net.minecraft.world.entity.animal.AbstractFish {
+        private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> BREED=net.minecraft.network.syncher.SynchedEntityData.defineId(Fish.class,net.minecraft.network.syncher.EntityDataSerializers.INT);
+        Fish(EntityType<? extends Fish> type,Level l) { super(type,l); }
+        static Fish release(ServerLevelAccessor l,Breed breed,Vec3 at) {
+            var fish=new Fish(Fair.GOLDFISH_ENTITY.get(),l.getLevel());
+            fish.entityData.set(BREED,breed.ordinal());
+            fish.moveTo(at.x,at.y,at.z,fish.random.nextFloat()*360,0);
+            fish.setPersistenceRequired();
+            l.addFreshEntity(fish);
+            return fish;
+        }
+        Breed breed() { return Breed.values()[net.minecraft.util.Mth.clamp(entityData.get(BREED),0,Breed.values().length-1)]; }
+        @Override protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder b) { super.defineSynchedData(b);b.define(BREED,0); }
+        @Override public void addAdditionalSaveData(CompoundTag t) { super.addAdditionalSaveData(t);t.putInt("Breed",breed().ordinal()); }
+        @Override public void readAdditionalSaveData(CompoundTag t) { super.readAdditionalSaveData(t);entityData.set(BREED,t.getInt("Breed")); }
+        private static boolean food(ItemStack s) { return s.is(Items.BREAD) || s.is(Items.WHEAT_SEEDS) || s.is(Items.COOKIE); }
+        @Override protected void registerGoals() {
+            goalSelector.addGoal(0,new net.minecraft.world.entity.ai.goal.PanicGoal(this,1.25));
+            goalSelector.addGoal(2,new net.minecraft.world.entity.ai.goal.TemptGoal(this,1.1,Fish::food,false));
+            goalSelector.addGoal(4,new net.minecraft.world.entity.ai.goal.RandomSwimmingGoal(this,.8,30));
+        }
+        @Override public boolean removeWhenFarAway(double far) { return false; }
+        private ItemStack bag() {
+            var bag=new ItemStack(Fair.item(breed().item));
+            if(hasCustomName()) bag.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,getCustomName());
+            return bag;
+        }
+        @Override public ItemStack getBucketItemStack() { return bag(); }
+        @Override public ItemStack getPickResult() { return bag(); }
+        @Override protected SoundEvent getFlopSound() { return SoundEvents.COD_FLOP; }
+        @Override protected InteractionResult mobInteract(Player p,InteractionHand hand) {
+            var stack=p.getItemInHand(hand);
+            boolean scoop=stack.getItem() instanceof Poi;
+            if(!isAlive() || !scoop && !stack.is(Items.WATER_BUCKET) && !food(stack)) return InteractionResult.PASS;
+            if(level() instanceof ServerLevel l) {
+                if(food(stack)) {
+                    stack.consume(1,p);
+                    heal(1);
+                    l.playSound(null,this,SoundEvents.GENERIC_EAT,SoundSource.NEUTRAL,.3f,1.8f);
+                    l.sendParticles(net.minecraft.core.particles.ParticleTypes.HEART,getX(),getY()+.4,getZ(),2,.15,.1,.15,0);
+                    return InteractionResult.SUCCESS;
+                }
+                if(scoop && !Poi.wear(stack,p,breed().weight)) return InteractionResult.CONSUME;
+                var bag=bag();
+                var name=bag.getHoverName();
+                if(!p.getInventory().add(bag)) p.drop(bag,false);
+                p.displayClientMessage(Component.translatable("fish.japanese_festivals.caught",name),true);
+                l.playSound(null,this,SoundEvents.BUCKET_FILL_FISH,SoundSource.NEUTRAL,.6f,1.3f);
+                discard();
+            }
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
+    }
+
     /** Glass bowl for up to three fish. */
     static final class Bowl extends BaseEntityBlock {
         private static final VoxelShape SHAPE=Shapes.or(Block.box(3,0,3,13,9,13),Block.box(4,9,4,12,11,12));
@@ -186,10 +265,13 @@ final class Goldfish {
         @Override protected com.mojang.serialization.MapCodec<Bowl> codec() { return simpleCodec(Bowl::new); }
         @Override protected RenderShape getRenderShape(BlockState s) { return RenderShape.MODEL; }
         @Override protected VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c) { return SHAPE; }
+        @Override public void appendHoverText(ItemStack s,Item.TooltipContext c,List<Component> lines,TooltipFlag flag) {
+            for(int i=1;i<3;i++) lines.add(Component.translatable("fish.japanese_festivals.bowl"+i).withStyle(net.minecraft.ChatFormatting.GRAY));
+        }
         @Override public BlockEntity newBlockEntity(BlockPos p,BlockState s) { return new Home(p,s); }
         @Override protected ItemInteractionResult useItemOn(ItemStack stack,BlockState s,Level l,BlockPos p,Player who,InteractionHand hand,BlockHitResult h) {
             for(var breed:Breed.values()) if(stack.is(Fair.item(breed.item)) && l.getBlockEntity(p) instanceof Home home) {
-                if(home.fish.size()>=3) return ItemInteractionResult.FAIL;
+                if(home.fish.size()>=3) { who.displayClientMessage(Component.translatable("fish.japanese_festivals.full"),true);return ItemInteractionResult.FAIL; }
                 if(!l.isClientSide) {
                     home.fish.add(breed.ordinal());
                     home.changed();
@@ -201,7 +283,8 @@ final class Goldfish {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         @Override protected InteractionResult useWithoutItem(BlockState s,Level l,BlockPos p,Player who,BlockHitResult h) {
-            if(!(l.getBlockEntity(p) instanceof Home home) || home.fish.isEmpty()) return InteractionResult.PASS;
+            if(!(l.getBlockEntity(p) instanceof Home home) || who.getMainHandItem().getItem() instanceof BlockItem) return InteractionResult.PASS;
+            if(home.fish.isEmpty()) { who.displayClientMessage(Component.translatable("fish.japanese_festivals.bowl1"),true);return InteractionResult.sidedSuccess(l.isClientSide); }
             if(!l.isClientSide) {
                 who.getInventory().placeItemBackInInventory(new ItemStack(Fair.item(Breed.values()[home.fish.removeLast()].item)));
                 home.changed();

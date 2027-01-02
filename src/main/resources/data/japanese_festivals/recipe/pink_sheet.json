@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CC"
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:pink_carpet"
+    }
+  },
+  "result": {
+    "id": "japanese_festivals:pink_sheet",
+    "count": 6
+  }
+}

@@ -59,10 +59,12 @@ final class Venue extends Structure {
         final boolean old;
         /** Half the width of the launch site that belongs to this festival. Those of version 0.8.1 are finished and used as they were planned. */
         final int wide;
+        /** Laid out by {@link Fairground}. Those of earlier versions go on as they were begun. */
+        final boolean fresh;
         private Grounds plan;
         Site(BlockPos middle,Direction front,long seed,boolean launch,int wide) {
             super(Fair.VENUE_PIECE.get(),0,area(new Grounds.Frame(middle,front),launch,wide));
-            this.wide=wide;this.middle=middle;this.front=front;this.seed=seed;this.launch=launch;old=false;
+            this.wide=wide;this.middle=middle;this.front=front;this.seed=seed;this.launch=launch;old=false;fresh=!launch;
         }
         Site(CompoundTag t) {
             super(Fair.VENUE_PIECE.get(),t);
@@ -71,6 +73,7 @@ final class Venue extends Structure {
             seed=t.getLong("Seed");
             launch=t.getBoolean("Launch");
             old=t.getInt("Plan")<2;
+            fresh=t.getInt("Plan")>3;
             wide=t.getInt("Plan")<3?Grounds.NARROW:Grounds.WIDE;
         }
         private static BoundingBox area(Grounds.Frame f,boolean launch,int wide) {
@@ -82,11 +85,15 @@ final class Venue extends Structure {
             t.putInt("Front",front.get2DDataValue());
             t.putLong("Seed",seed);
             t.putBoolean("Launch",launch);
-            t.putInt("Plan",old?1:wide==Grounds.NARROW?2:3);
+            t.putInt("Plan",old?1:fresh?4:wide==Grounds.NARROW?2:3);
         }
         Grounds.Frame frame() { return new Grounds.Frame(middle,front); }
         synchronized Grounds plan() {
-            if(plan==null) { plan=new Grounds();if(launch) plan.launchSite(frame(),wide);else plan.venue(frame(),RandomSource.create(seed)); }
+            if(plan==null) {
+                if(launch) { var site=new Grounds();site.launchSite(frame(),wide);plan=site; }
+                else if(fresh) plan=new Fairground(frame(),seed);
+                else { var site=new Earlier();site.venue(frame(),RandomSource.create(seed));plan=site; }
+            }
             return plan;
         }
         // The terrain is shaped for the level part only.

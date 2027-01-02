@@ -1,0 +1,268 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "black": "japanese_festivals:block/fair/black",
+    "streamer_ball_pink": "japanese_festivals:block/fair/streamer_ball_pink",
+    "streamer_pink_upper": "japanese_festivals:block/fair/streamer_pink_upper",
+    "particle": "#streamer_ball_pink"
+  },
+  "render_type": "minecraft:cutout",
+  "elements": [
+    {
+      "from": [
+        7.8,
+        13,
+        7.8
+      ],
+      "to": [
+        8.2,
+        16,
+        8.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#black"
+        },
+        "south": {
+          "texture": "#black"
+        },
+        "east": {
+          "texture": "#black"
+        },
+        "west": {
+          "texture": "#black"
+        },
+        "up": {
+          "texture": "#black"
+        },
+        "down": {
+          "texture": "#black"
+        }
+      }
+    },
+    {
+      "from": [
+        3,
+        4,
+        4.5
+      ],
+      "to": [
+        13,
+        11.5,
+        11.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#streamer_ball_pink"
+        },
+        "south": {
+          "texture": "#streamer_ball_pink"
+        },
+        "east": {
+          "texture": "#streamer_ball_pink"
+        },
+        "west": {
+          "texture": "#streamer_ball_pink"
+        },
+        "up": {
+          "texture": "#streamer_ball_pink"
+        },
+        "down": {
+          "texture": "#streamer_ball_pink"
+        }
+      }
+    },
+    {
+      "from": [
+        4.5,
+        4,
+        3
+      ],
+      "to": [
+        11.5,
+        11.5,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "#streamer_ball_pink"
+        },
+        "south": {
+          "texture": "#streamer_ball_pink"
+        },
+        "east": {
+          "texture": "#streamer_ball_pink"
+        },
+        "west": {
+          "texture": "#streamer_ball_pink"
+        },
+        "up": {
+          "texture": "#streamer_ball_pink"
+        },
+        "down": {
+          "texture": "#streamer_ball_pink"
+        }
+      }
+    },
+    {
+      "from": [
+        4.5,
+        2.5,
+        4.5
+      ],
+      "to": [
+        11.5,
+        13,
+        11.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#streamer_ball_pink"
+        },
+        "south": {
+          "texture": "#streamer_ball_pink"
+        },
+        "east": {
+          "texture": "#streamer_ball_pink"
+        },
+        "west": {
+          "texture": "#streamer_ball_pink"
+        },
+        "up": {
+          "texture": "#streamer_ball_pink"
+        },
+        "down": {
+          "texture": "#streamer_ball_pink"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        0,
+        4.6
+      ],
+      "to": [
+        12,
+        4,
+        4.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#streamer_pink_upper",
+          "uv": [
+            0,
+            0,
+            16,
+            4
+          ]
+        },
+        "south": {
+          "texture": "#streamer_pink_upper",
+          "uv": [
+            0,
+            0,
+            16,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        0,
+        11.4
+      ],
+      "to": [
+        12,
+        4,
+        11.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#streamer_pink_upper",
+          "uv": [
+            0,
+            0,
+            16,
+            4
+          ]
+        },
+        "south": {
+          "texture": "#streamer_pink_upper",
+          "uv": [
+            0,
+            0,
+            16,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        4.6,
+        0,
+        4
+      ],
+      "to": [
+        4.6,
+        4,
+        12
+      ],
+      "faces": {
+        "east": {
+          "texture": "#streamer_pink_upper",
+          "uv": [
+            0,
+            0,
+            16,
+            4
+          ]
+        },
+        "west": {
+          "texture": "#streamer_pink_upper",
+          "uv": [
+            0,
+            0,
+            16,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        11.4,
+        0,
+        4
+      ],
+      "to": [
+        11.4,
+        4,
+        12
+      ],
+      "faces": {
+        "east": {
+          "texture": "#streamer_pink_upper",
+          "uv": [
+            0,
+            0,
+            16,
+            4
+          ]
+        },
+        "west": {
+          "texture": "#streamer_pink_upper",
+          "uv": [
+            0,
+            0,
+            16,
+            4
+          ]
+        }
+      }
+    }
+  ]
+}

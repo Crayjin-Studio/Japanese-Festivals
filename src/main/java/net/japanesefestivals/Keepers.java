@@ -108,6 +108,15 @@ final class Keepers {
                 List.of(sell("prize_shelf",1,8,4,30),sell("taiko",1,14,2,30)));
         };
     }
+    private static List<VillagerTrades.ItemListing> treats(String goods) {
+        return switch(goods) {
+            case "candy_apple" -> List.of(sell("candy_apple",2,1,24,1),buy(Items.APPLE,12,16,2),buy(Items.SUGAR,24,12,2));
+            case "cotton_candy" -> List.of(sell("cotton_candy",2,1,24,1),sell("pinwheel",1,1,8,1),buy(Items.SUGAR,24,16,2));
+            case "frankfurter" -> List.of(sell("frankfurter",2,1,24,1),sell("ramune",3,1,16,1),buy(Items.PORKCHOP,8,16,2));
+            case "dango" -> List.of(sell("mitarashi_dango",2,1,24,1),sell("green_tea",2,1,16,1),buy(Items.STICK,32,16,2));
+            default -> List.of(sell("ramune",3,1,24,1),sell("shaved_ice_blue",2,1,16,1),buy(Items.GLASS_BOTTLE,10,16,2));
+        };
+    }
     @SubscribeEvent
     static void trades(VillagerTradesEvent event) {
         var key=BuiltInRegistries.VILLAGER_PROFESSION.getKey(event.getType());
@@ -141,7 +150,10 @@ final class Keepers {
         who.moveTo(at.x,at.y,at.z,face.toYRot(),0);
         who.setYHeadRot(face.toYRot());
         who.setYBodyRot(face.toYRot());
-        var profession=job.equals("drummer")?VillagerProfession.NONE:Fair.JOB.get(job).get();
+        // "trade:goods" is somebody of that trade with a small stall for nothing else.
+        int colon=job.indexOf(':');
+        String goods=colon<0?null:job.substring(colon+1);
+        var profession=job.equals("drummer")?VillagerProfession.NONE:Fair.JOB.get(colon<0?job:job.substring(0,colon)).get();
         who.setVillagerData(new VillagerData(type(l.getBiome(BlockPos.containing(at))),profession,job.equals("drummer")?1:2));
         who.setPersistenceRequired();
         var tag=new CompoundTag();
@@ -157,7 +169,7 @@ final class Keepers {
             who.setVillagerXp(VillagerData.getMinXpPerLevel(2));
             // A stall always has its own dish on the table, so nothing on the first two pages is left to chance.
             var offers=new MerchantOffers();
-            for(var page:menu(job).subList(0,2)) for(var listing:page) {
+            for(var page:goods==null?menu(job).subList(0,2):List.of(treats(goods))) for(var listing:page) {
                 var offer=listing.getOffer(who,who.getRandom());
                 if(offer!=null) offers.add(offer);
             }

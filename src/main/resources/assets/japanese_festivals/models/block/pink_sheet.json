@@ -1,0 +1,41 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "pink_sheet": "japanese_festivals:block/fair/pink_sheet",
+    "particle": "#pink_sheet"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        0.5,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#pink_sheet"
+        },
+        "south": {
+          "texture": "#pink_sheet"
+        },
+        "east": {
+          "texture": "#pink_sheet"
+        },
+        "west": {
+          "texture": "#pink_sheet"
+        },
+        "up": {
+          "texture": "#pink_sheet"
+        },
+        "down": {
+          "texture": "#pink_sheet"
+        }
+      }
+    }
+  ]
+}

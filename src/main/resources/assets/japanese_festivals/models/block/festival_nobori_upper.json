@@ -2,8 +2,8 @@
   "parent": "minecraft:block/block",
   "textures": {
     "white_enamel": "japanese_festivals:block/fair/white_enamel",
-    "nobori_festival": "japanese_festivals:block/fair/nobori_festival",
-    "particle": "#nobori_festival"
+    "nobori_festival_upper": "japanese_festivals:block/fair/nobori_festival_upper",
+    "particle": "#nobori_festival_upper"
   },
   "elements": [
     {
@@ -51,39 +51,39 @@
       ],
       "faces": {
         "north": {
-          "texture": "#nobori_festival",
+          "texture": "#nobori_festival_upper",
           "uv": [
             0,
             0,
             16,
-            8
+            16
           ]
         },
         "south": {
-          "texture": "#nobori_festival",
+          "texture": "#nobori_festival_upper",
           "uv": [
             0,
             0,
             16,
-            8
+            16
           ]
         },
         "east": {
-          "texture": "#nobori_festival",
+          "texture": "#nobori_festival_upper",
           "uv": [
             0,
             0,
             1,
-            8
+            16
           ]
         },
         "west": {
-          "texture": "#nobori_festival",
+          "texture": "#nobori_festival_upper",
           "uv": [
             0,
             0,
             1,
-            8
+            16
           ]
         }
       }

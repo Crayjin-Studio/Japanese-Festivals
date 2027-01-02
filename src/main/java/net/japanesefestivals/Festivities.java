@@ -36,15 +36,17 @@ import static net.japanesefestivals.Festivals.*;
 final class Festivities {
     private Festivities() {}
     static final ModConfigSpec CONFIG;
-    private static final ModConfigSpec.DoubleValue VILLAGE,TOWN;
+    private static final ModConfigSpec.DoubleValue VILLAGE,TOWN,GUESTS;
     private static final ModConfigSpec.BooleanValue SHOWS;
     static {
         var b=new ModConfigSpec.Builder();
         VILLAGE=b.comment("Share of newly generated villages that hold a festival.").defineInRange("villageFestivals",.12,0,1);
         TOWN=b.comment("Share of newly generated hot spring towns (Japanese Hot Springs) that hold a festival.").defineInRange("hotSpringTownFestivals",.25,0,1);
+        GUESTS=b.comment("Share of the guests who come to the festivals. 0 leaves the grounds to the people behind the counters.").defineInRange("festivalGuests",1.,0,1);
         SHOWS=b.comment("Whether pyrotechnicians fire shows at the launch grounds. They do so in the nights of the full moon.").define("nightlyShows",true);
         CONFIG=b.build();
     }
+    static float guests() { return CONFIG.isLoaded()?(float)(double)GUESTS.get():1; }
     /** Structures whose squares may hold a festival. */
     static final TagKey<Structure> PLACES=TagKey.create(Registries.STRUCTURE,ResourceLocation.fromNamespaceAndPath(ID,"holds_festivals"));
 
@@ -302,14 +304,17 @@ final class Festivities {
             land.level(tower,-3,3,-3,3);
             if(wide) land.take(tower,-8,8,-1,1);
             plan.yagura(tower,wide?5:0);
+            for(int i=0;i<7;i++) plan.guests.add(new Guest.Visit(Guest.Way.DANCE,tower.foot(0,0,0),360f*(i+.3f*r.nextFloat())/7,tower.at(0,3,0),List.of(tower.origin(),tower.at(4,0,0))));
         }
         var games=new ArrayList<>(List.of(Grounds.Stall.GOLDFISH,Grounds.Stall.SHOOTING));
         var food=new ArrayList<>(List.of(Grounds.Stall.values()).subList(0,5));
         Collections.shuffle(games,new Random(r.nextLong()));
         Collections.shuffle(food,new Random(r.nextLong()));
-        var order=new ArrayList<>(List.of(games.get(0),food.get(0),food.get(1),games.get(1),food.get(2)));
-        if(r.nextInt(3)==0) order.add(Grounds.Stall.MASKS);
-        if(r.nextInt(3)==0) order.removeLast();
+        var sweets=new ArrayList<>(List.of(Grounds.Stall.values()).subList(7,Grounds.Stall.values().length));
+        Collections.shuffle(sweets,new Random(r.nextLong()));
+        // The best places go first, so a small village has one of everything that matters.
+        var order=new ArrayList<>(List.of(games.get(0),food.get(0),food.get(1),sweets.get(0),games.get(1),food.get(2),sweets.get(1),food.get(3),sweets.get(2),sweets.get(3),food.get(4),food.get(0)));
+        for(int i=r.nextInt(4);i>0;i--) order.removeLast();
         int built=0;
         var rows=new ArrayList<BlockPos>();
         for(var kind:order) {
@@ -343,12 +348,120 @@ final class Festivities {
             land.take(site,-3,3,-2,kind.depth());
             land.level(site,-2,2,-1,kind.depth());
             plan.stall(site,kind,r);
+            // What stands beside it must not stand in a garden or a wall.
+            for(int x=-3;x<=3;x+=6) for(int z=0;z<2;z++) {
+                int i=land.index(site.at(x,0,z));
+                if(i<0 || !land.open[i] || land.height[i]!=site.origin().getY()) for(int y=0;y<2;y++) plan.blocks.remove(site.at(x,y,z));
+            }
             int flag=land.index(site.at(3,0,0));
             if(flag>=0 && land.open[flag] && !land.road[flag] && land.height[flag]==site.origin().getY()) plan.nobori(site,3,0,"stalls");
             built++;
         }
+        if(built>0) { lights(land,plan,rows,r);benches(land,plan,rows,r);strollers(land,plan,r); }
         plan.build(l,null,r);
         return built;
+    }
+    private static List<Integer> shuffled(Land land,java.util.function.IntPredicate which,RandomSource r) {
+        var all=new ArrayList<Integer>();
+        for(int i=0;i<land.open.length;i++) if(land.open[i] && which.test(i)) all.add(i);
+        Collections.shuffle(all,new Random(r.nextLong()));
+        return all;
+    }
+    private static boolean near(List<BlockPos> places,int x,int z,double far) { return places.stream().anyMatch(p->Math.hypot(p.getX()-x,p.getZ()-z)<far); }
+    /** Lanterns on wires across the roads, from a pole on one side to a pole on the other. */
+    private static void lights(Land land,Grounds plan,List<BlockPos> stalls,RandomSource r) {
+        String[] lanterns=List.of(new String[]{"lantern_string","red_lantern_string"},new String[]{"red_lantern_string"},new String[]{"white_lantern_string","bulb_string"},new String[]{"bulb_string","lantern_string"}).get(r.nextInt(4));
+        boolean paper=r.nextInt(3)==0;
+        var done=new ArrayList<BlockPos>();
+        for(int i:shuffled(land,i->land.road[i],r)) {
+            int x=i%land.size,z=i/land.size;
+            if(done.size()>=14) break;
+            if(!near(stalls,land.x0+x,land.z0+z,22) || near(done,land.x0+x,land.z0+z,7.5)) continue;
+            for(var d:new Direction[]{Direction.EAST,Direction.SOUTH}) {
+                int[] end=new int[2];
+                boolean fits=true;
+                for(int side=0;side<2 && fits;side++) {
+                    int n=1,sign=side==0?1:-1;
+                    while(n<7 && road(land,x+sign*n*d.getStepX(),z+sign*n*d.getStepZ())) n++;
+                    int px=x+sign*n*d.getStepX(),pz=z+sign*n*d.getStepZ(),j=px+pz*land.size;
+                    fits=n<7 && px>=0 && pz>=0 && px<land.size && pz<land.size && land.open[j] && !land.used[j] && Math.abs(land.height[j]-land.height[i])<2;
+                    end[side]=sign*n;
+                }
+                if(!fits || end[0]-end[1]<4 || end[0]-end[1]>11) continue;
+                int top=land.height[i]+4;
+                for(int n=end[1];n<=end[0] && fits;n++) for(int y=top-(n==end[0] || n==end[1]?3:0);y<=top && fits;y++) {
+                    var p=new BlockPos(land.x0+x+n*d.getStepX(),y,land.z0+z+n*d.getStepZ());
+                    fits=land.l.isEmptyBlock(p) && !plan.blocks.containsKey(p);
+                }
+                if(!fits) continue;
+                String light=lanterns[done.size()%lanterns.length];
+                for(int n=end[1];n<=end[0];n++) {
+                    var p=new BlockPos(land.x0+x+n*d.getStepX(),top,land.z0+z+n*d.getStepZ());
+                    if(n>end[1] && n<end[0]) {
+                        plan.put(p,Grounds.state(light,d==Direction.EAST?Direction.NORTH:Direction.EAST));
+                        continue;
+                    }
+                    int j=x+n*d.getStepX()+(z+n*d.getStepZ())*land.size;
+                    for(int y=land.height[j];y<top;y++) plan.put(p.atY(y),Grounds.state("festival_pole",Direction.NORTH));
+                    plan.put(p,Grounds.state("lantern_pole",Direction.NORTH));
+                    land.used[j]=true;
+                }
+                if(paper) { var p=new BlockPos(land.x0+x,top+1,land.z0+z);if(land.l.isEmptyBlock(p)) plan.put(p,Grounds.state("red_festival_lantern",Direction.NORTH)); }
+                done.add(new BlockPos(land.x0+x,0,land.z0+z));
+                break;
+            }
+        }
+    }
+    private static boolean road(Land land,int x,int z) { return x>=0 && z>=0 && x<land.size && z<land.size && land.road[x+z*land.size]; }
+    /** Somewhere to eat what the stalls sell, and flags at the corners. */
+    private static void benches(Land land,Grounds plan,List<BlockPos> stalls,RandomSource r) {
+        var done=new ArrayList<BlockPos>();
+        for(int i:shuffled(land,i->!land.road[i] && !land.used[i],r)) {
+            int x=i%land.size,z=i/land.size;
+            if(done.size()>=14) break;
+            if(!near(stalls,land.x0+x,land.z0+z,20) || near(done,land.x0+x,land.z0+z,5)) continue;
+            for(var face:Direction.Plane.HORIZONTAL) {
+                if(!road(land,x+face.getStepX(),z+face.getStepZ())) continue;
+                var f=new Grounds.Frame(new BlockPos(land.x0+x,0,land.z0+z),face);
+                int y=land.fit(f,0,1,0,0,0);
+                if(y==Integer.MIN_VALUE || !road(land,f.at(1,0,-1).getX()-land.x0,f.at(1,0,-1).getZ()-land.z0)) continue;
+                var at=new Grounds.Frame(f.origin().atY(y),face);
+                land.take(f,0,1,0,0);
+                if(done.size()%2==0) for(int k=0;k<2;k++) {
+                    plan.put(at,k,0,0,"festival_bench");
+                    if(r.nextInt(3)>0) plan.guests.add(new Guest.Visit(Guest.Way.BENCH,at.spot(k,.48,0),face.toYRot(),at.at(k,0,0),List.of()));
+                } else { plan.nobori(at,0,0,"festival");if(r.nextBoolean()) plan.put(at,1,0,0,"trash_bins"); }
+                done.add(new BlockPos(land.x0+x,0,land.z0+z));
+                break;
+            }
+        }
+    }
+    /** People who wander along the roads of the village. */
+    private static void strollers(Land land,Grounds plan,RandomSource r) {
+        var roads=shuffled(land,i->land.road[i] && land.far(i)<52,r);
+        if(roads.size()<40) return;
+        for(int n=0;n<22;n++) {
+            int from=roads.get(r.nextInt(roads.size())),last=from,reach=18+r.nextInt(30);
+            var before=new HashMap<Integer,Integer>(Map.of(from,from));
+            var far=new HashMap<Integer,Integer>(Map.of(from,0));
+            var open=new ArrayDeque<>(List.of(from));
+            while(!open.isEmpty()) {
+                int i=open.remove();
+                last=i;
+                if(far.get(i)>=reach) break;
+                for(int d=0;d<4;d++) {
+                    int x=i%land.size+(d==0?1:d==1?-1:0),z=i/land.size+(d==2?1:d==3?-1:0),j=x+z*land.size;
+                    if(!road(land,x,z) || land.used[j] || Math.abs(land.height[j]-land.height[i])>1 || before.containsKey(j)) continue;
+                    before.put(j,i);far.put(j,far.get(i)+1);open.add(j);
+                }
+            }
+            var way=new ArrayList<BlockPos>();
+            for(int i=last,k=0;;i=before.get(i),k++) {
+                if(k%4==0 || i==from) way.add(new BlockPos(land.x0+i%land.size,land.height[i],land.z0+i/land.size));
+                if(i==from) break;
+            }
+            if(way.size()>2) plan.guests.add(Guest.Visit.walk(way,.7f));
+        }
     }
 
     // ---- launch grounds ----

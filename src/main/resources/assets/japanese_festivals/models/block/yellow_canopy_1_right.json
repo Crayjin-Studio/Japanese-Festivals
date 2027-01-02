@@ -1,0 +1,80 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "valance_yellow": "japanese_festivals:block/fair/valance_yellow",
+    "canopy_yellow": "japanese_festivals:block/fair/canopy_yellow",
+    "particle": "#canopy_yellow"
+  },
+  "render_type": "minecraft:cutout",
+  "elements": [
+    {
+      "from": [
+        0,
+        4.539999999999999,
+        0
+      ],
+      "to": [
+        0.5,
+        9.639999999999999,
+        16
+      ],
+      "faces": {
+        "east": {
+          "texture": "#valance_yellow",
+          "uv": [
+            0,
+            0,
+            16,
+            6
+          ]
+        },
+        "west": {
+          "texture": "#valance_yellow",
+          "uv": [
+            0,
+            0,
+            16,
+            6
+          ]
+        },
+        "north": {
+          "texture": "#valance_yellow",
+          "uv": [
+            0,
+            0,
+            0.5,
+            6
+          ]
+        },
+        "south": {
+          "texture": "#valance_yellow",
+          "uv": [
+            0,
+            0,
+            0.5,
+            6
+          ]
+        },
+        "up": {
+          "texture": "#valance_yellow",
+          "uv": [
+            0,
+            0,
+            0.5,
+            16
+          ]
+        }
+      },
+      "rotation": {
+        "origin": [
+          8,
+          9.94,
+          8
+        ],
+        "axis": "x",
+        "angle": 22.5,
+        "rescale": true
+      }
+    }
+  ]
+}

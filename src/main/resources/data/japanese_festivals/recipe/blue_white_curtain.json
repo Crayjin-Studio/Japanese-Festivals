@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BWB",
+    "BWB"
+  ],
+  "key": {
+    "B": {
+      "item": "minecraft:light_blue_wool"
+    },
+    "W": {
+      "item": "minecraft:white_wool"
+    }
+  },
+  "result": {
+    "id": "japanese_festivals:blue_white_curtain",
+    "count": 8
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "japanese_festivals:plain_noren"
+    },
+    {
+      "item": "japanese_festivals:plain_noren"
+    },
+    {
+      "item": "japanese_festivals:plain_noren"
+    },
+    {
+      "item": "japanese_festivals:plain_noren"
+    },
+    {
+      "item": "japanese_festivals:plain_noren"
+    },
+    {
+      "item": "minecraft:pink_wool"
+    },
+    {
+      "item": "minecraft:paper"
+    }
+  ],
+  "result": {
+    "id": "japanese_festivals:cotton_candy_noren",
+    "count": 5
+  }
+}

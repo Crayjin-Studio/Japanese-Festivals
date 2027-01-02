@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,half=lower": {
+      "model": "japanese_festivals:block/blue_streamer_lower"
+    },
+    "facing=east,half=lower": {
+      "model": "japanese_festivals:block/blue_streamer_lower",
+      "y": 90
+    },
+    "facing=south,half=lower": {
+      "model": "japanese_festivals:block/blue_streamer_lower",
+      "y": 180
+    },
+    "facing=west,half=lower": {
+      "model": "japanese_festivals:block/blue_streamer_lower",
+      "y": 270
+    },
+    "facing=north,half=upper": {
+      "model": "japanese_festivals:block/blue_streamer_upper"
+    },
+    "facing=east,half=upper": {
+      "model": "japanese_festivals:block/blue_streamer_upper",
+      "y": 90
+    },
+    "facing=south,half=upper": {
+      "model": "japanese_festivals:block/blue_streamer_upper",
+      "y": 180
+    },
+    "facing=west,half=upper": {
+      "model": "japanese_festivals:block/blue_streamer_upper",
+      "y": 270
+    }
+  }
+}

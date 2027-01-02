@@ -3,7 +3,7 @@ package net.japanesefestivals;
 import com.mojang.serialization.MapCodec;
 import java.util.*;
 import net.minecraft.core.*;
-import net.minecraft.world.InteractionResult;
+import net.minecraft.world.*;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -50,8 +50,10 @@ class Decor extends HorizontalDirectionalBlock {
     static final class Noren extends Decor {
         static final int WORD=5;
         static final IntegerProperty PART=IntegerProperty.create("part",0,WORD-1);
-        Noren(Properties p) {
-            super(p,false,box(0,2,14,16,16,16));
+        Noren(Properties p) { this(p,false,box(0,2,14,16,16,16)); }
+        /** Boards work like cloth. */
+        Noren(Properties p,boolean solid,VoxelShape shape) {
+            super(p,solid,shape);
             registerDefaultState(defaultBlockState().setValue(PART,0));
         }
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) { super.createBlockStateDefinition(b);b.add(PART); }
@@ -67,32 +69,45 @@ class Decor extends HorizontalDirectionalBlock {
         }
     }
 
-    /** Striped cloth over a stall: two rising rows and a level one. An empty hand changes the row. */
+    /** Striped cloth over a stall: two rising rows and a level one. An empty hand changes the row, and a string of bulbs gives light below it. Cloth hangs down at both ends. */
     static final class Canopy extends Decor {
         static final IntegerProperty TIER=IntegerProperty.create("tier",0,2);
-        static final BooleanProperty POST=BooleanProperty.create("post");
+        static final BooleanProperty POST=BooleanProperty.create("post"),LEFT=BooleanProperty.create("left"),RIGHT=BooleanProperty.create("right"),BULB=BooleanProperty.create("bulb");
         private static final VoxelShape[] TIERS={box(0,0,0,16,7,16),box(0,6,0,16,14,16),box(0,12,0,16,14,16)};
         Canopy(Properties p) {
             super(p,true,box(0,12,0,16,14,16));
-            registerDefaultState(defaultBlockState().setValue(TIER,2).setValue(POST,false));
+            registerDefaultState(defaultBlockState().setValue(TIER,2).setValue(POST,false).setValue(LEFT,false).setValue(RIGHT,false).setValue(BULB,false));
         }
-        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) { super.createBlockStateDefinition(b);b.add(TIER,POST); }
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) { super.createBlockStateDefinition(b);b.add(TIER,POST,LEFT,RIGHT,BULB); }
+        private BlockState ends(BlockState s,LevelReader l,BlockPos p) {
+            var left=Noren.left(s.getValue(FACING));
+            return s.setValue(LEFT,!(l.getBlockState(p.relative(left)).getBlock() instanceof Canopy)).setValue(RIGHT,!(l.getBlockState(p.relative(left.getOpposite())).getBlock() instanceof Canopy));
+        }
+        @Override protected BlockState updateShape(BlockState s,Direction side,BlockState other,LevelAccessor l,BlockPos p,BlockPos from) {
+            return side.getAxis()==s.getValue(FACING).getClockWise().getAxis()?ends(s,l,p):s;
+        }
         @Override protected VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c) { return TIERS[s.getValue(TIER)]; }
         @Override public BlockState getStateForPlacement(BlockPlaceContext c) {
-            return super.getStateForPlacement(c).setValue(POST,c.getLevel().getBlockState(c.getClickedPos().below()).is(Fair.block("stall_post")));
+            return ends(super.getStateForPlacement(c),c.getLevel(),c.getClickedPos()).setValue(POST,c.getLevel().getBlockState(c.getClickedPos().below()).is(Fair.block("stall_post")));
         }
         @Override protected InteractionResult useWithoutItem(BlockState s,Level l,BlockPos p,Player who,BlockHitResult h) {
             if(!who.mayBuild()) return InteractionResult.PASS;
             if(!l.isClientSide) l.setBlock(p,s.cycle(TIER),3);
             return InteractionResult.sidedSuccess(l.isClientSide);
         }
+        @Override protected ItemInteractionResult useItemOn(ItemStack stack,BlockState s,Level l,BlockPos p,Player who,InteractionHand hand,BlockHitResult h) {
+            if(!stack.is(Fair.item("bulb_string")) || s.getValue(BULB) || !who.mayBuild()) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            if(!l.isClientSide) { l.setBlock(p,s.setValue(BULB,true),3);stack.consume(1,who); }
+            return ItemInteractionResult.sidedSuccess(l.isClientSide);
+        }
     }
 
-    /** A flag on a pole, two blocks tall. */
+    /** A flag on a pole, or paper that hangs from above, two blocks tall. */
     static final class Nobori extends Decor {
         static final EnumProperty<DoubleBlockHalf> HALF=BlockStateProperties.DOUBLE_BLOCK_HALF;
-        Nobori(Properties p) {
-            super(p,false,box(2,0,7,14,16,9));
+        Nobori(Properties p) { this(p,box(2,0,7,14,16,9)); }
+        Nobori(Properties p,VoxelShape shape) {
+            super(p,false,shape);
             registerDefaultState(defaultBlockState().setValue(HALF,DoubleBlockHalf.LOWER));
         }
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) { super.createBlockStateDefinition(b);b.add(HALF); }

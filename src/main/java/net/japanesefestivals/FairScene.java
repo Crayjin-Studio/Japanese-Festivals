@@ -20,13 +20,30 @@ import net.neoforged.neoforge.client.event.*;
 /** What moves in the stalls: goldfish, the scoop in the water and prizes that sway and fall. */
 final class FairScene {
     private FairScene() {}
-    private static final RenderType FISH=RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath(Festivals.ID,"textures/entity/goldfish.png"));
+    private static final ResourceLocation PICTURE=ResourceLocation.fromNamespaceAndPath(Festivals.ID,"textures/entity/goldfish.png");
+    private static final RenderType FISH=RenderType.entityCutoutNoCull(PICTURE);
 
     @EventBusSubscriber(modid=Festivals.ID,value=Dist.CLIENT,bus=EventBusSubscriber.Bus.MOD)
     static final class Setup {
         @SubscribeEvent
         static void renderers(EntityRenderersEvent.RegisterRenderers e) {
             e.registerEntityRenderer(Fair.CORK_ENTITY.get(),c->new ThrownItemRenderer<>(c,.5f,false));
+            e.registerEntityRenderer(Fair.GOLDFISH_ENTITY.get(),c->new net.minecraft.client.renderer.entity.EntityRenderer<Goldfish.Fish>(c) {
+                { shadowRadius=.12f; }
+                @Override public ResourceLocation getTextureLocation(Goldfish.Fish g) { return PICTURE; }
+                @Override public void render(Goldfish.Fish g,float yaw,float partial,PoseStack pose,MultiBufferSource source,int light) {
+                    super.render(g,yaw,partial,pose,source,light);
+                    pose.pushPose();
+                    // On dry land they lie on their side.
+                    pose.translate(0,g.isInWater()?.15:.06,0);
+                    pose.scale(1.7f,1.7f,1.7f);
+                    pose.mulPose(Axis.YP.rotationDegrees(-Mth.rotLerp(partial,g.yBodyRotO,g.yBodyRot)));
+                    pose.mulPose(Axis.XP.rotationDegrees(Mth.clamp(Mth.lerp(partial,g.xRotO,g.getXRot()),-35,35)));
+                    if(!g.isInWater()) pose.mulPose(Axis.ZP.rotationDegrees(90));
+                    fish(new Goldfish.Swim(0,0,0,0,g.breed()),(g.tickCount+partial)*(1+5*g.getDeltaMovement().length())+g.getId()*7,pose,source,light);
+                    pose.popPose();
+                }
+            });
             e.registerEntityRenderer(Fair.SEAT_ENTITY.get(),net.minecraft.client.renderer.entity.NoopRenderer::new);
             e.registerBlockEntityRenderer(Fair.TANK_ENTITY.get(),c->(tank,partial,pose,source,light,overlay)->tank(tank,partial,pose,source,light));
             e.registerBlockEntityRenderer(Fair.BOWL_ENTITY.get(),c->(bowl,partial,pose,source,light,overlay)->bowl(bowl,partial,pose,source,light));

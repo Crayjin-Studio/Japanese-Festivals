@@ -1,0 +1,78 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "noren_ramune_1": "japanese_festivals:block/fair/noren_ramune_1",
+    "particle": "#noren_ramune_1"
+  },
+  "render_type": "minecraft:cutout",
+  "elements": [
+    {
+      "from": [
+        0,
+        1.5,
+        14.7
+      ],
+      "to": [
+        16,
+        13.6,
+        15.1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#noren_ramune_1",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#noren_ramune_1",
+          "uv": [
+            16,
+            0,
+            0,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#noren_ramune_1",
+          "uv": [
+            0,
+            0,
+            0.5,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#noren_ramune_1",
+          "uv": [
+            0,
+            0,
+            0.5,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#noren_ramune_1",
+          "uv": [
+            0,
+            0,
+            15,
+            0.5
+          ]
+        },
+        "down": {
+          "texture": "#noren_ramune_1",
+          "uv": [
+            0,
+            14,
+            15,
+            14.5
+          ]
+        }
+      }
+    }
+  ]
+}

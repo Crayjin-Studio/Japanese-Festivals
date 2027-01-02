@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "japanese_festivals:block/drink_crates"
+    },
+    "facing=east": {
+      "model": "japanese_festivals:block/drink_crates",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "japanese_festivals:block/drink_crates",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "japanese_festivals:block/drink_crates",
+      "y": 270
+    }
+  }
+}

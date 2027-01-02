@@ -3,6 +3,7 @@ import json, math
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+import guests
 
 BASE = Path('src/main/resources')
 NS = 'japanese_festivals'
@@ -28,9 +29,36 @@ def rgb(c): return tuple(bytes.fromhex(c.lstrip('#')))
 
 # ---- textures ----
 
+SIDE = 16
+
+
+def pixels(im, k=None):
+    """Everything is drawn large and then set in pixels, 16 to a block like the textures of the game. The colours of the drawing stay, so edges and letters do not blur."""
+    im = im.convert('RGBA')
+    x = np.asarray(im).astype(float)
+    h, w = x.shape[:2]
+    k = k or w // SIDE
+    alpha = x[..., 3:] / 255
+    cell = lambda a: a.reshape(h // k, k, w // k, k, -1).mean((1, 3))
+    cover = cell(alpha)
+    tint = cell(x[..., :3] * alpha) / np.maximum(cover, 1e-6)
+    solid = np.asarray(im.convert('RGB'))[x[..., 3] > 127]
+    if len(solid) and k > 1:
+        # A few flat colours
+        few = np.array(Image.fromarray(solid.reshape(1, -1, 3).astype('uint8')).quantize(9).convert('RGB').getcolors(999), dtype=object)
+        palette = np.array([c for _, c in few], float)
+        tint = palette[((tint[:, :, None] - palette) ** 2).sum(-1).argmin(-1)]
+    # Glass and water are the same all over. The rest is there or not.
+    flat = cover if 0 < np.median(cover) < .9 and cover.min() > .1 else (cover > .5).astype(float)
+    return Image.fromarray(np.concatenate([tint, flat * 255], -1).round().astype('uint8'), 'RGBA')
+
+
 def save(name, im, folder='block/fair'):
     path = A / 'textures' / folder / f'{name}.png'
     path.parent.mkdir(parents=True, exist_ok=True)
+    if folder == 'block/fair':
+        im = pixels(im)
+        if not name.startswith(('lantern', 'glow', 'menu', 'water', 'glass', 'sign')): im = grain(im, 2.5)
     im.save(path)
 
 
@@ -70,7 +98,11 @@ def words(d, text, box, color, weight=1, vertical=False):
 
 NOREN = dict(shaved_ice=('かき氷', '#2f6fb4', WHITE), takoyaki=('たこ焼き', RED, WHITE), yakisoba=('焼きそば', '#e0a52c', '#7c1f1a'),
              ikayaki=('いか焼き', NAVY, WHITE), karaage=('から揚げ', '#d8732a', WHITE), goldfish=('金魚すくい', '#f0ead9', RED),
-             shooting=('射的', '#2f7a4c', WHITE), masks=('お面', '#a8324e', WHITE), headquarters=('大会本部', '#f0ead9', INK), plain=('', RED, WHITE))
+             shooting=('射的', '#2f7a4c', WHITE), masks=('お面', '#a8324e', WHITE),
+             candy_apple=('りんご飴', '#f0ead9', '#b3241f'), cotton_candy=('わたあめ', '#e98bb0', WHITE), frankfurter=('フランクフルト', '#e3b53a', '#8a1f1a'),
+             dango=('だんご', '#4d7a4a', WHITE), ramune=('ラムネ', '#58b4d6', WHITE), headquarters=('大会本部', '#f0ead9', INK), plain=('', RED, WHITE))
+# Painted boards over a gate, five blocks wide like the cloth
+SIGN = dict(fireworks=('花火大会', '#1d2747', '#ffd876'), festival=('夏祭り', '#8f1f1c', '#fff1cf'), evening=('納涼祭', '#1f4a3d', '#fff1cf'))
 FLAG = dict(festival=('夏祭り', RED, WHITE), fireworks=('花火大会', NAVY, '#ffd876'), stalls=('屋台', '#e0a52c', '#7c1f1a'))
 
 
@@ -87,54 +119,91 @@ def textures():
         d = ImageDraw.Draw(im)
         for x in range(0, 32, 8): d.rectangle([x, 28, x + 3, 31], WHITE)
         save('cloth_' + name, shaded(grain(im, 4), 4, .06))
+        im = Image.new('RGBA', (64, 64))
+        d = ImageDraw.Draw(im)
+        for x in range(0, 64, 16):
+            d.rectangle([x, 0, x + 15, 15], c if x // 16 % 2 else WHITE); d.pieslice([x, 7, x + 15, 22], 0, 180, c if x // 16 % 2 else WHITE)
+        if name == 'white': d.line([0, 14, 63, 14], '#cfc9bb')
+        save('valance_' + name, grain(im, 4))
     for name, (text, back, ink) in NOREN.items():
-        im = Image.new('RGBA', (160, 32), back)
+        im = Image.new('RGBA', (320, 64), back)
         d = ImageDraw.Draw(im)
-        d.rectangle([0, 0, 159, 2], INK)
-        d.rectangle([0, 28, 159, 29], ink)
+        d.rectangle([0, 0, 319, 3], INK); d.rectangle([0, 56, 319, 59], ink)
         if text:
-            span = min(27 * len(text) + 4, 146)
-            words(d, text, (80 - span / 2, 4, 80 + span / 2, 28), ink)
-            for x in (3, 145):
-                if span < 124: d.ellipse([x, 10, x + 11, 21], outline=ink, width=2)
+            span = min(52 * len(text) + 8, 312)
+            words(d, text, (160 - span / 2, 6, 160 + span / 2, 54), ink, 1)
+            for x in (8, 288):
+                if span < 250: d.rectangle([x + 4, 20, x + 19, 43], ink); d.rectangle([x, 24, x + 23, 39], ink); d.rectangle([x + 4, 24, x + 19, 39], back); d.rectangle([x + 8, 28, x + 15, 35], ink)
         else:
-            for x in range(16, 160, 32): d.ellipse([x - 8, 7, x + 8, 23], outline=ink, width=3)
-        im = shaded(grain(im, 4), 15, .05)
-        d = ImageDraw.Draw(im)
-        for x in range(31, 159, 32): d.line([x, 16, x, 31], (0, 0, 0, 0))
+            for x in range(32, 320, 64): d.rectangle([x - 16, 16, x + 15, 47], ink); d.rectangle([x - 12, 20, x + 11, 43], back)
+        im = shaded(pixels(im, 4), 15, .05)
         # One square picture for each panel: the game can lose sprites whose width is not a power of two.
-        for p in range(5): save(f'noren_{name}_{p}', im.crop((32 * p, 0, 32 * p + 32, 32)))
-    for name, (text, back, ink) in FLAG.items():
-        im = Image.new('RGBA', (32, 64), back)
+        for p in range(5): save(f'noren_{name}_{p}', im.crop((16 * p, 0, 16 * p + 16, 16)))
+    for name, (text, back, ink) in SIGN.items():
+        im = Image.new('RGBA', (320, 64), back)
         d = ImageDraw.Draw(im)
-        d.rectangle([0, 0, 31, 3], ink); d.rectangle([0, 60, 31, 63], ink)
-        words(d, text, (3, 5, 29, 59), ink, 1, True)
-        save('nobori_' + name, shaded(grain(im, 4), 1.5, .05))
+        d.rectangle([0, 0, 319, 63], outline='#3a2618', width=4); d.rectangle([4, 4, 315, 59], outline=ink, width=4)
+        words(d, text, (30, 8, 290, 56), ink, 1)
+        im = grain(pixels(im, 4), 2)
+        for p in range(5): save(f'sign_{name}_{p}', im.crop((16 * p, 0, 16 * p + 16, 16)))
+    for name, (text, back, ink) in FLAG.items():
+        im = Image.new('RGBA', (64, 128), back)
+        d = ImageDraw.Draw(im)
+        for y in (0, 120): d.rectangle([0, y, 63, y + 7], ink)
+        words(d, text, (6, 10, 58, 118), ink, 1, True)
+        im = shaded(pixels(im), 1.5, .05)
+        for half, y in (('upper', 0), ('lower', 16)): save(f'nobori_{name}_{half}', im.crop((0, y, 16, y + 16)))
+    for c, top in (('pink', '#e2578c'), ('blue', '#3f86cf'), ('yellow', '#efb52f')):
+        # A ball of paper flowers with long strips of paper below it
+        im = Image.new('RGBA', (32, 32), top)
+        d = ImageDraw.Draw(im)
+        for _ in range(70):
+            x, y = rng.integers(0, 32, 2)
+            d.ellipse([x - 2, y - 2, x + 2, y + 2], tuple(int(v) for v in np.clip(np.array(rgb(top)) * rng.uniform(.75, 1.35), 0, 255)))
+            d.point((x, y), WHITE)
+        save('streamer_ball_' + c, im)
+        im = Image.new('RGBA', (32, 64))
+        d = ImageDraw.Draw(im)
+        for i in range(8):
+            tone = (top, WHITE, top, '#ffd76b' if c != 'yellow' else '#e2578c')[i % 4]
+            d.rectangle([i * 4, 0, i * 4 + 2, 50 + int(rng.integers(0, 13))], tone)
+            for y in range(4 + i % 3 * 3, 50, 11): d.point((i * 4 + 1, y), '#ffffff' if tone != WHITE else top)
+        for half, y in (('upper', 0), ('lower', 32)): save(f'streamer_{c}_{half}', im.crop((0, y, 32, y + 32)))
     im = Image.new('RGB', (32, 32), WHITE)
     ImageDraw.Draw(im).rectangle([0, 0, 15, 31], RED)
     ImageDraw.Draw(im).rectangle([0, 0, 31, 1], INK)
     save('red_white', shaded(grain(im, 4), 4, .08))
+    im = Image.new('RGB', (32, 32), WHITE)
+    ImageDraw.Draw(im).rectangle([0, 0, 15, 31], '#2b6f9e')
+    ImageDraw.Draw(im).rectangle([0, 0, 31, 1], INK)
+    save('blue_white', shaded(grain(im, 4), 4, .08))
     im = Image.new('RGB', (32, 32), '#f4f6f6')
     d = ImageDraw.Draw(im)
     for y, c in ((23, '#7db7dd'), (27, '#3d86c2'), (30, '#2663a0')):
         d.polygon([(x, y + 1.6 * math.sin(x * .55 + y)) for x in range(33)] + [(32, 33), (0, 33)], c)
     words(d, '氷', (4, 0, 28, 24), RED, 2)
     save('ice_flag', grain(im, 3))
-    for name, back, ink, text in (('red', '#d8432f', '#33161a', '祭'), ('white', '#f6e9c8', '#a52a22', '祭'), ('yellow', '#f2bd4a', '#7c1f1a', '縁')):
-        im = Image.new('RGB', (32, 32), back)
+    for name, back, ink, text in (('red', '#e0452e', '#2b1216', '祭'), ('white', '#f8ecce', '#b0261f', '祭'), ('yellow', '#f4bf4e', '#7c1f1a', '縁'), ('name', '#fbf0d6', '#2a2024', '奉納')):
+        im = Image.new('RGB', (64, 64), back)
+        words(ImageDraw.Draw(im), text, (11, 9, 53, 55) if len(text) < 2 else (18, 6, 46, 58), ink, 1, len(text) > 1)
         x = np.asarray(im).astype(float)
         # Paper glows from a lamp in the middle, between bamboo hoops.
-        v, u = np.mgrid[-1:1:32j, -1:1:32j]
-        x *= (1.16 - .3 * (u * u * .7 + v * v))[..., None]
-        x[::4] *= .86
-        im = Image.fromarray(np.clip(x, 0, 255).astype('uint8'))
-        words(ImageDraw.Draw(im), text, (6, 5, 26, 27), ink)
-        save('lantern_' + name, im)
+        v, u = np.mgrid[-1:1:64j, -1:1:64j]
+        x *= (1.15 - .34 * (u * u * .8 + v * v))[..., None]
+        for y in range(0, 64, 5): x[y] *= .84
+        x[:5] = x[-5:] = rgb('#231b1a')
+        save('lantern_' + name, Image.fromarray(np.clip(x, 0, 255).astype('uint8')))
     im = Image.new('RGB', (32, 32), '#2f69b8')
     d = ImageDraw.Draw(im)
     for i in range(0, 32, 2): d.line([i, 0, i, 31], '#2b61ab')
     for p in ((1, 1), (29, 1), (1, 29), (29, 29)): d.ellipse([*p, p[0] + 2, p[1] + 2], '#c9ced6')
     save('blue_sheet', grain(im, 5))
+    for name, back, line in (('pink_sheet', '#f2b6c6', '#d85f86'), ('green_sheet', '#dfe9c4', '#5f9a55')):
+        im = Image.new('RGB', (32, 32), back)
+        d = ImageDraw.Draw(im, 'RGBA')
+        for i in (2, 18):
+            d.rectangle([i, 0, i + 7, 31], (*rgb(line), 130)); d.rectangle([0, i, 31, i + 7], (*rgb(line), 130))
+        save(name, grain(im, 4))
     im = Image.new('RGB', (32, 32), '#b9a765')
     d = ImageDraw.Draw(im)
     for y in range(0, 32, 2): d.line([0, y, 31, y], '#a99556')
@@ -143,6 +212,14 @@ def textures():
     plain('steel', '#aeb4b8', 3, sx=3); plain('dark_steel', '#3c3e42', 4, sx=2); plain('black', '#22211f', 3); plain('rubber', '#35373a', 3)
     plain('red_enamel', '#b9302a', 3); plain('blue_enamel', '#2d5f9e', 3); plain('white_enamel', '#e8e9e6', 3); plain('grey_gas', '#8b9294', 3)
     plain('red_felt', '#b3241f', 7); plain('pale_wood', '#c9a774', 5, sx=4); plain('dark_wood', '#5d3f2a', 5, sx=4); plain('bamboo_pole', '#a4a653', 6, sx=1)
+    plain('table_top', '#e4e0d4', 4); plain('seat_vinyl', '#3a5f94', 4); plain('pole_wood', '#6b4a30', 7, sx=0); plain('bottle', '#5a2f16', 4)
+    plain('glow', '#ffe3a0', 2)
+    for name, c in (('crate_yellow', '#e8b62a'), ('crate_red', '#bd3a2c')):
+        im = Image.new('RGB', (32, 32), c)
+        d = ImageDraw.Draw(im)
+        for x in (3, 13, 23): d.rectangle([x, 4, x + 6, 10], tuple(int(v * .55) for v in rgb(c)))
+        d.line([0, 15, 31, 15], tuple(int(v * .7) for v in rgb(c)))
+        save(name, grain(im, 4))
     plain('green_net', '#3f6f4d', 5); plain('yellow', '#e6b32c', 4); plain('orange', '#e2632a', 3); plain('paper', '#f2ecdc', 3)
     plain('ice', '#b9dcec', 8)
     plain('vinyl', '#4aa3cf', 3)
@@ -182,6 +259,22 @@ def textures():
     d = ImageDraw.Draw(im)
     for x in range(-32, 32, 16): d.polygon([(x, 31), (x + 8, 31), (x + 40, 0), (x + 32, 0)], '#26231f')
     save('hazard', grain(im, 4))
+    im = Image.new('RGB', (32, 32), '#f6efdd')
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, 31, 31], outline='#7b5332', width=2)
+    words(d, 'お品書き', (4, 2, 28, 10), RED, 0)
+    for y in range(12, 29, 4):
+        d.line([5, y, 5 + int(rng.integers(8, 13)), y], INK); d.line([22, y, 26, y], RED)
+    save('menu', im)
+    # Straw casks of sake with a printed crest, as shrines are given them
+    for name, ink in (('sake_red', RED), ('sake_blue', '#23508f')):
+        im = Image.new('RGB', (64, 64), '#efe6d0')
+        d = ImageDraw.Draw(im)
+        for y in range(0, 64, 2): d.line([0, y, 63, y], '#e3d8bd')
+        for x in range(0, 64, 8): d.line([x, 0, x + 6, 10], '#c9ae76', 2); d.line([x, 63, x + 6, 53], '#c9ae76', 2)
+        d.rectangle([0, 10, 63, 12], '#a98c55'); d.rectangle([0, 51, 63, 53], '#a98c55')
+        words(d, '祝' if ink == RED else '寿', (12, 12, 52, 52), ink, 2)
+        save(name, grain(im, 5))
     masks()
     # A sheet of sweets in bags, bottles and prizes in front of a rack.
     im = Image.new('RGBA', (32, 32))
@@ -220,7 +313,10 @@ def textures():
             for s in ((-1, 1) if not side else (-1,)): d.rectangle([side + 3, y + s * (fat - 1) - (s > 0), side + 4, y + s * (fat - 1) + (s < 0)], '#101010' if row < 2 else '#d9c26a')
     path = A / 'textures/entity/goldfish.png'
     path.parent.mkdir(parents=True, exist_ok=True)
-    im.save(path)
+    x = np.asarray(im).astype(float)
+    cover = x[..., 3:].reshape(32, 2, 32, 2, 1).mean((1, 3)) / 255
+    tint = (x[..., :3] * x[..., 3:] / 255).reshape(32, 2, 32, 2, 3).mean((1, 3)) / np.maximum(cover, 1e-6)
+    Image.fromarray(np.concatenate([tint, (cover > .4) * 255.], -1).round().astype('uint8'), 'RGBA').save(path)
 
 
 def mask(d, x, y, kind, s=1):
@@ -308,13 +404,25 @@ def block(name, ja, en, model=None, variants=None, item=None):
     put(A / 'models/item' / f'{name}.json', dict(parent=ident('block/' + (item or name))))
 
 
-def lantern(m, x, y, z, t, k=1., only_cap=False):
-    """Paper body around the middle, y is the top."""
-    r = 4 * k
-    m.box([x - r, y - 10.5 * k, z - r], [x + r, y - 2.5 * k, z + r], t, FULL, shade=False, light=12)
-    m.box([x - r * .75, y - 11.7 * k, z - r * .75], [x + r * .75, y - 1.3 * k, z + r * .75], t, {f: [2, 0, 14, 1.4] for f in FACES[:4]} | {'up': [2, 2, 14, 14], 'down': [2, 2, 14, 14]}, shade=False, light=12)
-    m.box([x - r * .55, y - 1.5 * k, z - r * .55], [x + r * .55, y, z + r * .55], 'black')
-    m.box([x - r * .55, y - 12.8 * k, z - r * .55], [x + r * .55, y - 11.5 * k, z + r * .55], 'black')
+def lantern(m, x, y, z, t, k=1., fine=True):
+    """Paper body around the middle, y is the top. Crossed boxes make it round, and a finer one bulges in the middle."""
+    r = 4.3 * k
+    rings = ((-11.8, -10.4, .68), (-10.4, -8.8, .88), (-8.8, -4.4, 1), (-4.4, -2.8, .88), (-2.8, -1.4, .68)) if fine else ((-11.8, -1.4, .92),)
+    for low, high, wide in rings:
+        # The picture wraps the body, so every ring shows its own part of it.
+        v0, v1 = (16 * (-1.4 - h) / 10.4 for h in (high, low))
+        for a, b in ((1, .62), (.62, 1)):
+            u = lambda share: [8 - 8 * wide * share, v0, 8 + 8 * wide * share, v1]
+            m.box([x - r * wide * a, y + low * k, z - r * wide * b], [x + r * wide * a, y + high * k, z + r * wide * b], t,
+                  {'north': u(a), 'south': u(a), 'east': u(b), 'west': u(b), 'up': [1, 3, 3, 5], 'down': [1, 3, 3, 5]}, shade=False, light=14)
+    m.box([x - r * .5, y - 1.5 * k, z - r * .5], [x + r * .5, y, z + r * .5], 'black')
+    m.box([x - r * .5, y - 12.8 * k, z - r * .5], [x + r * .5, y - 11.7 * k, z + r * .5], 'black')
+
+
+def bulb(m, x, y, z):
+    """Bare bulb in its socket, hanging from y"""
+    m.box([x - .1, y - 1, z - .1], [x + .1, y, z + .1], 'black').box([x - .6, y - 2.2, z - .6], [x + .6, y - 1, z + .6], 'dark_steel')
+    m.box([x - .95, y - 4.3, z - .95], [x + .95, y - 2.2, z + .95], 'glow', shade=False, light=15)
 
 
 def lights():
@@ -323,13 +431,25 @@ def lights():
         lantern(m, 8, 14.5, 8, 'lantern_' + c)
         m.box([7.75, 14.5, 7.75], [8.25, 16, 8.25], 'black')
         block(f'{c}_festival_lantern', ja, en + ' Festival Lantern', m)
-    m = Model('lantern_red')
-    m.box([0, 13.6, 7.8], [16, 14, 8.2], 'black')
-    lantern(m, 4, 13.6, 8, 'lantern_red', .62); lantern(m, 12, 13.6, 8, 'lantern_white', .62)
-    block('lantern_string', '提灯の連なり', 'String of Lanterns', m)
-    m = Model('lantern_white').box([7.2, 0, 7.2], [8.8, 3, 8.8], 'pale_wood')
+    for name, ja, en, pair in (('lantern_string', '提灯の連なり', 'String of Lanterns', ('red', 'white')), ('red_lantern_string', '赤提灯の連なり', 'String of Red Lanterns', ('red', 'red')),
+                               ('white_lantern_string', '白提灯の連なり', 'String of White Lanterns', ('white', 'white'))):
+        m = Model('lantern_' + pair[0])
+        m.box([0, 13.6, 7.8], [16, 14, 8.2], 'black')
+        for x, c in zip((4, 12), pair): lantern(m, x, 13.6, 8, 'lantern_' + c, .62, False)
+        block(name, ja, en, m)
+    m = Model('black').box([0, 14.6, 7.85], [16, 14.9, 8.15], 'black')
+    for x in (4, 12): bulb(m, x, 14.6, 8)
+    block('bulb_string', '裸電球の列', 'String of Bulbs', m)
+    m = Model('lantern_white').box([7.2, 0, 7.2], [8.8, 3, 8.8], 'dark_wood')
     lantern(m, 8, 16, 8, 'lantern_white', 1.02)
     block('lantern_pole', '高張提灯', 'Pole Lantern', m)
+    # Two rows of donated lanterns in a frame. Side by side and on top of each other they make a wall of light.
+    m = Model('lantern_name')
+    for y in (7.4, 15.4):
+        m.box([0, y, 7.2], [16, y + .6, 8.8], 'dark_wood')
+        for x in (4, 12): lantern(m, x, y, 8, 'lantern_name', .58, False)
+    for x in (0, 15.4): m.box([x, 0, 7.4], [x + .6, 16, 8.6], 'dark_wood')
+    block('lantern_rack', '献灯の提灯棚', 'Rack of Donated Lanterns', m)
     m = Model('steel').box([7, 0, 7], [9, 5, 9], 'steel').box([3, 5, 3], [13, 13, 13], 'white_enamel', shade=False, light=15) \
         .box([4, 4, 4], [12, 5, 12], 'dark_steel').box([4.5, 13, 4.5], [11.5, 14.2, 11.5], 'white_enamel', shade=False, light=15)
     block('floodlight', '投光機', 'Balloon Floodlight', m)
@@ -346,13 +466,22 @@ def cloths():
             for x in (0, 15.4): m.box([x, y - 1, 0], [x + .6, y - .35, 16], 'steel', rot=rot)
             m.save(f'{name}_{tier}')
             Model('steel').box([7, 0, 7], [9, y, 9], 'steel').save(f'canopy_post_{tier}')
+            m = Model('black')
+            bulb(m, 8, y + (.2 if tier < 2 else -.3), 8)
+            m.save(f'canopy_bulb_{tier}')
+            for side, x in (('left', 15.5), ('right', 0)):
+                # Cloth hanging down from the edge, seen where the roof ends
+                Model(t, 'cutout').box([x, y - 5.4, 0], [x + .5, y - .3, 16], 'valance_' + c, {'east': [0, 0, 16, 6], 'west': [0, 0, 16, 6], 'north': [0, 0, .5, 6], 'south': [0, 0, .5, 6], 'up': [0, 0, .5, 16]},
+                    ['east', 'west', 'north', 'south', 'up'], rot=rot).save(f'{name}_{tier}_{side}')
             for f, r in TURN:
                 turn = {'y': r} if r else {}
                 parts.append(dict(when=dict(facing=f, tier=str(tier)), apply=dict(model=ident(f'block/{name}_{tier}'), **turn)))
+                for side in ('left', 'right'): parts.append(dict(when={'facing': f, 'tier': str(tier), side: 'true'}, apply=dict(model=ident(f'block/{name}_{tier}_{side}'), **turn)))
+                parts.append(dict(when=dict(facing=f, tier=str(tier), bulb='true'), apply=dict(model=ident(f'block/canopy_bulb_{tier}'), **turn)))
                 parts.append(dict(when=dict(facing=f, tier=str(tier), post='true'), apply=dict(model=ident(f'block/canopy_post_{tier}'), **turn)))
         block(name, ja + 'の屋台幕', en + ' Stall Canopy', item=name + '_2')
         put(A / 'blockstates' / f'{name}.json', dict(multipart=parts))
-    for w, (text, *_), en in zip(NOREN, NOREN.values(), ('Shaved Ice', 'Takoyaki', 'Yakisoba', 'Ikayaki', 'Karaage', 'Goldfish Scooping', 'Shooting Gallery', 'Masks', 'Headquarters', 'Plain')):
+    for w, (text, *_), en in zip(NOREN, NOREN.values(), ('Shaved Ice', 'Takoyaki', 'Yakisoba', 'Ikayaki', 'Karaage', 'Goldfish Scooping', 'Shooting Gallery', 'Masks', 'Candy Apple', 'Cotton Candy', 'Frankfurter', 'Dango', 'Ramune', 'Headquarters', 'Plain')):
         name = w + '_noren'
         for p in range(5):
             t = f'noren_{w}_{p}'
@@ -362,20 +491,43 @@ def cloths():
         block(name, ('のれん・' + text) if text else 'のれん', f'{en} Noren', variants={f'part={p}': f'{name}_{p}' for p in range(5)}, item=name + '_2')
     m = Model('red_white').box([0, 0, 14.8], [16, 16, 15.3], 'red_white', FULL)
     block('red_white_curtain', '紅白幕', 'Red and White Curtain', m)
+    block('blue_white_curtain', '浅葱幕', 'Blue and White Curtain', Model('blue_white').box([0, 0, 14.8], [16, 16, 15.3], 'blue_white', FULL))
+    for w, (text, *_), en in zip(SIGN, SIGN.values(), ('Fireworks', 'Summer Festival', 'Evening Festival')):
+        name = w + '_sign'
+        for p in range(5):
+            t = f'sign_{w}_{p}'
+            Model(t).box([0, 0, 6.5], [16, 16, 9.5], {'north': t, 'south': t, '*': 'dark_wood'}, {'north': FULL, 'south': FULL}).save(f'{name}_{p}')
+        block(name, '大看板・' + text, en + ' Sign', variants={f'part={p}': f'{name}_{p}' for p in range(5)}, item=name + '_2')
+    for c, ja, en in (('pink', '桃', 'Pink'), ('blue', '青', 'Blue'), ('yellow', '黄', 'Yellow')):
+        name = c + '_streamer'
+        m = Model('streamer_ball_' + c, 'cutout')
+        m.box([7.8, 13, 7.8], [8.2, 16, 8.2], 'black')
+        for a, b in (([3, 4, 4.5], [13, 11.5, 11.5]), ([4.5, 4, 3], [11.5, 11.5, 13]), ([4.5, 2.5, 4.5], [11.5, 13, 11.5])): m.box(a, b, 'streamer_ball_' + c)
+        def strips(t, y0, v1):
+            for z in (4.6, 11.4): m.box([4, y0, z], [12, y0 + v1, z], t, [0, 0, 16, v1], ['north', 'south'])
+            for x in (4.6, 11.4): m.box([x, y0, 4], [x, y0 + v1, 12], t, [0, 0, 16, v1], ['east', 'west'])
+        strips(f'streamer_{c}_upper', 0, 4)
+        m.save(name + '_upper')
+        m = Model(f'streamer_{c}_lower', 'cutout')
+        strips(f'streamer_{c}_lower', 0, 16)
+        m.save(name + '_lower')
+        block(name, '吹き流し・' + ja, en + ' Paper Streamer', variants={'half=lower': name + '_lower', 'half=upper': name + '_upper'}, item=name + '_upper')
     m = Model('ice_flag').box([1, 1.5, 14.8], [15, 15.5, 15.2], 'ice_flag', FULL).box([0, 15.2, 14.5], [16, 16, 15.5], 'bamboo_pole')
     block('ice_flag', '氷旗', 'Ice Flag', m)
     for w, (text, *_), en in zip(FLAG, FLAG.values(), ('Summer Festival', 'Fireworks', 'Food Stalls')):
         name = w + '_nobori'
-        for half, v in (('lower', 8), ('upper', 0)):
-            m = Model('nobori_' + w).box([2, 0, 7.5], [3, 16, 8.5], 'white_enamel')
-            top = 14.5 if half == 'upper' else 16
-            m.box([3, 0 if half == 'upper' else 3, 7.8], [13.5, top, 8.2], 'nobori_' + w,
-                  {'north': [0, v, 16, v + 8], 'south': [0, v, 16, v + 8], 'east': [0, v, 1, v + 8], 'west': [0, v, 1, v + 8]}, only=['north', 'south', 'east', 'west'])
+        for half in ('lower', 'upper'):
+            t = f'nobori_{w}_{half}'
+            m = Model(t).box([2, 0, 7.5], [3, 16, 8.5], 'white_enamel')
+            # The flag ends above the ground, and below the top of its pole.
+            low, top = (0, 14.5) if half == 'upper' else (3, 16)
+            m.box([3, low, 7.8], [13.5, top, 8.2], t, {'north': [0, 0, 16, 16], 'south': [0, 0, 16, 16], 'east': [0, 0, 1, 16], 'west': [0, 0, 1, 16]}, only=['north', 'south', 'east', 'west'])
             if half == 'upper': m.box([2, 14.5, 7.6], [14, 15.2, 8.4], 'white_enamel')
             else: m.box([.5, 0, 5.5], [4.5, 2, 10.5], 'blue_enamel')
             m.save(f'{name}_{half}')
         block(name, 'のぼり・' + text, en + ' Nobori Flag', variants={'half=lower': name + '_lower', 'half=upper': name + '_upper'}, item=name + '_upper')
     block('blue_sheet', 'ブルーシート', 'Blue Tarp', Model('blue_sheet').box([0, 0, 0], [16, .5, 16], 'blue_sheet'))
+    for c, ja, en in (('pink', '桃', 'Pink'), ('green', '緑', 'Green')): block(c + '_sheet', 'レジャーシート・' + ja, en + ' Picnic Sheet', Model(c + '_sheet').box([0, 0, 0], [16, .5, 16], c + '_sheet'))
     block('straw_mat', 'ござ', 'Straw Mat', Model('straw_mat').box([0, 0, 0], [16, 1, 16], 'straw_mat'))
 
 
@@ -392,13 +544,31 @@ def skirt(m, c, y=14):
 
 def stalls():
     block('stall_post', '屋台の柱', 'Stall Post', Model('steel').box([7, 0, 7], [9, 16, 9], 'steel'))
-    for c, ja, en in (('red', '屋台の台・赤', 'Red Stall Counter'), ('blue', '屋台の台・青', 'Blue Stall Counter')):
+    for c, ja, en in (('red', '屋台の台・赤', 'Red Stall Counter'), ('blue', '屋台の台・青', 'Blue Stall Counter'), ('yellow', '屋台の台・黄', 'Yellow Stall Counter'), ('green', '屋台の台・緑', 'Green Stall Counter')):
         m = Model('pale_wood').box([0, 15, 0], [16, 16, 16], 'pale_wood')
         skirt(m, c, 15)
         block(f'{c}_stall_counter', ja, en, m)
     m = Model('pale_wood').box([0, 14.5, 0], [16, 16, 16], 'pale_wood').box([0, 4, 1], [16, 5, 15], 'pale_wood')
     legs(m, 'pale_wood', 0, .5, 16, 15.5, 14.5, 2)
     block('wooden_stall_counter', '屋台の台・木', 'Wooden Stall Counter', m)
+    m = Model('paper').box([0, 15, 1], [16, 16, 15], 'table_top')
+    for x in (1, 14): m.box([x, 0, 2], [x + 1, 15, 3], 'steel').box([x, 0, 13], [x + 1, 15, 14], 'steel').box([x, 4, 3], [x + 1, 5, 13], 'steel')
+    block('folding_table', '長机', 'Folding Table', m)
+    m = Model('menu')
+    for z, f in ((5.5, 'north'), (10, 'south')):
+        m.box([2, 1, z], [14, 15.5, z + .5], {f: 'menu', '*': 'dark_wood'}, {f: FULL})
+        for x in (2, 13.2): m.box([x, 0, z], [x + .8, 1, z + .5], 'dark_wood')
+    m.box([1.6, 15.5, 5.2], [14.4, 16, 10.8], 'dark_wood')
+    block('menu_board', 'お品書きの立て看板', 'Menu Board', m)
+    m = Model('crate_yellow')
+    for y, t in ((0, 'crate_yellow'), (8, 'crate_red')):
+        for a, b in (([1, y, 2], [15, y + 7.6, 3]), ([1, y, 13], [15, y + 7.6, 14]), ([1, y, 3], [2, y + 7.6, 13]), ([14, y, 3], [15, y + 7.6, 13])):
+            m.box(a, b, t, {f: [0, 0, 16, 8] for f in FACES[:4]})
+        m.box([2, y, 3], [14, y + .8, 13], t)
+    for i in range(12):
+        x, z = 3.6 + i % 4 * 2.9, 4.8 + i // 4 * 3.2
+        m.box([x - .8, 8.8, z - .8], [x + .8, 14, z + .8], 'bottle').box([x - .4, 14, z - .4], [x + .4, 15.8, z + .4], 'bottle').box([x - .5, 15.4, z - .5], [x + .5, 16, z + .5], 'gold')
+    block('drink_crates', '飲み物のケース', 'Drink Crates', m)
     m = Model('pale_wood').box([1, 0, 3], [15, 3, 13], 'pale_wood')
     for i, (x, z) in enumerate((x, z) for z in (5, 8, 11) for x in (3.5, 6.5, 9.5, 12.5)):
         m.box([x - .25, 3, z - .25], [x + .25, 6, z + .25], 'paper').box([x - 1.2, 5.5, z - 1.2], [x + 1.2, 8, z + 1.2], 'red_enamel')
@@ -451,6 +621,16 @@ def square():
     m = Model('blue_enamel').box([0, 7, 4], [16, 8, 12], 'blue_enamel')
     for x in (1, 13.5): m.box([x, 0, 5], [x + 1.2, 7, 6.2], 'steel').box([x, 0, 9.8], [x + 1.2, 7, 11], 'steel').box([x, 0, 4], [x + 1.2, .8, 12], 'steel')
     block('spectator_bench', '観覧席の長いす', 'Spectator Bench', m)
+    m = Model('blue_enamel').box([2.5, 7.4, 3], [13.5, 8.2, 12], 'seat_vinyl').box([2.5, 11, 12.4], [13.5, 16, 13.2], 'seat_vinyl')
+    for x in (2, 13): m.box([x, 0, 11.6], [x + 1, 16, 12.4], 'steel').box([x, 0, 3.4], [x + 1, 7.4, 4.2], 'steel').box([x, 0, 3.4], [x + 1, .8, 12.4], 'steel')
+    block('folding_chair', 'パイプ椅子', 'Folding Chair', m)
+    m = Model('dark_wood').box([6.2, 0, 6.2], [9.8, 16, 9.8], 'pole_wood', {f: [0, 0, 4, 16] for f in FACES[:4]})
+    block('festival_pole', '祭りの柱', 'Festival Pole', m)
+    m = Model('sake_red')
+    for a, b in ((1, 3), (3, 1)):
+        m.box([a, 0, b], [16 - a, 15, 16 - b], {'north': 'sake_red', 'south': 'sake_red', 'east': 'sake_blue', 'west': 'sake_blue', '*': 'paper'}, {f: [a, 0, 16 - a, 16] if f in ('north', 'south') else [b, 0, 16 - b, 16] for f in FACES[:4]})
+    m.box([2, 15, 3.5], [14, 15.6, 12.5], 'pale_wood')
+    block('sake_cask', '菰樽', 'Sake Cask', m)
     m = Model('bamboo_pole')
     for x in (0, 4, 8, 12): m.box([x + 1, 0, 7.3], [x + 2.5, 16, 8.7], 'bamboo_pole')
     for y in (3, 11): m.box([0, y, 6.4], [16, y + 1.3, 7.4], 'bamboo_pole')
@@ -506,10 +686,21 @@ def games():
     put(A / 'blockstates' / f'{name}.json', dict(multipart=[dict(apply=dict(model=ident(f'block/{name}_water')))] +
         [dict(when={f: 'false'}, apply=dict(model=ident(f'block/{name}_wall'), **({'y': y} if y else {}))) for f, y in TURN]))
     name = 'goldfish_bowl'
-    m = Model('glass', 'translucent').box([3, 0, 3], [13, .6, 13], 'glass').box([3.4, .6, 3.4], [12.6, 7.4, 12.6], 'water', only=['up'])
-    for a, b in (([3, .6, 3], [13, 9, 3.3]), ([3, .6, 12.7], [13, 9, 13]), ([3, .6, 3.3], [3.3, 9, 12.7]), ([12.7, .6, 3.3], [13, 9, 12.7])): m.box(a, b, 'glass')
-    for a, b in (([3.4, 9, 3.4], [12.6, 10.4, 4]), ([3.4, 9, 12], [12.6, 10.4, 12.6]), ([3.4, 9, 4], [4, 10.4, 12]), ([12, 9, 4], [12.6, 10.4, 12])): m.box(a, b, 'vinyl')
-    m.box([3.4, .6, 3.4], [12.6, 1.2, 12.6], 'ice').box([10.2, 1.2, 9.6], [10.6, 6, 10], 'green_net').box([5, 1.2, 10.4], [5.4, 4.6, 10.8], 'green_net')
+    # Eight sides, wide in the middle, with a blue wavy rim. Only the outer faces are there, so the glass stays clear.
+    m = Model('glass', 'translucent')
+    def round_(y0, y1, r, t, uv=None):
+        w = .4143 * r
+        for turn in (0, 45):
+            rot = dict(origin=[8, 8, 8], axis='y', angle=turn) if turn else None
+            m.box([8 - w, y0, 8 - r], [8 + w, y1, 8 + r], t, only=['north', 'south'], rot=rot, uv=uv).box([8 - r, y0, 8 - w], [8 + r, y1, 8 + w], t, only=['east', 'west'], rot=rot, uv=uv)
+    def disc(y, r, t, side='up'):
+        w = .4143 * r
+        m.box([8 - w, y, 8 - r], [8 + w, y, 8 + r], t, only=[side]).box([8 - r, y, 8 - w], [8 - w, y, 8 + w], t, only=[side]).box([8 + w, y, 8 - w], [8 + r, y, 8 + w], t, only=[side])
+    for y0, y1, r in ((0, .7, 3.4), (.7, 1.8, 4.4), (1.8, 6.4, 5), (6.4, 7.8, 4.4), (7.8, 8.8, 3.5)): round_(y0, y1, r, 'glass')
+    for y0, y1, r in ((8.8, 9.4, 4.1), (9.4, 9.9, 4.7)): round_(y0, y1, r, 'vinyl')
+    disc(9.9, 4.7, 'vinyl', 'down'); disc(6.6, 4.3, 'water'); disc(.05, 3.4, 'glass', 'down')
+    # Gravel, weed and a stone
+    m.box([5, .1, 5], [11, 1, 11], 'ice').box([10, 1, 9.2], [10.4, 5.6, 9.6], 'green_net').box([9.4, 1, 10], [9.8, 4, 10.4], 'green_net').box([5.6, 1, 9.4], [7.2, 2, 10.6], 'dark_steel')
     m.save(name)
     names[f'block.{NS}.{name}'] = ('金魚鉢', 'Goldfish Bowl'); loot.append(name)
     put(A / 'models/item' / f'{name}.json', dict(parent=ident('block/' + name)))
@@ -627,19 +818,30 @@ def recipes():
     planks, slabs = '#minecraft:planks', '#minecraft:wooden_slabs'
     for c in ('red', 'white', 'yellow'): craft(f'{c}_festival_lantern', ['PBP', 'PTP', 'PDP'], 4, P='paper', B='bamboo', T='torch', D=c + '_dye')
     craft('lantern_string', ['SSS', 'LWL'], 4, S='string', L=ident('red_festival_lantern'), W=ident('white_festival_lantern'))
+    for c in ('red', 'white'): craft(c + '_lantern_string', ['SSS', 'LLL'], 6, S='string', L=ident(c + '_festival_lantern'))
+    craft('bulb_string', ['SSS', 'GTG'], 6, S='string', G='glass_pane', T='glowstone_dust')
+    craft('lantern_rack', ['SSS', 'LLL', 'SSS'], 2, S='stick', L=ident('white_festival_lantern'))
+    for w, dye in (('fireworks', 'blue'), ('festival', 'red'), ('evening', 'green')): craft(w + '_sign', ['PPP', 'GDG', 'PPP'], 5, P=planks, G='yellow_dye', D=dye + '_dye')
+    for c in ('pink', 'blue', 'yellow'): craft(c + '_streamer', ['S', 'D', 'P'], 2, S='string', D=c + '_dye', P='paper')
     craft('lantern_pole', ['L', 'S', 'S'], 1, L=ident('white_festival_lantern'), S='stick')
     craft('floodlight', ['GWG', 'WLW', ' I '], 1, G='glass', W='white_wool', L='glowstone', I='iron_ingot')
     for c in ('red', 'blue', 'yellow', 'green'): craft(f'{c}_canopy', ['CWC', 'SSS'], 6, C=c + '_wool', W='white_wool', S='stick')
     craft('white_canopy', ['WWW', 'SSS'], 6, W='white_wool', S='stick')
-    for w, dye in dict(shaved_ice='light_blue_dye', takoyaki='red_dye', yakisoba='yellow_dye', ikayaki='blue_dye', karaage='orange_dye', goldfish='pink_dye', shooting='green_dye', masks='magenta_dye', headquarters='black_dye').items():
+    for w, dye in dict(shaved_ice='light_blue_dye', takoyaki='red_dye', yakisoba='yellow_dye', ikayaki='blue_dye', karaage='orange_dye', goldfish='pink_dye', shooting='green_dye', masks='magenta_dye', headquarters='black_dye', candy_apple='red_wool', cotton_candy='pink_wool',
+                       frankfurter='brown_dye', dango='lime_dye', ramune='cyan_dye').items():
         mix(w + '_noren', 5, *[ident('plain_noren')] * 5, dye, 'paper')
     craft('plain_noren', ['SSS', 'RWR'], 5, S='stick', R='red_wool', W='white_wool')
     craft('red_white_curtain', ['RWR', 'RWR'], 8, R='red_wool', W='white_wool')
+    craft('blue_white_curtain', ['BWB', 'BWB'], 8, B='light_blue_wool', W='white_wool')
+    for c in ('pink', 'green'): craft(c + '_sheet', ['CC'], 6, C=c + '_carpet')
+    craft('folding_table', ['SSS', 'N N', 'N N'], 2, S=slabs, N='iron_nugget'); craft('folding_chair', ['N  ', 'NBN', 'N N'], 2, N='iron_nugget', B='blue_dye')
+    craft('menu_board', [' S ', 'PIP', 'S S'], 1, S='stick', P='paper', I='ink_sac'); craft('drink_crates', ['GGG', 'PYP', 'PPP'], 2, G='glass_bottle', P=planks, Y='yellow_dye')
+    craft('festival_pole', ['L', 'L'], 6, L='#minecraft:logs'); craft('sake_cask', ['WSW', 'WBW', 'WSW'], 2, W='wheat', S='string', B='barrel')
     craft('ice_flag', ['S', 'W', 'D'], 1, S='stick', W='white_wool', D='red_dye')
     for w, dye in (('festival', 'red'), ('fireworks', 'blue'), ('stalls', 'yellow')): craft(w + '_nobori', ['SW', 'SW', 'S '], 2, S='stick', W=dye + '_wool')
     craft('blue_sheet', ['CC'], 6, C='blue_carpet'); craft('straw_mat', ['WW'], 3, W='wheat')
     craft('stall_post', ['N', 'N', 'N'], 4, N='iron_nugget')
-    for c in ('red', 'blue'): craft(f'{c}_stall_counter', ['SSS', 'CPC'], 3, S=slabs, C=c + '_carpet', P=planks)
+    for c in ('red', 'blue', 'yellow', 'green'): craft(f'{c}_stall_counter', ['SSS', 'CPC'], 3, S=slabs, C=c + '_carpet', P=planks)
     craft('wooden_stall_counter', ['SSS', 'T T', 'SSS'], 3, S=slabs, T='stick')
     craft('candy_apple_stand', ['AAA', 'SSS'], 1, A=food('candy_apple'), S=slabs)
     craft('cotton_candy_rack', ['TTT', 'CCC', 'S S'], 1, T='stick', C=food('cotton_candy'), S=slabs)
@@ -667,7 +869,7 @@ def data():
     survive = [dict(condition='minecraft:survives_explosion')]
     for n in loot:
         cond = list(survive)
-        if n.endswith('_nobori'): cond.append(dict(condition='minecraft:block_state_property', block=ident(n), properties=dict(half='lower')))
+        if n.endswith(('_nobori', '_streamer')): cond.append(dict(condition='minecraft:block_state_property', block=ident(n), properties=dict(half='lower')))
         put(D / 'loot_table/blocks' / f'{n}.json', dict(type='minecraft:block', pools=[dict(rolls=1, entries=[dict(type='minecraft:item', name=ident(n))], conditions=cond)]))
     def pick(entries, rolls=1):
         out = []
@@ -687,9 +889,13 @@ def data():
     put(D / 'tags/worldgen/structure/holds_festivals.json', dict(values=['#minecraft:village'] + [dict(id='japanese_hot_springs:' + t, required=False) for t in ('onsen_town', 'hillside_town', 'river_town')]))
     put(D / 'tags/worldgen/biome/has_structure/fireworks_venue.json', dict(values=['minecraft:' + b for b in ('plains', 'sunflower_plains', 'meadow', 'savanna', 'snowy_plains', 'forest', 'flower_forest', 'birch_forest', 'old_growth_birch_forest', 'cherry_grove', 'taiga', 'snowy_taiga', 'savanna_plateau')]))
     put(D / 'worldgen/structure/fireworks_venue.json', dict(type=ident('fireworks_venue'), biomes='#' + ident('has_structure/fireworks_venue'), step='top_layer_modification', terrain_adaptation='beard_thin', spawn_overrides=dict(monster=dict(bounding_box='piece', spawns=[]))))
-    put(D / 'worldgen/structure_set/fireworks_venue.json', dict(structures=[dict(structure=ident('fireworks_venue'), weight=1)],
-        placement=dict(type='minecraft:random_spread', salt=508271093, spacing=64, separation=32, exclusion_zone=dict(other_set='minecraft:villages', chunk_count=8))))
-    metal = [n for n in loot if n in ('stall_post', 'floodlight', 'ramune_tub', 'spectator_bench', 'trash_bins', 'barricade', 'loudspeaker', 'generator', 'gas_cylinder', 'fire_buckets')]
+    # The ground, its launch site and the village in front of it are searched for together, in the same cell. See Spots.
+    put(D / 'worldgen/structure/launch_site.json', dict(type=ident('fireworks_venue'), biomes='#minecraft:is_overworld', launch_site=True, step='top_layer_modification', terrain_adaptation='beard_thin', spawn_overrides=dict(monster=dict(bounding_box='piece', spawns=[]))))
+    put(D / 'worldgen/structure/venue_village.json', dict(type=ident('venue_village'), biomes='#minecraft:is_overworld', step='surface_structures', terrain_adaptation='beard_thin', spawn_overrides={}))
+    for name, part in (('fireworks_venue', {}), ('launch_site', dict(launch_site=True)), ('venue_village', dict(village=True))):
+        put(D / f'worldgen/structure_set/{name}.json', dict(structures=[dict(structure=ident(name), weight=1)], placement=dict(type=ident('level_land'), salt=508271093, spacing=512, separation=326,
+            biomes='#' + ident('has_structure/fireworks_venue'), avoid='minecraft:villages', **part)))
+    metal = [n for n in loot if n in ('stall_post', 'folding_table', 'folding_chair', 'floodlight', 'ramune_tub', 'spectator_bench', 'trash_bins', 'barricade', 'loudspeaker', 'generator', 'gas_cylinder', 'fire_buckets')]
     for tool, extra in (('axe', [n for n in loot if n not in metal]), ('pickaxe', metal)):
         path = BASE / f'data/minecraft/tags/block/mineable/{tool}.json'
         old = json.loads(path.read_text())['values'] if path.exists() else []
@@ -700,10 +906,13 @@ TEXT = {
  f'itemGroup.{NS}.fair': ('Japanese Festivals：屋台と会場', 'Japanese Festivals: Stalls and Venue'),
  f'subtitles.{NS}.taiko': ('和太鼓が鳴る', 'Taiko booms'),
  f'filled_map.{NS}.fireworks_venue': ('花火大会の地図', 'Fireworks Festival Map'),
+ f'entity.{NS}.goldfish': ('金魚', 'Goldfish'), f'entity.{NS}.guest': ('祭りの客', 'Festival Guest'),
  f'commands.{NS}.hold': ('祭りの屋台を%s軒出しました', 'Set up a festival with %s stalls'),
  f'commands.{NS}.show': ('%s, %s の会場で花火を打ち上げました', 'Fired a show at the ground at %s, %s'),
  f'commands.{NS}.none': ('近くに花火大会の会場がありません', 'There is no launch ground nearby'),
- 'fish': dict(how=('ポイを手に持ち、水面を狙って右クリックを押し続けます。金魚の下で離すとすくえます', 'Hold a paper scoop and keep right-click pressed over the water. Let go under a fish'), torn=('ポイの紙が破れた！', 'The paper tore!'), missed=('逃げられた', 'It got away'), caught=('%sをすくった！', 'You scooped a %s!')),
+ 'fish': dict(how=('ポイを手に持ち、水面を狙って右クリックを押し続けます。金魚の下で離すとすくえます', 'Hold a paper scoop and keep right-click pressed over the water. Let go under a fish'), torn=('ポイの紙が破れた！', 'The paper tore!'), missed=('逃げられた', 'It got away'), caught=('%sをすくった！', 'You scooped a %s!'),
+            use1=('水に向かって右クリック：放流する', 'Right-click water: let it go'), use2=('金魚鉢に右クリック：中に入れる', 'Right-click a goldfish bowl: put it in'), use3=('放した金魚はポイか水入りバケツで捕まえられます', 'Catch it again with a paper scoop or a water bucket'),
+            bowl1=('金魚を持って右クリックすると、3匹まで飼えます', 'Right-click with a goldfish. It has room for three'), bowl2=('素手で右クリックすると、袋に戻せます', 'Right-click with an empty hand to take one out'), full=('この鉢はもういっぱいです', 'This bowl is full')),
  'shooting': dict(how=('コルク銃で景品を撃ち落とします。上の角を狙うと倒れやすくなります', 'Knock the prizes off with a cork rifle. Aim for the top'), won=('%sを落とした！', 'You won: %s'), wobble=('ぐらついた。もう一発！', 'It wobbles. Once more!'), empty=('コルク弾がありません', 'No corks left')),
  'igniter': dict(linked=('登録しました（%s台）', 'Linked (%s)'), unlinked=('登録を外しました（残り%s台）', 'Unlinked (%s left)'), full=('登録できるのは%s台までです', 'It holds up to %s launchers'), empty=('スニークしながら打ち上げ台を右クリックして登録してください', 'Sneak and right-click a launcher to link it'),
     elsewhere=('登録した台は別のディメンションにあります', 'The linked launchers are in another dimension'), fire=('%s台に点火の合図を送りました', 'Signal sent to %s launchers'), together=('打つ間隔: 同時', 'Interval: all at once'), gap=('打つ間隔: %s秒', 'Interval: %s s'), links=('登録: %s台', 'Linked: %s'),
@@ -725,4 +934,5 @@ def lang():
 def generate():
     textures()
     plain('water_blue', '#5aa9cc', 4)
+    guests.generate(save)
     lights(); cloths(); stalls(); square(); staff(); games(); items(); villagers(); recipes(); data(); lang()

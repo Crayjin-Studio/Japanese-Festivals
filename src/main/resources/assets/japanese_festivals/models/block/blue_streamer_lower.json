@@ -1,0 +1,138 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "streamer_blue_lower": "japanese_festivals:block/fair/streamer_blue_lower",
+    "particle": "#streamer_blue_lower"
+  },
+  "render_type": "minecraft:cutout",
+  "elements": [
+    {
+      "from": [
+        4,
+        0,
+        4.6
+      ],
+      "to": [
+        12,
+        16,
+        4.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#streamer_blue_lower",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#streamer_blue_lower",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        0,
+        11.4
+      ],
+      "to": [
+        12,
+        16,
+        11.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#streamer_blue_lower",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#streamer_blue_lower",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        4.6,
+        0,
+        4
+      ],
+      "to": [
+        4.6,
+        16,
+        12
+      ],
+      "faces": {
+        "east": {
+          "texture": "#streamer_blue_lower",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#streamer_blue_lower",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        11.4,
+        0,
+        4
+      ],
+      "to": [
+        11.4,
+        16,
+        12
+      ],
+      "faces": {
+        "east": {
+          "texture": "#streamer_blue_lower",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#streamer_blue_lower",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    }
+  ]
+}

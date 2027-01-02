@@ -52,17 +52,23 @@ tiles = [
 ]
 
 
+def coarse(tile):
+    """Sixteen pixels to a tile, like the textures of the game. The detail that averaging takes away comes back as contrast."""
+    small = tile.reshape(16, N // 16, 16, N // 16).mean((1, 3))
+    middle = small.mean()
+    return middle + (small - middle) * min(2.2, tile.std() / max(small.std(), 1e-6))
+
+
 def generate(root):
-    sheet = np.vstack([np.hstack(tiles[i:i + 4]) for i in range(0, 16, 4)])
+    sheet = np.vstack([np.hstack([coarse(t) for t in tiles[i:i + 4]]) for i in range(0, 16, 4)])
     grey = np.rint(np.clip(sheet, 0, 1) * 255).astype('uint8')
     rgba = np.dstack([grey] * 3 + [np.full_like(grey, 255)])
     # Soft contact shadow, in the alpha of the last tile.
-    y, x = np.mgrid[-1:1:N * 1j, -1:1:N * 1j]
-    rgba[-N:, -N:, :3] = 0
-    rgba[-N:, -N:, 3] = np.rint(140 * np.clip(1 - np.hypot(x, y), 0, 1) ** 1.6)
+    y, x = np.mgrid[-.94:.94:16j, -.94:.94:16j]
+    rgba[-16:, -16:, :3] = 0
+    rgba[-16:, -16:, 3] = np.rint(140 * np.clip(1 - np.hypot(x, y), 0, 1) ** 1.6)
     path = root / 'textures/workshop.png'
     Image.fromarray(rgba, 'RGBA').save(path)
-    path.with_suffix('.png.mcmeta').write_text('{"texture":{"blur":true}}\n')
 
 
 if __name__ == '__main__':

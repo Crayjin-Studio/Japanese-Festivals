@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "japanese_festivals:block/bulb_string"
+    },
+    "facing=east": {
+      "model": "japanese_festivals:block/bulb_string",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "japanese_festivals:block/bulb_string",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "japanese_festivals:block/bulb_string",
+      "y": 270
+    }
+  }
+}

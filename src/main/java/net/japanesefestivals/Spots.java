@@ -33,13 +33,14 @@ final class Spots extends RandomSpreadStructurePlacement {
         Codec.intRange(0,4096).fieldOf("separation").forGetter(RandomSpreadStructurePlacement::separation),
         RegistryCodecs.homogeneousList(Registries.BIOME).fieldOf("biomes").forGetter(p->p.biomes),
         StructureSet.CODEC.fieldOf("avoid").forGetter(p->p.avoid),
-        Codec.BOOL.optionalFieldOf("launch_site",false).forGetter(p->p.launch)
+        Codec.BOOL.optionalFieldOf("launch_site",false).forGetter(p->p.launch),
+        Codec.BOOL.optionalFieldOf("village",false).forGetter(p->p.village)
     ).apply(i,Spots::new));
 
     private final int seed;
     private final HolderSet<Biome> biomes;
     private final Holder<StructureSet> avoid;
-    final boolean launch;
+    final boolean launch,village;
     /** Where the terrain of the seed comes from. Known as soon as the first chunk is asked for. */
     private record Land(RandomState noise,BiomeSource source,long seed) {}
     private volatile Land land;
@@ -50,9 +51,9 @@ final class Spots extends RandomSpreadStructurePlacement {
     static final Set<Long> NARROW=ConcurrentHashMap.newKeySet();
     private static final Set<List<Number>> ASKED=ConcurrentHashMap.newKeySet();
 
-    private Spots(int salt,int spacing,int separation,HolderSet<Biome> biomes,Holder<StructureSet> avoid,boolean launch) {
+    private Spots(int salt,int spacing,int separation,HolderSet<Biome> biomes,Holder<StructureSet> avoid,boolean launch,boolean village) {
         super(spacing,Math.min(separation,spacing-1),RandomSpreadType.LINEAR,salt);
-        this.seed=salt;this.biomes=biomes;this.avoid=avoid;this.launch=launch;
+        this.seed=salt;this.biomes=biomes;this.avoid=avoid;this.launch=launch;this.village=village;
     }
     @Override public StructurePlacementType<?> type() { return Fair.SPOTS.get(); }
 
@@ -70,7 +71,7 @@ final class Spots extends RandomSpreadStructurePlacement {
     @Override protected boolean isPlacementChunk(ChunkGeneratorStructureState state,int x,int z) {
         know(state);
         var lay=lay(state,Math.floorDiv(x,spacing()),Math.floorDiv(z,spacing()));
-        return lay!=null && lay.chunk(launch).equals(new ChunkPos(x,z));
+        return lay!=null && chunk(land,lay).equals(new ChunkPos(x,z));
     }
     /** Asked by maps and by the command that locates structures. */
     @Override public ChunkPos getPotentialStructureChunk(long seed,int x,int z) {
@@ -82,7 +83,35 @@ final class Spots extends RandomSpreadStructurePlacement {
             if(i!=4 && ASKED.add(List.<Number>of(seed,nx,nz))) CompletableFuture.runAsync(()->lay(now.noise,now.source,seed,nx,nz),net.minecraft.Util.backgroundExecutor());
         }
         var lay=now==null || now.seed!=seed?null:lay(now.noise,now.source,seed,cx,cz);
-        return lay==null?super.getPotentialStructureChunk(seed,x,z):lay.chunk(launch);
+        return lay==null?super.getPotentialStructureChunk(seed,x,z):chunk(now,lay);
+    }
+
+    // ---- the village beside it ----
+
+    private static final Map<RandomState,Map<Lay,BlockPos>> VILLAGES=Collections.synchronizedMap(new WeakHashMap<>());
+    private ChunkPos chunk(Land land,Lay lay) { return village?new ChunkPos(village(land.noise,land.source,land.seed,lay)):lay.chunk(launch); }
+    /** Middle of the village that the visitors pass on their way, at the height 0. It lies in front of the entrance, a little to one side where the land is better there. */
+    BlockPos village(RandomState noise,BiomeSource source,long seed,Lay lay) {
+        return VILLAGES.computeIfAbsent(noise,k->new ConcurrentHashMap<>()).computeIfAbsent(lay,k->{
+            var land=new Land(noise,source,seed);
+            var f=new Grounds.Frame(new BlockPos(lay.x,0,lay.z),lay.front);
+            BlockPos best=null;
+            double least=Double.MAX_VALUE;
+            for(int away:new int[]{-148,-164}) for(int side:new int[]{0,24,-24,48,-48,72,-72}) {
+                var p=f.at(side,0,away);
+                int y=height(land,p.getX(),p.getZ());
+                double value=Math.abs(side)/60.+(away<-150?.4:0);
+                if(y<DRY || y>DRY+60) value+=200;
+                else {
+                    var around=new Grounds.Frame(p,lay.front);
+                    double rough=uneven(land,around,-64,64,-64,40,y);
+                    value+=rough>90?20:rough;
+                    value+=Math.abs(y-height(land,lay.x,lay.z))*.12;
+                }
+                if(value<least) { least=value;best=p; }
+            }
+            return best;
+        });
     }
 
     // ---- looking for level land ----

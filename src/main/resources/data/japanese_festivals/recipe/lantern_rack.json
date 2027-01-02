@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SSS",
+    "LLL",
+    "SSS"
+  ],
+  "key": {
+    "S": {
+      "item": "minecraft:stick"
+    },
+    "L": {
+      "item": "japanese_festivals:white_festival_lantern"
+    }
+  },
+  "result": {
+    "id": "japanese_festivals:lantern_rack",
+    "count": 2
+  }
+}
