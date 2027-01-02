@@ -3,6 +3,7 @@ package net.japanesefestivals;
 import com.mojang.serialization.MapCodec;
 import com.mojang.datafixers.util.Either;
 import java.util.*;
+import java.util.function.*;
 import net.minecraft.core.*;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -19,7 +20,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.*;
 import net.minecraft.world.level.levelgen.structure.pieces.*;
 import net.minecraft.world.level.levelgen.structure.pools.*;
-import net.minecraft.world.level.levelgen.structure.pools.alias.PoolAliasLookup;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.structures.JigsawStructure;
 
 /**
@@ -29,7 +30,7 @@ import net.minecraft.world.level.levelgen.structure.structures.JigsawStructure;
 final class Hamlet extends Structure {
     static final MapCodec<Hamlet> CODEC=simpleCodec(Hamlet::new);
     /** How many pieces may follow each other, and how far they go. Villages of the game stop at 6 and 80. */
-    private static final int DEPTH=11,REACH=110,TRIES=7,PLENTY=46;
+    private static final int DEPTH=11,REACH=110,TRIES=9,PLENTY=46;
     private Hamlet(StructureSettings settings) { super(settings); }
     @Override public StructureType<?> type() { return Fair.HAMLET.get(); }
 
@@ -41,7 +42,7 @@ final class Hamlet extends Structure {
     }
     /** Streets follow the land, houses do not. */
     private static boolean street(StructurePiece piece) { return piece instanceof PoolElementStructurePiece p && p.getElement().getProjection()==StructureTemplatePool.Projection.TERRAIN_MATCHING; }
-    private static boolean house(StructurePiece piece) { var b=piece.getBoundingBox();return !street(piece) && Math.min(b.getXSpan(),b.getZSpan())>4 && b.getYSpan()>3; }
+    static boolean house(StructurePiece piece) { var b=piece.getBoundingBox();return !street(piece) && Math.min(b.getXSpan(),b.getZSpan())>4 && b.getYSpan()>3; }
 
     @Override protected Optional<GenerationStub> findGenerationPoint(GenerationContext c) {
         var set=c.registryAccess().registryOrThrow(Registries.STRUCTURE_SET).get(Venue.SET);
@@ -52,8 +53,7 @@ final class Hamlet extends Structure {
         if(!new ChunkPos(middle).equals(c.chunkPos())) return Optional.empty();
         int y=ground(c,middle.getX(),middle.getZ());
         var biome=c.chunkGenerator().getBiomeSource().getNoiseBiome(QuartPos.fromBlock(middle.getX()),QuartPos.fromBlock(y),QuartPos.fromBlock(middle.getZ()),c.randomState().sampler());
-        var pool=c.registryAccess().registryOrThrow(Registries.TEMPLATE_POOL).getHolder(ResourceKey.create(Registries.TEMPLATE_POOL,ResourceLocation.withDefaultNamespace("village/"+style(biome,middle.atY(y))+"/town_centers")));
-        if(pool.isEmpty()) return Optional.empty();
+        var start=ResourceLocation.withDefaultNamespace("village/"+style(biome,middle.atY(y))+"/town_centers");
 
         // The road comes first: nothing may stand in its way.
         var venue=new Grounds.Frame(new BlockPos(lay.x(),0,lay.z()),lay.front());
@@ -61,41 +61,35 @@ final class Hamlet extends Structure {
         BlockPos a=venue.at(Grounds.LEFT-Venue.Site.MARGIN-2,0,Grounds.FRONT-Venue.Site.MARGIN-2),b=venue.at(Grounds.RIGHT+Venue.Site.MARGIN+2,0,Venue.Site.FIELD);
         int x0=Math.min(a.getX(),b.getX()),x1=Math.max(a.getX(),b.getX()),z0=Math.min(a.getZ(),b.getZ()),z1=Math.max(a.getZ(),b.getZ());
 
-        GenerationStub best=null;
-        List<StructurePiece> most=List.of();
-        int houses=0;
+        List<StructurePiece> best=List.of();
+        long houses=0;
+        BiPredicate<BoundingBox,Boolean> allowed=(box,fixed)->{
+            if(box.intersects(x0,z0,x1,z1)) return false;
+            if(fixed) for(var p:way) if(box.intersects(p.getX()-4,p.getZ()-4,p.getX()+4,p.getZ()+4)) return false;
+            return true;
+        };
+        // Heights are slow to find. Sketches make do with a coarse grid, and only the best of them is laid out on the true land.
+        var grid=new HashMap<Long,Integer>();
+        IntBinaryOperator corner=(x,z)->grid.computeIfAbsent(ChunkPos.asLong(x,z),k->ground(c,x*16,z*16)),rough=(x,z)->{
+            int u=Math.floorDiv(x,16),v=Math.floorDiv(z,16);
+            return (int)Math.round(Mth.lerp2((x-u*16)/16.,(z-v*16)/16.,corner.applyAsInt(u,v),corner.applyAsInt(u+1,v),corner.applyAsInt(u,v+1),corner.applyAsInt(u+1,v+1)));
+        };
+        var ends=new HashMap<StructurePoolElement,Map<Rotation,List<StructureTemplate.StructureBlockInfo>>>();
+        long seed=c.random().nextLong(),choice=0;
         for(int n=0;n<TRIES && houses<PLENTY;n++) {
-            var stub=JigsawPlacement.addPieces(c,pool.get(),Optional.empty(),DEPTH,middle,true,Optional.of(Heightmap.Types.WORLD_SURFACE_WG),REACH,PoolAliasLookup.EMPTY,JigsawStructure.DEFAULT_DIMENSION_PADDING,JigsawStructure.DEFAULT_LIQUID_SETTINGS);
-            if(stub.isEmpty()) continue;
-            var all=stub.get().getPiecesBuilder().build().pieces();
+            var all=Streets.lay(c,start,middle,DEPTH,REACH,seed+n,ends,rough,rough,allowed);
             // Nobody would come to an abandoned one.
             if(all.isEmpty() || all.getFirst().toString().contains("zombie")) continue;
-            var gone=new ArrayList<BoundingBox>();
-            var left=new ArrayList<StructurePiece>();
-            for(var piece:all) {
-                var box=piece.getBoundingBox();
-                boolean wrong=box.intersects(x0,z0,x1,z1) && piece!=all.getFirst();
-                if(!street(piece) && piece!=all.getFirst()) for(var p:way) wrong|=box.intersects(p.getX()-4,p.getZ()-4,p.getX()+4,p.getZ()+4);
-                if(wrong) gone.add(box);else left.add(piece);
-            }
-            // People and animals of a house that is not there, and streets that no longer lead anywhere
-            left.removeIf(piece->{ var at=piece.getBoundingBox().getCenter();return gone.stream().anyMatch(box->box.isInside(at)); });
-            var joined=new LinkedHashSet<StructurePiece>(List.of(all.getFirst()));
-            var open=new ArrayDeque<>(joined);
-            while(!open.isEmpty()) {
-                var near=open.remove().getBoundingBox().inflatedBy(1);
-                for(var piece:left) if(near.intersects(piece.getBoundingBox()) && joined.add(piece)) open.add(piece);
-            }
-            int count=(int)joined.stream().filter(Hamlet::house).count();
-            if(count<=houses) continue;
-            houses=count;best=stub.get();
-            most=all.stream().filter(joined::contains).toList();
+            long count=all.stream().filter(Hamlet::house).count();
+            if(count>houses) { houses=count;choice=seed+n;best=all; }
         }
-        if(best==null) return Optional.empty();
+        if(best.isEmpty()) return Optional.empty();
+        var exact=new HashMap<Long,Integer>();
+        best=Streets.lay(c,start,middle,DEPTH,REACH,choice,ends,rough,(x,z)->exact.computeIfAbsent(BlockPos.asLong(x,0,z),k->ground(c,x,z)),allowed);
         var pieces=new StructurePiecesBuilder();
-        most.forEach(pieces::addPiece);
+        best.forEach(pieces::addPiece);
         pieces.addPiece(new Road(way,c.random().nextLong()));
-        return Optional.of(new GenerationStub(best.position(),Either.right(pieces)));
+        return Optional.of(new GenerationStub(middle.atY(y),Either.right(pieces)));
     }
     private static int ground(GenerationContext c,int x,int z) { return c.chunkGenerator().getFirstFreeHeight(x,z,Heightmap.Types.WORLD_SURFACE_WG,c.heightAccessor(),c.randomState()); }
     /** From the gate to the square in a gentle curve. */

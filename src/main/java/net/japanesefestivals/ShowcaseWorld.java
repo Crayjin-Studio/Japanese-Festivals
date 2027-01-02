@@ -37,7 +37,7 @@ final class ShowcaseWorld {
                     var found=l.getChunkSource().getGenerator().findNearestMapStructure(l,set,BlockPos.ZERO,100,false);
                     if(found!=null) goal=found.getFirst();
                 } else {
-                    goal=Festivities.nearest(l,BlockPos.ZERO);
+                    if(!kind.equals("survey")) goal=Festivities.nearest(l,BlockPos.ZERO);
                     if(kind.equals("survey")) {
                         // The rules of the programme, for many nights and both sizes of the site
                         int bad=0,least=99999,most=0;
@@ -76,6 +76,8 @@ final class ShowcaseWorld {
                             }
                             System.out.println("World test site "+one+" land "+low+" to "+high);
                         }
+                        System.out.println("World test warm");
+                        for(var one:all) village(l,one);
                         double near=1e9;
                         for(var one:all) for(var two:all) if(one!=two) near=Math.min(near,Math.sqrt(one.launch().distSqr(two.launch())));
                         System.out.println("World test survey "+all.size()+" of "+cells+", nearest pair "+(int)near+", ms "+(System.nanoTime()-a)/1000000);
@@ -243,7 +245,7 @@ final class ShowcaseWorld {
         var set=l.registryAccess().registryOrThrow(Registries.STRUCTURE_SET).get(Venue.SET);
         var spots=(Spots)set.placement();
         var state=l.getChunkSource().getGeneratorState();
-        int cx=Math.floorDiv(goal.getX()>>4,spots.spacing()),cz=Math.floorDiv(goal.getZ()>>4,spots.spacing());
+        int cx=Math.floorDiv(site.middle().getX()>>4,spots.spacing()),cz=Math.floorDiv(site.middle().getZ()>>4,spots.spacing());
         var lay=spots.lay(state,cx,cz);
         var at=spots.village(l.getChunkSource().randomState(),l.getChunkSource().getGenerator().getBiomeSource(),l.getSeed(),lay);
         long a=System.nanoTime();

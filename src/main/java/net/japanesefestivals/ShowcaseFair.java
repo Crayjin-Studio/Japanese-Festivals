@@ -76,7 +76,7 @@ final class ShowcaseFair {
         }
         if(k==156) { var near=mc.level.getEntitiesOfClass(Goldfish.Fish.class,mc.player.getBoundingBox().inflate(2.5));if(!near.isEmpty()) mc.gameMode.interact(mc.player,near.getFirst(),net.minecraft.world.InteractionHand.MAIN_HAND); }
         if(k==162) report(mc,"scooped");
-        if(k==163) for(String c:new String[]{"tp @p 0.5 -60 -6.1 0 32","clear @p","give @p japanese_festivals:goldfish_red","give @p japanese_festivals:goldfish_calico","give @p japanese_festivals:goldfish_popeye"}) mc.player.connection.sendCommand(c);
+        if(k==163) for(String c:new String[]{"tp @p 0.5 -60 -6.3 0 20","clear @p","give @p japanese_festivals:goldfish_red","give @p japanese_festivals:goldfish_calico","give @p japanese_festivals:goldfish_popeye"}) mc.player.connection.sendCommand(c);
         var bowl=new BlockPos(0,-59,-5);
         if(k==175 || k==181 || k==187) { mc.player.getInventory().selected=(k-175)/6;mc.gameMode.useItemOn(mc.player,net.minecraft.world.InteractionHand.MAIN_HAND,new net.minecraft.world.phys.BlockHitResult(bowl.getCenter(),Direction.NORTH,bowl,false)); }
         if(k==200) { if(mc.level.getBlockEntity(bowl) instanceof Goldfish.Home home) System.out.println("World test bowl "+home.fish);shoot(mc,"fish-bowl"); }
