@@ -56,7 +56,7 @@ final class ShowcaseFair {
         var server=mc.getSingleplayerServer();
         if(k==1) {
             mc.options.fov().set(60);
-            for(String c:new String[]{"time set 6000","gamerule doDaylightCycle false","gamerule doMobSpawning false","weather clear","gamemode survival @p","tp @p 0.5 -60 -1.5 0 38",
+            for(String c:new String[]{"time set 6000","gamerule sendCommandFeedback false","gamerule doDaylightCycle false","gamerule doMobSpawning false","weather clear","gamemode survival @p","tp @p 0.5 -60 -1.5 0 38",
                 "fill -3 -61 0 2 -61 4 minecraft:water","fill -3 -62 0 2 -62 4 minecraft:sand","setblock 2 -61 4 minecraft:seagrass","setblock -3 -61 3 minecraft:seagrass","setblock -2 -60 4 minecraft:lily_pad","fill -3 -60 5 2 -60 5 minecraft:mossy_cobblestone_slab","setblock 1 -60 6 minecraft:azalea_leaves[persistent=true]",
                 "fill -2 -60 -5 2 -60 -5 minecraft:spruce_planks","fill -2 -60 -4 2 -58 -4 minecraft:oak_planks","setblock 1 -59 -5 minecraft:flower_pot","setblock -1 -59 -5 minecraft:lantern",
                 "give @p japanese_festivals:goldfish_red 3","give @p japanese_festivals:goldfish_calico 2","give @p japanese_festivals:goldfish_popeye 2","give @p japanese_festivals:poi","give @p minecraft:bread 4"}) mc.player.connection.sendCommand(c);
@@ -76,11 +76,16 @@ final class ShowcaseFair {
         }
         if(k==156) { var near=mc.level.getEntitiesOfClass(Goldfish.Fish.class,mc.player.getBoundingBox().inflate(2.5));if(!near.isEmpty()) mc.gameMode.interact(mc.player,near.getFirst(),net.minecraft.world.InteractionHand.MAIN_HAND); }
         if(k==162) report(mc,"scooped");
-        if(k==163) for(String c:new String[]{"tp @p 0.5 -60 -6.3 0 20","clear @p","give @p japanese_festivals:goldfish_red","give @p japanese_festivals:goldfish_calico","give @p japanese_festivals:goldfish_popeye"}) mc.player.connection.sendCommand(c);
+        if(k==163) for(String c:new String[]{"tp @p 0.5 -60 -6 0 27","clear @p","give @p japanese_festivals:goldfish_red","give @p japanese_festivals:goldfish_calico","give @p japanese_festivals:goldfish_popeye"}) mc.player.connection.sendCommand(c);
         var bowl=new BlockPos(0,-59,-5);
         if(k==175 || k==181 || k==187) { mc.player.getInventory().selected=(k-175)/6;mc.gameMode.useItemOn(mc.player,net.minecraft.world.InteractionHand.MAIN_HAND,new net.minecraft.world.phys.BlockHitResult(bowl.getCenter(),Direction.NORTH,bowl,false)); }
         if(k==200) { if(mc.level.getBlockEntity(bowl) instanceof Goldfish.Home home) System.out.println("World test bowl "+home.fish);shoot(mc,"fish-bowl"); }
-        if(k==206) mc.stop();
+        if(k>203 && k<225) mc.player.connection.sendCommand("tp @p 0.5 -59.5 -5.7 0 42");
+        if(k==225) shoot(mc,"fish-bowl-top");
+        if(k==227) { mc.options.hideGui=false;for(String c:new String[]{"clear @p","give @p japanese_festivals:goldfish_bowl","setblock -1 -59 -5 japanese_festivals:goldfish_bowl","tp @p 0 -60 -6.8 0 18"}) mc.player.connection.sendCommand(c);mc.player.getInventory().selected=0; }
+        if(k==260) { shoot(mc,"fish-bowl-hand");mc.options.hideGui=true;mc.player.connection.sendCommand("time set midnight"); }
+        if(k==275) shoot(mc,"fish-bowl-night");
+        if(k==280) mc.stop();
     }
     private static void report(Minecraft mc,String what) {
         var bags=new java.util.ArrayList<String>();

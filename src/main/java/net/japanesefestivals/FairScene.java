@@ -114,11 +114,15 @@ final class FairScene {
     private static void bowl(Goldfish.Home bowl,float partial,PoseStack pose,MultiBufferSource source,int light) {
         var level=bowl.getLevel();
         if(level==null) return;
-        double time=level.getGameTime()+(double)partial;
+        double time=level.getGameTime()%(24000*64)+(double)partial,seed=Math.floorMod(bowl.getBlockPos().asLong()*17,628)/100.;
         for(int i=0;i<bowl.fish.size();i++) {
-            var s=Goldfish.swim(bowl.getBlockPos().asLong()*17+i*911L,time,.15);
-            var breed=Goldfish.Breed.values()[bowl.fish.get(i)];
-            fish(new Goldfish.Swim(s.x(),.2+.09*i+.04*Math.sin(time*.02+i),s.z(),s.yaw(),breed),time%(24000*64),pose,source,light);
+            // They circle the weed a third of a round apart, each at its own pace within that and at its own depth.
+            double a=seed+i*Math.TAU/3+.02*time+.4*Math.sin(.011*time+2*i),r=.185+.02*Math.sin(.017*time+i);
+            pose.pushPose();
+            pose.translate(.5+r*Math.sin(a),.255+.035*Math.sin(.023*time+2.1*i),.5+r*Math.cos(a));
+            pose.scale(.8f,.8f,.8f);
+            fish(new Goldfish.Swim(0,0,0,a+Math.PI/2+.25,Goldfish.Breed.values()[bowl.fish.get(i)]),time,pose,source,light);
+            pose.popPose();
         }
     }
     private static final int FALL=14;

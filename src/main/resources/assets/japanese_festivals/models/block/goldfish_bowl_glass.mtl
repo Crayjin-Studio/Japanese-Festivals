@@ -1,0 +1,7 @@
+newmtl bowl_water
+Kd 1 1 1
+map_Kd #bowl_water
+
+newmtl bowl_glass
+Kd 1 1 1
+map_Kd #bowl_glass

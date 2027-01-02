@@ -260,7 +260,7 @@ final class Goldfish {
 
     /** Glass bowl for up to three fish. */
     static final class Bowl extends BaseEntityBlock {
-        private static final VoxelShape SHAPE=Shapes.or(Block.box(3,0,3,13,9,13),Block.box(4,9,4,12,11,12));
+        private static final VoxelShape SHAPE=Shapes.or(Block.box(2,0,2,14,7,14),Block.box(3,7,3,13,10,13));
         Bowl(Properties p) { super(p.noOcclusion()); }
         @Override protected com.mojang.serialization.MapCodec<Bowl> codec() { return simpleCodec(Bowl::new); }
         @Override protected RenderShape getRenderShape(BlockState s) { return RenderShape.MODEL; }

@@ -1,5 +1,5 @@
 """Stalls, games and decoration of a festival: models, textures, recipes, loot and texts. The food comes from Japanese Cuisine."""
-import json, math
+import json, math, random
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -56,7 +56,8 @@ def pixels(im, k=None):
 def save(name, im, folder='block/fair'):
     path = A / 'textures' / folder / f'{name}.png'
     path.parent.mkdir(parents=True, exist_ok=True)
-    if folder == 'block/fair':
+    # The goldfish bowl is painted dot by dot, and its clear glass must keep every step.
+    if folder == 'block/fair' and name not in ('bowl_glass', 'bowl_water', 'pebbles', 'waterweed'):
         im = pixels(im)
         if not name.startswith(('lantern', 'glow', 'menu', 'water', 'glass', 'sign')): im = grain(im, 2.5)
     im.save(path)
@@ -104,6 +105,85 @@ NOREN = dict(shaved_ice=('かき氷', '#2f6fb4', WHITE), takoyaki=('たこ焼き
 # Painted boards over a gate, five blocks wide like the cloth
 SIGN = dict(fireworks=('花火大会', '#1d2747', '#ffd876'), festival=('夏祭り', '#8f1f1c', '#fff1cf'), evening=('納涼祭', '#1f4a3d', '#fff1cf'))
 FLAG = dict(festival=('夏祭り', RED, WHITE), fireworks=('花火大会', NAVY, '#ffd876'), stalls=('屋台', '#e0a52c', '#7c1f1a'))
+
+
+def goldfish_bowl():
+    """Pictures for the goldfish bowl. Glass: the frill from blue to clear in the upper rows, then the belly with its gleams, tinted below the water line."""
+    im = Image.new('RGBA', (16, 16))
+    for y, c in enumerate([(38, 92, 190, 235), (58, 124, 214, 205), (104, 170, 232, 160), (168, 212, 242, 112), (214, 236, 246, 84)]):
+        for x in range(16): im.putpixel((x, y), c[:3] + (c[3] + (14 if x % 2 else 0),))
+    for y in range(5, 16):
+        for x in range(16): im.putpixel((x, y), (214, 238, 246, 24) if y < 7 else (112, 186, 224, 62 if y < 15 else 84))
+    for x in range(16): im.putpixel((x, 5), (236, 248, 252, 92))
+    for x, y, k in ((3, 7, 170), (4, 7, 120), (3, 8, 130), (3, 9, 80), (12, 11, 70)): im.putpixel((x, y), (255, 255, 255, k))
+    save('bowl_glass', im)
+    dice = random.Random(41)
+    im = Image.new('RGBA', (16, 16))
+    for y in range(16):
+        for x in range(16): im.putpixel((x, y), (70, 160, 214, 74) if dice.random() > .12 else (112, 190, 230, 80))
+    save('bowl_water', im)
+    im = Image.new('RGBA', (16, 16), '#8b8f94')
+    tones = ['#ded8c8', '#d0c9b6', '#c2baa6', '#aaa294', '#e6e1d4', '#b98f76', '#8d8478']
+    for y in range(16):
+        for x in range(16): im.putpixel((x, y), rgb(dice.choice(tones)) + (255,))
+    save('pebbles', im)
+    im = Image.new('RGBA', (16, 16))
+    # Water weed: three stems with leaves in pairs, lighter at the tips.
+    for x0, top, lean in ((8, 1, 0), (4, 6, -1), (11, 4, 1)):
+        for y in range(top, 16):
+            x = x0 + (lean if y < top + 4 else 0); tip = y < top + 3
+            im.putpixel((x, y), rgb('#8fd06a' if tip else '#3f8f45') + (255,))
+            if y % 2 == top % 2 and y < 15:
+                for d in (-1, 1): im.putpixel((x + d, y), rgb('#7cc45c' if tip else '#4fa54e') + (255,))
+                if not tip: im.putpixel((x + (2 if y % 4 < 2 else -2), y - 1), rgb('#63b556') + (255,))
+    save('waterweed', im)
+
+
+def bowl_mesh(name):
+    """The bowl itself is turned like real glass, so it is a mesh: sixteen sides, a round belly, a narrow neck and a frill."""
+    n, v, vt, parts = 16, [], [], {}
+    def quad(t, pts, uvs, both=False):
+        k = len(v)
+        v.extend(pts); vt.extend(uvs); m = len(pts)
+        parts.setdefault(t, []).append([k + i + 1 for i in range(m)])
+        if both: parts[t].append([k + i + 1 for i in reversed(range(m))])
+    def at(r, y, i): a = 2 * math.pi * i / n; return (8 + r * math.sin(a), y, 8 + r * math.cos(a))
+    def skin(t, rows, both=False, across=2):
+        """Rows from the bottom up: radius, height, texture row, and how far the frill swings."""
+        for (r0, y0, t0, w0), (r1, y1, t1, w1) in zip(rows, rows[1:]):
+            for i in range(n):
+                s0, s1 = (1 if i % 2 else -1), (-1 if i % 2 else 1)
+                u0 = i * across % 16; u1 = u0 + across
+                quad(t, [at(r0 + w0 * s0, y0 - .5 * w0 * s0, i), at(r0 + w0 * s1, y0 - .5 * w0 * s1, i + 1), at(r1 + w1 * s1, y1 - .5 * w1 * s1, i + 1), at(r1 + w1 * s0, y1 - .5 * w1 * s0, i)],
+                     [(u0, t0), (u1, t0), (u1, t1), (u0, t1)], both)
+    def disc(t, r, y, up=True, both=False, rise=0):
+        for i in range(n):
+            pts = [(8, y + rise, 8), at(r, y, i), at(r, y, i + 1)]
+            pts = pts if up else [pts[0], pts[2], pts[1]]
+            pts.append(pts[2])
+            quad(t, pts, [(x, z) for x, _, z in pts], both)
+    bed = [(3, .35, 15, 0), (4.5, 1.05, 14, 0), (5.1, 1.75, 13, 0)]
+    skin('pebbles', bed); disc('pebbles', 5.1, 1.75, rise=.45); disc('pebbles', 3, .35, False)
+    for turn in (20, 110):
+        a = math.radians(turn); dx, dz = 2.1 * math.cos(a), 2.1 * math.sin(a)
+        quad('waterweed', [(8 - dx, 1.9, 8 - dz), (8 + dx, 1.9, 8 + dz), (8 + dx, 6.9, 8 + dz), (8 - dx, 6.9, 8 - dz)], [(0, 16), (16, 16), (16, 0), (0, 0)], True)
+    disc('bowl_water', 4.95, 6.7, both=True)
+    skin('bowl_glass', [(3.1, 0, 16, 0), (3.25, .3, 15.5, 0), (4.7, .95, 14, 0), (5.5, 1.9, 12.6, 0), (6, 3.3, 11, 0), (6, 4.6, 9.6, 0), (5.55, 6, 8, 0), (4.7, 7.1, 6.6, 0), (4.2, 7.7, 5.5, 0), (4.25, 8.1, 4.6, .06), (4.9, 8.8, 3, .25), (5.7, 9.4, 1.4, .5), (6.05, 9.6, 0, .6)], True)
+    disc('bowl_glass', 3.1, 0, False)
+    # Glass over glass over water would hide each other, so the water's colour is in the glass, and what is solid has a layer of its own.
+    folder, kids = A / 'models/block', {}
+    for kid, layer, own in (('inside', 'cutout', ('pebbles', 'waterweed')), ('glass', 'translucent', ('bowl_water', 'bowl_glass'))):
+        file, out, used = f'{name}_{kid}', [], {}
+        for t in own:
+            out += [f'o {t}', f'usemtl {t}']
+            for f in parts[t]: out.append('f ' + ' '.join('%d/%d' % ((used.setdefault(i, len(used) + 1),) * 2) for i in f))
+        points = ['v %.5f %.5f %.5f' % tuple(c / 16 for c in v[i - 1]) for i in used] + ['vt %.5f %.5f' % (vt[i - 1][0] / 16, 1 - vt[i - 1][1] / 16) for i in used]
+        (folder / f'{file}.obj').write_text('\n'.join([f'mtllib {file}.mtl'] + points + out) + '\n')
+        (folder / f'{file}.mtl').write_text('\n'.join(f'newmtl {t}\nKd 1 1 1\nmap_Kd #{t}\n' for t in own))
+        pictures = {t: ident('block/fair/' + t) for t in own}
+        kids[kid] = dict(parent='minecraft:block/block', loader='neoforge:obj', model=ident(f'models/block/{file}.obj'), flip_v=True, shade_quads=False, ambientocclusion=False,
+            render_type='minecraft:' + layer, textures=dict(particle='#' + own[-1], **pictures))
+    put(folder / f'{name}.json', dict(parent='minecraft:block/block', loader='neoforge:composite', ambientocclusion=False, textures=dict(particle=ident('block/fair/bowl_glass')), children=kids, item_render_order=list(kids)))
 
 
 def textures():
@@ -229,6 +309,7 @@ def textures():
         x, y = rng.integers(0, 32, 2)
         d.arc([x - 5, y - 3, x + 6, y + 4], 200, 330, (222, 244, 250, 120))
     save('water', im)
+    goldfish_bowl()
     save('glass', Image.new('RGBA', (16, 16), (205, 232, 238, 58)))
     # Skin and body of the big drum.
     im = Image.new('RGBA', (32, 32))
@@ -686,22 +767,7 @@ def games():
     put(A / 'blockstates' / f'{name}.json', dict(multipart=[dict(apply=dict(model=ident(f'block/{name}_water')))] +
         [dict(when={f: 'false'}, apply=dict(model=ident(f'block/{name}_wall'), **({'y': y} if y else {}))) for f, y in TURN]))
     name = 'goldfish_bowl'
-    # Eight sides, wide in the middle, with a blue wavy rim. Only the outer faces are there, so the glass stays clear.
-    m = Model('glass', 'translucent')
-    def round_(y0, y1, r, t, uv=None):
-        w = .4143 * r
-        for turn in (0, 45):
-            rot = dict(origin=[8, 8, 8], axis='y', angle=turn) if turn else None
-            m.box([8 - w, y0, 8 - r], [8 + w, y1, 8 + r], t, only=['north', 'south'], rot=rot, uv=uv).box([8 - r, y0, 8 - w], [8 + r, y1, 8 + w], t, only=['east', 'west'], rot=rot, uv=uv)
-    def disc(y, r, t, side='up'):
-        w = .4143 * r
-        m.box([8 - w, y, 8 - r], [8 + w, y, 8 + r], t, only=[side]).box([8 - r, y, 8 - w], [8 - w, y, 8 + w], t, only=[side]).box([8 + w, y, 8 - w], [8 + r, y, 8 + w], t, only=[side])
-    for y0, y1, r in ((0, .7, 3.4), (.7, 1.8, 4.4), (1.8, 6.4, 5), (6.4, 7.8, 4.4), (7.8, 8.8, 3.5)): round_(y0, y1, r, 'glass')
-    for y0, y1, r in ((8.8, 9.4, 4.1), (9.4, 9.9, 4.7)): round_(y0, y1, r, 'vinyl')
-    disc(9.9, 4.7, 'vinyl', 'down'); disc(6.6, 4.3, 'water'); disc(.05, 3.4, 'glass', 'down')
-    # Gravel, weed and a stone
-    m.box([5, .1, 5], [11, 1, 11], 'ice').box([10, 1, 9.2], [10.4, 5.6, 9.6], 'green_net').box([9.4, 1, 10], [9.8, 4, 10.4], 'green_net').box([5.6, 1, 9.4], [7.2, 2, 10.6], 'dark_steel')
-    m.save(name)
+    bowl_mesh(name)
     names[f'block.{NS}.{name}'] = ('金魚鉢', 'Goldfish Bowl'); loot.append(name)
     put(A / 'models/item' / f'{name}.json', dict(parent=ident('block/' + name)))
     put(A / 'blockstates' / f'{name}.json', dict(variants={'': dict(model=ident('block/' + name))}))

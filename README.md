@@ -2,7 +2,7 @@
 
 日本の夜空に打ち上げる花火を作る、Japanese Hot Springs シリーズの独立したMODです。Minecraft Java 1.21.1、NeoForge 21.1.268 以降、Java 21 向け。クライアントとサーバーの両方に導入してください。Japanese Hot Springs や Create は不要です。
 
-[0.9.0 JAR](dist/japanese-festivals-0.9.0.jar) ・ [SHA-256](dist/SHA256SUMS) ・ [開発ロードマップ](docs/roadmap.md) ・ [今後の追加機能の仕様](docs/keikaku.md)
+[0.9.1 JAR](dist/japanese-festivals-0.9.1.jar) ・ [SHA-256](dist/SHA256SUMS) ・ [開発ロードマップ](docs/roadmap.md) ・ [今後の追加機能の仕様](docs/keikaku.md)
 
 [全25種・7号数とスターマイン、仕掛け・手持ち・地上花火の作り方](docs/hanabi.md)
 

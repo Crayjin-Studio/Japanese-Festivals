@@ -1,0 +1,7 @@
+newmtl pebbles
+Kd 1 1 1
+map_Kd #pebbles
+
+newmtl waterweed
+Kd 1 1 1
+map_Kd #waterweed
